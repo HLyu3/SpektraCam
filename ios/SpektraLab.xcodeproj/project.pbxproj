@@ -169,6 +169,7 @@
 		7C720500C0B7033ECA5EA3A1 /* PhotoLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PhotoLibrary.swift"; sourceTree = "<group>"; };
 		8319D85CEA62FD3B59A0AD0D /* RecipeLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecipeLibrary.swift"; sourceTree = "<group>"; };
 		A0F5CBF24A66860B5C20C953 /* StockCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StockCatalog.swift"; sourceTree = "<group>"; };
+		E2D6D1C20B47B9FB2518870A /* UpdateCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UpdateCheck.swift"; sourceTree = "<group>"; };
 		F508BA6EFDF4E702F586E928 /* ViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ViewModel.swift"; sourceTree = "<group>"; };
 		8DC45243D2F7398E45C0638F /* Model */ = {
 			isa = PBXGroup;
@@ -181,6 +182,7 @@
 				7C720500C0B7033ECA5EA3A1 /* PhotoLibrary.swift */,
 				8319D85CEA62FD3B59A0AD0D /* RecipeLibrary.swift */,
 				A0F5CBF24A66860B5C20C953 /* StockCatalog.swift */,
+				E2D6D1C20B47B9FB2518870A /* UpdateCheck.swift */,
 				F508BA6EFDF4E702F586E928 /* ViewModel.swift */
 			);
 			path = "Model";
@@ -604,6 +606,7 @@
 		DFA11D3FCF18012C210B07AD /* PhotoLibrary.swift */ = {isa = PBXBuildFile; fileRef = 7C720500C0B7033ECA5EA3A1; };
 		17C8E9B68DC82511A5BB2AFD /* RecipeLibrary.swift */ = {isa = PBXBuildFile; fileRef = 8319D85CEA62FD3B59A0AD0D; };
 		0809FAE36475416270825347 /* StockCatalog.swift */ = {isa = PBXBuildFile; fileRef = A0F5CBF24A66860B5C20C953; };
+		20B820782303D7199F5EDAC8 /* UpdateCheck.swift */ = {isa = PBXBuildFile; fileRef = E2D6D1C20B47B9FB2518870A; };
 		7D24DC526060AE0B2A1B358B /* ViewModel.swift */ = {isa = PBXBuildFile; fileRef = F508BA6EFDF4E702F586E928; };
 		1492D358FF14C4E199F4C8A5 /* CrashLog.swift */ = {isa = PBXBuildFile; fileRef = E726C6EED977FC546A55E678; };
 		93762E92AF6584F513EEBD68 /* DecoderProbe.swift */ = {isa = PBXBuildFile; fileRef = C39BBA92C20564A9C3C8E7FF; };
@@ -790,6 +793,7 @@
 				DFA11D3FCF18012C210B07AD /* PhotoLibrary.swift */,
 				17C8E9B68DC82511A5BB2AFD /* RecipeLibrary.swift */,
 				0809FAE36475416270825347 /* StockCatalog.swift */,
+				20B820782303D7199F5EDAC8 /* UpdateCheck.swift */,
 				7D24DC526060AE0B2A1B358B /* ViewModel.swift */,
 				1492D358FF14C4E199F4C8A5 /* CrashLog.swift */,
 				93762E92AF6584F513EEBD68 /* DecoderProbe.swift */,

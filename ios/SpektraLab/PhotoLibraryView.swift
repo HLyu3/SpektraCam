@@ -34,7 +34,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { model.sceneBecameActive(); AutoBackup.shared.run() }
+            if phase == .active { model.sceneBecameActive(); AutoBackup.shared.run(); UpdateCheck.shared.check() }
             if phase == .background { AutoBackup.shared.run(background: true) }
             if phase == .background { model.sceneWentToBackground() }
         }
@@ -77,6 +77,7 @@ struct ContentView: View {
 
 struct PhotoLibraryView: View {
     @EnvironmentObject private var model: ViewModel
+    @ObservedObject private var updates = UpdateCheck.shared
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showingFileImporter = false
     @State private var selecting = false
@@ -146,6 +147,9 @@ struct PhotoLibraryView: View {
                     header
                     if let recipe = model.clipboardRecipe {
                         clipboardBanner(recipe)
+                    }
+                    if !selecting, let u = updates.available {
+                        updateBanner(u)
                     }
                     if !selecting, let r = model.cullReminder {
                         cullBanner(r)
@@ -432,6 +436,45 @@ struct PhotoLibraryView: View {
         }
         let today = model.library.filter { $0.captured && Calendar.current.isDateInToday($0.createdAt) }.count
         return String(localized: "\(model.library.count) 张") + (today > 0 ? String(localized: " · 今天拍了 \(today) 张") : "") + String(localized: " · \(edited) 张已调色")
+    }
+
+    /// A newer Spektra Cam is out: update in SideStore or download it.
+    private func updateBanner(_ u: UpdateCheck.Release) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.down.circle")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.labRed)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "有新版本 \(u.version)"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.labCream)
+                if !u.notes.isEmpty {
+                    Text(u.notes)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Color.labCream.opacity(0.6))
+                        .lineLimit(2)
+                }
+            }
+            Spacer(minLength: 4)
+            Button(String(localized: "跳过")) { updates.skip() }
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.labCream.opacity(0.5))
+            Menu {
+                Button { updates.openSideStore() } label: { Label(String(localized: "在 SideStore 里更新"), systemImage: "arrow.triangle.2.circlepath") }
+                Button { updates.openPage() } label: { Label(String(localized: "在 GitHub 下载"), systemImage: "safari") }
+            } label: {
+                Text(String(localized: "去更新"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 12)
+                    .frame(height: 30)
+                    .background(Color.labCream, in: Capsule())
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
+        .labGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     /// Shots from the camera that have waited days without an export.

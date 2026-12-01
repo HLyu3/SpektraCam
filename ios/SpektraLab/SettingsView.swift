@@ -5,6 +5,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var model: ViewModel
+    @ObservedObject private var updates = UpdateCheck.shared
+    @AppStorage(UpdateCheck.enabledKey) private var checkUpdates = true
     @Environment(\.dismiss) private var dismiss
     @AppStorage("SpektraLab.cameraFormat") private var format = CameraController.Format.proRAW.rawValue
     @AppStorage("SpektraLab.cameraSizeMP") private var sizeMP = 12   // ProRAW 12 MP by default (48 MP files are ~75 MB and slow to develop)
@@ -217,6 +219,16 @@ struct SettingsView: View {
                 Section(String(localized: "关于")) {
                     LabeledContent("Spektra Cam",
                                    value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                    Toggle(String(localized: "自动检查更新"), isOn: $checkUpdates)
+                    Button { updates.check(force: true) } label: {
+                        HStack {
+                            Text(String(localized: "检查更新"))
+                            Spacer()
+                            if updates.checking { ProgressView() } else if let s = updates.status {
+                                Text(s).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     Text(String(localized: "基于 SpektraLab 引擎（JamesQiu2005/SpektraLab）与它的 iOS 社区移植版（Minerchu/SpektraLab-iOS），GPL-3。胶片和相纸特性文件来自 Andrea Volpato 的 spektrafilm（CC BY-SA 4.0）。"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
