@@ -111,6 +111,37 @@ struct ContentView: View {
                 }
                 NSLog("SpektraLab LIBRAW_CHECK done, %d RAW", checked)
             }
+            // Viewfinder calibration from the camera itself: the video frame at the shutter against the ProRAW shot.
+            if let n = environment["SPEKTRAFILM_UI_TEST_VF_SHOT"].flatMap(Int.init) {
+                let camera = CameraController.shared
+                let latest = DebugLatestFrame()
+                try? await Task.sleep(for: .seconds(3))
+                model.cameraRequested = true                  // the camera page runs the camera
+                try? await Task.sleep(for: .seconds(4))
+                camera.setFormat(.proRAW)
+                camera.onFrame = PhotoLibraryView.debugFrameKeeper(latest)     // after the camera page set its own
+                try? await Task.sleep(for: .seconds(1))
+                var pairs: [(a: [Float], s: [Float])] = []
+                for _ in 0..<n {
+                    // Taken back each time: the camera page sets its own when it (re)appears.
+                    camera.onFrame = PhotoLibraryView.debugFrameKeeper(latest)
+                    try? await Task.sleep(for: .seconds(0.5))
+                    let frame = latest.lock.withLock { latest.frame }
+                    guard let frame else { NSLog("SpektraLab VF_SHOT: no video frame (onFrame %@)", camera.onFrame == nil ? "nil" : "set"); continue }
+                    let shot: CameraController.Shot
+                    do { shot = try await camera.capture(.proRAW, flash: .off) } catch { NSLog("SpektraLab VF_SHOT capture: %@", "\(error)"); continue }
+                    NSLog("SpektraLab VF_SHOT frame %.0fx%.0f, shot %d KB", frame.extent.width, frame.extent.height, shot.data.count >> 10)
+                    let meters = await Task.detached { ImageDecoder.debugMeterCompare(frame: frame, data: shot.data, method: "protect_highlights") }.value
+                    NSLog("SpektraLab VF_SHOT meter: %@", meters)
+                    if let pair = await Task.detached(operation: {
+                        ImageDecoder.debugApplePair(data: shot.data, typeHint: .rawImage, longEdge: 192, picture: frame) }).value {
+                        pairs.append(pair)
+                    }
+                    try? await Task.sleep(for: .seconds(1))
+                }
+                camera.onFrame = nil
+                NSLog("SpektraLab VF_SHOT %@", ImageDecoder.debugFitLook(pairs))
+            }
             // Timing: open the first N photos one after another (logs "SpektraLab timing open").
             if let n = environment["SPEKTRAFILM_UI_TEST_OPEN_EACH"].flatMap(Int.init) {
                 let from = environment["SPEKTRAFILM_UI_TEST_OPEN_FROM"].flatMap(Int.init) ?? 0
@@ -367,25 +398,27 @@ struct PhotoLibraryView: View {
                 deleteIDs = []
                 if model.library.isEmpty { selecting = false }
             }
+            let prints = model.printAssets(of: deleteIDs)
+            // Only the exported prints, the originals left in Photos (an imported photo's original is the owner's own
+            // picture; deleting both took it too).
+            if !prints.isEmpty, prints.count < inPhotos.count {
+                Button(String(localized: "同时删除导出的成片（\(prints.count) 张），保留原片"), role: .destructive) {
+                    deleteWithPhotos(prints)
+                }
+            }
             if !inPhotos.isEmpty {
                 // Also the originals / prints these have in Photos (iOS asks once more).
-                Button(String(localized: "同时从“照片”删除（\(inPhotos.count) 张）"), role: .destructive) {
-                    let ids = deleteIDs
-                    deleteIDs = []
-                    Task { @MainActor in
-                        if await model.deleteFromPhotos(inPhotos) {
-                            model.deletePhotos(ids)
-                            selected.subtract(ids)
-                            if model.library.isEmpty { selecting = false }
-                        }
-                    }
+                Button(prints.isEmpty || prints.count == inPhotos.count
+                       ? String(localized: "同时从“照片”删除（\(inPhotos.count) 张）")
+                       : String(localized: "同时删除原片和成片（\(inPhotos.count) 张）"), role: .destructive) {
+                    deleteWithPhotos(inPhotos)
                 }
             }
             Button(String(localized: "取消"), role: .cancel) { deleteIDs = [] }
         } message: {
             Text(model.photosAssets(of: deleteIDs).isEmpty
                  ? String(localized: "原图和缩略图会从 Spektra Cam 的底片库移除，不影响系统相册。")
-                 : String(localized: "这些照片在“照片”里还有原片或冲洗好的成片。“只从底片删除”不动“照片”；“同时删除”会把它们移到“最近删除”（iOS 会再确认一次，30 天内可恢复）。"))
+                 : String(localized: "这些照片在“照片”里还有原片或冲洗好的成片。“只从底片删除”不动“照片”；“保留原片”只删导出的成片；“同时删除”会把它们移到“最近删除”（iOS 会再确认一次，30 天内可恢复）。"))
         }
         .task(id: model.libraryMessage) {
             guard model.libraryMessage != nil else { return }
@@ -475,6 +508,19 @@ struct PhotoLibraryView: View {
         .accessibilityLabel(String(localized: "拍摄"))
     }
 
+    /// Deletes these pictures from Photos (iOS asks once more), then the photos from the library.
+    func deleteWithPhotos(_ assets: [String]) {
+        let ids = deleteIDs
+        deleteIDs = []
+        Task { @MainActor in
+            if await model.deleteFromPhotos(assets) {
+                model.deletePhotos(ids)
+                selected.subtract(ids)
+                if model.library.isEmpty { selecting = false }
+            }
+        }
+    }
+
     func headerButton(_ symbol: String, _ label: String, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
             Image(systemName: symbol)
@@ -498,3 +544,20 @@ struct PhotoLibraryView: View {
     }
 
 }
+
+#if DEBUG
+final class DebugLatestFrame: @unchecked Sendable { let lock = NSLock(); var frame: CIImage? }
+
+extension PhotoLibraryView {
+    /// Runs on the camera's video queue (nonisolated, or Swift's executor check traps).
+    nonisolated static func debugFrameKeeper(_ latest: DebugLatestFrame) -> (CVPixelBuffer) -> Void {
+        { buffer in
+            let image = CIImage(cvPixelBuffer: buffer)
+            // Copied out of the pool's buffer at once.
+            let copy = CIContext().createCGImage(image, from: image.extent, format: .RGBA16,
+                                                 colorSpace: CGColorSpace(name: CGColorSpace.sRGB)).map { CIImage(cgImage: $0) }
+            latest.lock.withLock { latest.frame = copy }
+        }
+    }
+}
+#endif

@@ -23,6 +23,11 @@ extension ViewModel {
         library.filter { ids.contains($0.id) }.flatMap { [$0.assetID, $0.exportedAssetID].compactMap { $0 } }
     }
 
+    /// Only the prints these photos exported to Photos (the originals stay).
+    func printAssets(of ids: Set<UUID>) -> [String] {
+        library.filter { ids.contains($0.id) }.compactMap(\.exportedAssetID)
+    }
+
     /// Deletes pictures from Photos (iOS asks first; they go to Recently Deleted for 30 days), and drops the library
     /// entries that only pointed at them. False when refused, or nothing was found.
     @discardableResult

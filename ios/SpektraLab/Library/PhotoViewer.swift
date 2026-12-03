@@ -14,6 +14,9 @@ struct PhotoViewer: View {
     @Environment(\.dismiss) private var dismiss
     @State private var chrome = true
     @State private var exportQuestion: UUID?
+    /// The export's result, shown here: the wall's message line sits under this cover, so an export looked like nothing.
+    @State private var exportNote: String?
+    @State private var exporting = false
     /// 照片信息 open for this photo.
     @State private var infoFor: UUID?
     // Paging is our own (a horizontal drag at 1×): a page TabView never swiped — the pictures' own gestures
@@ -88,6 +91,23 @@ struct PhotoViewer: View {
                     .background(.ultraThinMaterial, in: Capsule()).padding(.top, 70)
             }
         }
+        // The export under way, then its result (the wall shows neither while this page covers it).
+        .overlay {
+            if exporting || exportNote != nil {
+                HStack(spacing: 8) {
+                    if exporting { ProgressView().tint(Color.labCream) }
+                    else { Image(systemName: exportNote == String(localized: "已存到“照片”") ? "checkmark.circle.fill" : "exclamationmark.triangle.fill") }
+                    Text(exporting ? String(localized: "正在导出…") : exportNote ?? "")
+                }
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.labCream)
+                .padding(.horizontal, 16).frame(height: 40)
+                .background(.ultraThinMaterial, in: Capsule())
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: exporting)
+        .animation(.easeInOut(duration: 0.2), value: exportNote)
         .statusBarHidden(!chrome)
         .preferredColorScheme(.dark)
         .onChange(of: current) { _, _ in resetZoom() }
@@ -155,7 +175,14 @@ struct PhotoViewer: View {
 
     private func run(_ ids: [UUID], replacing: Bool) {
         exportQuestion = nil
-        Task { @MainActor in _ = await model.exportPhotos(ids, replacingOld: replacing) }
+        exporting = true
+        Task { @MainActor in
+            let done = await model.exportPhotos(ids, replacingOld: replacing)
+            exporting = false
+            exportNote = done == ids.count ? String(localized: "已存到“照片”") : model.libraryMessage ?? String(localized: "导出失败")
+            try? await Task.sleep(for: .seconds(2.5))
+            exportNote = nil
+        }
     }
 
     private var topBar: some View {
@@ -207,6 +234,7 @@ struct PhotoViewer: View {
                 Button { exportQuestion = p.id } label: {
                     Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
                 }
+                .disabled(exporting)
             }
         }
         .font(.system(size: 18))

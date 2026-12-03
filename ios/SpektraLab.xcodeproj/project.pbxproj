@@ -26,6 +26,7 @@
 		3577AD25E86A316A9105460B /* CameraView+Zoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CameraView+Zoom.swift"; sourceTree = "<group>"; };
 		79CABA3BA4F03790402F16E4 /* CameraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CameraView.swift"; sourceTree = "<group>"; };
 		B416C9C160B7ED1FE5400EA3 /* FilmViewfinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FilmViewfinder.swift"; sourceTree = "<group>"; };
+		C759B18B7DC2E7FB973FE86E /* ViewfinderCalibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ViewfinderCalibration.swift"; sourceTree = "<group>"; };
 		E7E29C3CEA502CB0068A2594 /* Capture */ = {
 			isa = PBXGroup;
 			children = (
@@ -35,7 +36,8 @@
 				091C11A7B893B4F8485A3A9B /* CameraView+Viewfinder.swift */,
 				3577AD25E86A316A9105460B /* CameraView+Zoom.swift */,
 				79CABA3BA4F03790402F16E4 /* CameraView.swift */,
-				B416C9C160B7ED1FE5400EA3 /* FilmViewfinder.swift */
+				B416C9C160B7ED1FE5400EA3 /* FilmViewfinder.swift */,
+				C759B18B7DC2E7FB973FE86E /* ViewfinderCalibration.swift */
 			);
 			path = "Capture";
 			sourceTree = "<group>";
@@ -669,6 +671,7 @@
 		6551994A68A64BE77729BB0F /* CameraView+Zoom.swift */ = {isa = PBXBuildFile; fileRef = 3577AD25E86A316A9105460B; };
 		AB44C8CFF36B5CF8AEE7F90F /* CameraView.swift */ = {isa = PBXBuildFile; fileRef = 79CABA3BA4F03790402F16E4; };
 		B919C1A93DA578384525C954 /* FilmViewfinder.swift */ = {isa = PBXBuildFile; fileRef = B416C9C160B7ED1FE5400EA3; };
+		A91DE67A4A8FB98834328B3E /* ViewfinderCalibration.swift */ = {isa = PBXBuildFile; fileRef = C759B18B7DC2E7FB973FE86E; };
 		9B9CC2FC5A339A4BCC26E7D1 /* Adjustments.swift */ = {isa = PBXBuildFile; fileRef = B0CD24266E7DB1CB34C3C2FA; };
 		1D5F8339D48E14242DBE010A /* AutoUpright.swift */ = {isa = PBXBuildFile; fileRef = F56B5ACED68A518C70A19BA7; };
 		572A4EE3A49E4158F84E8784 /* CropScreen.swift */ = {isa = PBXBuildFile; fileRef = 76DACEB24A36AEDCAB891359; };
@@ -901,6 +904,7 @@
 				6551994A68A64BE77729BB0F /* CameraView+Zoom.swift */,
 				AB44C8CFF36B5CF8AEE7F90F /* CameraView.swift */,
 				B919C1A93DA578384525C954 /* FilmViewfinder.swift */,
+				A91DE67A4A8FB98834328B3E /* ViewfinderCalibration.swift */,
 				9B9CC2FC5A339A4BCC26E7D1 /* Adjustments.swift */,
 				1D5F8339D48E14242DBE010A /* AutoUpright.swift */,
 				572A4EE3A49E4158F84E8784 /* CropScreen.swift */,

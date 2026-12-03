@@ -79,6 +79,8 @@ final class CameraController: NSObject, @unchecked Sendable {
     var onHistogram: (([Float]) -> Void)?
     /// Every video frame, upright (on the video queue): the film viewfinder draws from it.
     var onFrame: ((CVPixelBuffer) -> Void)?
+    /// The same samples as `onHistogram`, as 256 luma counts (on the video queue): the film viewfinder meters them.
+    var onLevels: (([Int]) -> Void)?
     /// The size to shoot, in MP as named (12, 24, 48); 0 or a size the lens lacks takes its largest.
     var preferredMP = 0
 
@@ -599,7 +601,7 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         if let onFrame, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) { onFrame(pixels) }
         frameCount += 1
-        guard frameCount % 6 == 0, let onHistogram, let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        guard frameCount % 6 == 0, onHistogram != nil || onLevels != nil, let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
         guard let base = CVPixelBufferGetBaseAddress(buffer) else { return }
@@ -607,6 +609,7 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         let row = CVPixelBufferGetBytesPerRow(buffer)
         let p = base.assumingMemoryBound(to: UInt8.self)
         var bins = [Float](repeating: 0, count: 64)
+        var levels = [Int](repeating: 0, count: 256)
         let step = max(1, Int((Double(w * h) / 20_000).squareRoot()))
         var y = 0
         while y < h {
@@ -615,12 +618,14 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                 let o = y * row + x * 4   // BGRA
                 let l = (Int(p[o + 2]) * 54 + Int(p[o + 1]) * 183 + Int(p[o]) * 19) >> 8
                 bins[min(63, l >> 2)] += 1
+                levels[min(255, l)] += 1
                 x += step
             }
             y += step
         }
         let top = max(bins.max() ?? 1, 1)
-        onHistogram(bins.map { $0 / top })
+        onHistogram?(bins.map { $0 / top })
+        onLevels?(levels)
     }
 }
 

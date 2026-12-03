@@ -48,6 +48,27 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
         lock.lock(); cube = filter; lock.unlock()
     }
 
+    /// The meter the roll's develop uses (`PhotoRecipe.exposureMethod`) and the exposure dragged in the viewfinder:
+    /// the film view is exposed as the shot will be developed, not as the camera exposed the video
+    /// (a white wall came out a stop darker than the viewfinder showed it, 2026-12-03).
+    private var meterMethod = "balanced", bias: Float = 0, targetEV: Float = 0, shownEV: Float = 0
+
+#if DEBUG
+    var debugFrame: CIImage? { lock.withLock { frame } }
+#endif
+
+    func setMeter(method: String, bias: Float) {
+        lock.lock(); meterMethod = method; self.bias = bias; lock.unlock()
+    }
+
+    /// From the camera's video queue, about five times a second.
+    func meter(_ levels: [Int]) {
+        lock.lock(); let method = meterMethod, bias = bias; lock.unlock()
+        // Apple's exposure already holds the dragged bias; the develop meters it away, then adds it back.
+        let ev = ViewfinderCalibration.meterEV(counts: levels, method: method).map { $0 + bias } ?? 0
+        lock.lock(); targetEV = min(max(ev, -4), 4); lock.unlock()
+    }
+
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     /// Draw the frames as they are, no film (the front camera's 实景: the system preview layer drew its square
@@ -55,7 +76,10 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
     var plain = false
 
     func draw(in view: MTKView) {
-        lock.lock(); let image = frame; let cube = plain ? nil : cube; let frozen = frozen; let clearsAt = clearsAt; lock.unlock()
+        lock.lock(); let image = frame; let cube = plain ? nil : cube; let frozen = frozen; let clearsAt = clearsAt
+        shownEV += (targetEV - shownEV) * 0.12          // eased: the meter moves smoothly, as a camera's does
+        let ev = shownEV
+        lock.unlock()
         let left = clearsAt - CACurrentMediaTime()
         let sigma = frozen ? Self.blurSigma : left > 0 ? Self.blurSigma * left / Self.clearing : 0
         guard let image, plain || cube != nil, let context, let queue,
@@ -66,6 +90,7 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
         var scaled = image.transformed(by: CGAffineTransform(scaleX: k, y: k))
         scaled = scaled.transformed(by: CGAffineTransform(translationX: (target.width - scaled.extent.width) / 2 - scaled.extent.minX,
                                                           y: (target.height - scaled.extent.height) / 2 - scaled.extent.minY))
+        if cube != nil, abs(ev) > 0.02 { scaled = scaled.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) }
         cube?.setValue(scaled, forKey: kCIInputImageKey)
         guard var out = cube.map({ $0.outputImage }) ?? scaled else { return }
         if sigma > 0.5 {

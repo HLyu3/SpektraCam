@@ -65,7 +65,10 @@ extension ViewModel {
     /// the editor. Returns how many made it.
     /// `replacingOld`: a photo's print already in Photos goes to Recently Deleted once its new one is saved.
     func exportPhotos(_ ids: [UUID], replacingOld: Bool = false) async -> Int {
-        guard !batchExporting, editingPhotoID == nil else { return 0 }
+        guard editingPhotoID == nil else { return 0 }
+        // A develop (auto-develop) holding the engine: wait for it rather than doing nothing.
+        while batchExporting { try? await Task.sleep(nanoseconds: 200_000_000) }
+        guard editingPhotoID == nil else { return 0 }
         batchExporting = true
         defer { batchExporting = false; libraryBusy = nil }
         var done = 0
@@ -75,8 +78,11 @@ extension ViewModel {
             await openLibraryPhoto(id)
             guard editingPhotoID == id else { continue }
             libraryBusy = String(localized: "正在导出 \(i + 1)/\(ids.count)")
+            let before = library.first(where: { $0.id == id })?.exportedAt
             await export(toPhotos: true, replacing: replacingOld ? previousPrint()?.assetID : nil)
-            if library.first(where: { $0.id == id })?.exportedAt != nil { done += 1; exported.append(id) }
+            // A new export date, not an old one: a photo exported before counted as done even when this one failed.
+            let after = library.first(where: { $0.id == id })?.exportedAt
+            if let after, after != before { done += 1; exported.append(id) }
             closeEditor()
         }
         // Thumbnails after the batch: each opens its own engine session, which must not land
@@ -158,7 +164,9 @@ extension ViewModel {
             let tx = (b % tiles) * n, ty = (b / tiles) * n
             for g in 0..<n {
                 for r in 0..<n {
-                    let rgb = [Float(r), Float(g), Float(b)].map { $0 / Float(n - 1) }
+                    // The video frame's colour as the scene the RAW sees (ViewfinderCalibration).
+                    let scene = ViewfinderCalibration.scene((Float(r) / Float(n - 1), Float(g) / Float(n - 1), Float(b) / Float(n - 1)))
+                    let rgb = [scene.0, scene.1, scene.2]
                     for dy in 0..<block {
                         let row = ((ty + g) * block + dy) * side
                         for dx in 0..<block {
@@ -176,7 +184,7 @@ extension ViewModel {
         var delta = look.engineDelta(filmName: filmName(for: look.filmStock), imageAspect: 1,
                                      stamp: Date(), shootingData: "")
         let off: [String: ParamValue] = [
-            "input_color_space": .string("sRGB"), "input_cctf_decoding": .bool(true),
+            "input_color_space": .string("ProPhoto RGB"), "input_cctf_decoding": .bool(false),
             "output_color_space": .string("sRGB"), "output_cctf_encoding": .bool(true),
             "auto_exposure": .bool(false), "film_format_mm": .number(300),
             "grain_active": .bool(false), "halation_active": .bool(false), "glare_active": .bool(false),

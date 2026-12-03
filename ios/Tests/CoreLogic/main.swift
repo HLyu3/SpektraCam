@@ -240,11 +240,38 @@ func hdrTests() throws {
            "decoding validates")
 }
 
+// MARK: - viewfinder calibration
+
+func viewfinderTests() {
+    // sRGB 0.4614 = linear 0.18: grey stays grey at the anchor.
+    let grey = ViewfinderCalibration.scene((0.4614, 0.4614, 0.4614))
+    expect(near(Double(grey.0), 0.18, 0.003) && near(Double(grey.1), 0.18, 0.003) && near(Double(grey.2), 0.18, 0.003),
+           "18 % grey maps to 18 % grey")
+    let black = ViewfinderCalibration.scene((0, 0, 0))
+    expect(black.0 == 0 && black.1 == 0 && black.2 == 0, "black stays black")
+    // A saturated colour comes out less saturated (chromaByTone) and never negative.
+    let red = ViewfinderCalibration.scene((0.8, 0.2, 0.2))
+    let y = 0.288 * red.0 + 0.712 * red.1
+    expect(red.0 / y < 3 && red.1 >= 0 && red.2 >= 0, "colour pulled toward grey")
+    var last: Float = -.infinity, monotonic = true
+    for i in 1...100 { let v = ViewfinderCalibration.scene((Float(i) / 100, Float(i) / 100, Float(i) / 100)).1; if v <= last { monotonic = false }; last = v }
+    expect(monotonic, "tone rises with the input")
+    // The meter: a frame all at video 18 % grey (luma 118) needs nothing; a white wall is brought down; 相机 / 手动 do not meter.
+    var greyLevels = [Int](repeating: 0, count: 256); greyLevels[118] = 1000
+    expect(abs(ViewfinderCalibration.meterEV(counts: greyLevels, method: "balanced") ?? 9) < 0.1, "grey frame meters ~0 EV")
+    var wall = [Int](repeating: 0, count: 256); wall[210] = 900; wall[60] = 100
+    let down = ViewfinderCalibration.meterEV(counts: wall, method: "protect_highlights") ?? 0
+    expect(down < -0.8 && down >= (ViewfinderCalibration.meterEV(counts: wall, method: "balanced") ?? 0) - 3, "a white wall meters down")
+    expect(ViewfinderCalibration.meterEV(counts: wall, method: "camera") == nil
+           && ViewfinderCalibration.meterEV(counts: wall, method: "manual") == nil, "相机 and 手动 do not meter")
+}
+
 // MARK: - run
 
 for (name, run) in [("recipe", recipeTests), ("params", paramValueTests), ("curves", curveTests), ("hdr", hdrTests)] as [(String, () throws -> Void)] {
     do { try run() } catch { failures += 1; print("FAIL \(name): threw \(error)") }
 }
 wireTests()
+viewfinderTests()
 print(failures == 0 ? "core logic: \(checks) checks passed" : "core logic: \(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

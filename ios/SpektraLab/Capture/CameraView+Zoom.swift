@@ -72,11 +72,21 @@ extension CameraView {
         if !status.manual, abs(status.bias) >= 0.05 {
             shotLook?.params[FilmParam.exposureCompensation.key] = (Double(status.bias) * 10).rounded() / 10
         }
+#if DEBUG
+        let meterFrame = finder.debugFrame, meterMethod = shotLook?.exposureMethod ?? "balanced"
+#endif
         let format = chosen, film = roll, look = shotLook, develop = true, flashMode = CameraController.Flash(rawValue: flash) ?? .off, save = toPhotos
         Task {
             defer { pending -= 1 }
             do {
                 let result = try await camera.capture(format, flash: flashMode)
+#if DEBUG
+                // The viewfinder's meter against the engine's on this shot (the film view's brightness check).
+                if let meterFrame, result.isRAW {
+                    let data = result.data
+                    Task.detached { NSLog("SpektraLab shot meter: %@", ImageDecoder.debugMeterCompare(frame: meterFrame, data: data, method: meterMethod)) }
+                }
+#endif
                 let thumb = film.isEmpty
                     ? await model.addShotToPhotos(result.data, isRAW: result.isRAW)
                     : await model.addCapturedShot(result.data, isRAW: result.isRAW, look: look ?? .standard, toPhotos: save,

@@ -178,6 +178,7 @@ struct CameraView: View {
             camera.onHistogram = { bins in Task { @MainActor in feed.bins = bins } }
             let finder = finder
             camera.onFrame = { finder.push($0) }
+            camera.onLevels = { finder.meter($0) }
             problem = await camera.start()
             ready = problem == nil
             withAnimation(.easeInOut(duration: 0.55)) { irisOpen = true }
@@ -189,6 +190,8 @@ struct CameraView: View {
             while !Task.isCancelled {
                 let next = await camera.status()
                 if next != status { status = next }
+                finder.setMeter(method: model.rollRecipe(roll, paper: rollPaper)?.exposureMethod ?? "balanced",
+                                bias: next.manual ? 0 : next.bias)
                 try? await Task.sleep(nanoseconds: 250_000_000)
             }
         }

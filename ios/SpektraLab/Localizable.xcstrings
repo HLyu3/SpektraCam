@@ -4079,6 +4079,38 @@
         }
       }
     },
+    "同时删除原片和成片（%lld 张）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also Delete Originals and Prints (%lld)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时删除原片和成片（%lld 张）"
+          }
+        }
+      }
+    },
+    "同时删除导出的成片（%lld 张），保留原片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also Delete Exported Prints (%lld), Keep Originals"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时删除导出的成片（%lld 张），保留原片"
+          }
+        }
+      }
+    },
     "同时存入“照片”": {
       "localizations": {
         "en": {
@@ -5675,6 +5707,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已存为配方「%@」"
+          }
+        }
+      }
+    },
+    "已存到“照片”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to Photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存到“照片”"
           }
         }
       }
@@ -12975,18 +13023,18 @@
         }
       }
     },
-    "这些照片在“照片”里还有原片或冲洗好的成片。“只从底片删除”不动“照片”；“同时删除”会把它们移到“最近删除”（iOS 会再确认一次，30 天内可恢复）。": {
+    "这些照片在“照片”里还有原片或冲洗好的成片。“只从底片删除”不动“照片”；“保留原片”只删导出的成片；“同时删除”会把它们移到“最近删除”（iOS 会再确认一次，30 天内可恢复）。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photos still has originals or developed prints of these. “Delete from Negatives Only” leaves Photos alone; “Also delete” moves them to Recently Deleted (iOS asks again; recoverable for 30 days)."
+            "value": "Photos still has originals or developed prints of these. “Delete from Negatives Only” leaves Photos alone; “keep the originals” deletes only the exported prints; “Also delete” moves them to Recently Deleted (iOS asks again; recoverable for 30 days)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这些照片在“照片”里还有原片或冲洗好的成片。“只从底片删除”不动“照片”；“同时删除”会把它们移到“最近删除”（iOS 会再确认一次，30 天内可恢复）。"
+            "value": "这些照片在“照片”里还有原片或冲洗好的成片。“只从底片删除”不动“照片”；“保留原片”只删导出的成片；“同时删除”会把它们移到“最近删除”（iOS 会再确认一次，30 天内可恢复）。"
           }
         }
       }

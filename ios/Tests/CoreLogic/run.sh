@@ -9,7 +9,7 @@ out=${TMPDIR:-/tmp}/spektra-core-logic
 sources=(
   $app/Model/PhotoRecipe.swift $app/Model/SavedRecipe.swift $app/Model/Params.swift $app/Model/StockCatalog.swift
   $app/Model/FilmEffects.swift $app/Edit/CurveMath.swift $app/Edit/Adjustments.swift $app/Edit/Layer2Shims.swift
-  $app/Edit/LocalAdjustment.swift $app/Edit/WatermarkPlacement.swift $app/HDR/HDRMath.swift
+  $app/Edit/LocalAdjustment.swift $app/Edit/WatermarkPlacement.swift $app/HDR/HDRMath.swift $app/Capture/ViewfinderCalibration.swift
   $here/Stubs.swift $here/main.swift
 )
 xcrun swiftc -swift-version 6 -O -o $out $sources
