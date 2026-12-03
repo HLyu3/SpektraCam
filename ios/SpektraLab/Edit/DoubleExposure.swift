@@ -196,7 +196,7 @@ enum DoubleComposer {
 
 /// Choose which is the bottom, the balance and each exposure's stops, and where the top lies; then compose.
 struct DoubleSheet: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     @State var spec: DoubleSpec
     /// The double exposure being made again (its file replaced, its look and crop kept); nil = a new photo.
     var replacing: UUID? = nil

@@ -5,7 +5,7 @@
 import SwiftUI
 
 struct RecipesView: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     @AppStorage("SpektraLab.cameraRoll") private var roll = StockCatalog.defaultFilm
     @State private var renaming: SavedRecipe?
     @State private var newName = ""

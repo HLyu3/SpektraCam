@@ -56,8 +56,8 @@ LIBRAW = Path(os.environ.get("SPEKTRALAB_LIBRAW_SOURCE",
 APP = "SpektraLab"
 PRODUCT_NAME = "SpektraLab"
 IOS_MIN = "18.0"
-MARKETING_VERSION = "2.1.9"
-BUILD_NUMBER = "17"
+MARKETING_VERSION = "2.1.10"
+BUILD_NUMBER = "18"
 
 # Signing, from the environment: a development certificate is not in this
 # repository and must not be.
@@ -222,10 +222,8 @@ def build() -> str:
     # The engine's translation units, as references outside the project tree.
     engine_files: list[tuple[str, Path]] = []
     engine_children = []
-    native_sources = engine_sources() + [
-        ENGINE / "src/io/raw_decoder.cpp",
-        ENGINE / "src/io/raw_headroom.cpp",
-    ] + libraw_sources()
+    # The RAW decoder itself is ios/SpektraLab/Import/LibRaw/ (upstream 2.4.2's helper copy), not engine/src/io.
+    native_sources = engine_sources() + libraw_sources()
     for src in native_sources:
         fid = uid("file:engine:" + relative_to_project(src))
         p.add(fid,

@@ -78,7 +78,7 @@ final class PhotosFeed: NSObject, ObservableObject, PHPhotoLibraryChangeObserver
 }
 
 struct PhotosWall: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     @ObservedObject var feed: PhotosFeed
     let selecting: Bool
     @Binding var selected: [String]
@@ -163,7 +163,7 @@ struct PhotoAlbumMenu: View {
 private struct AssetCell: View {
     let asset: PHAsset
     let linked: LibraryPhoto?
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     let images: PHCachingImageManager
     let selecting: Bool
     let isSelected: Bool

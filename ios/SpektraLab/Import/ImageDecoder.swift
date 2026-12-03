@@ -361,12 +361,18 @@ enum ImageDecoder {
         let ext = (typeHint?.preferredFilenameExtension ?? "").lowercased()
         if ext == "x3f" || identifier?.contains("x3f") == true { throw DecodeError.unreadable(String(localized: "暂不支持 Sigma Foveon（X3F）RAW")) }
         if ext == "gpr" || identifier == "com.gopro.gpr" { throw DecodeError.unreadable(String(localized: "暂不支持 GoPro GPR RAW")) }
+        // Core Image's exposure (upstream 2.4.2's LibRaw helper, `--scale`): the file's baseline exposure as Core Image
+        // reads it, plus the +1 EV of our Core Image decode (`RAWDecodeSupport.m`, upstream's `source-reference.2`).
+        // LibRaw applies neither; its frames sat 1.35–2.3 EV under Core Image's. A file Core Image cannot open: 0.
+        let baseline = CIRAWFilter(imageData: data, identifierHint: identifier).map { Double($0.baselineExposure) } ?? 0
+        let scale = exp2(1 + (baseline.isFinite ? baseline : 0))
         guard let decoded = SPKLibRawDecode(
             data,
             suffix,
             maxLongEdge ?? 0,
             aspect.map(Double.init) ?? 0,
             targetAspect.map(Double.init) ?? 0,
+            scale,
             &width,
             &height
         ) else {
@@ -386,6 +392,14 @@ enum ImageDecoder {
             height: height
         )
     }
+
+#if DEBUG
+    /// The LibRaw path on its own, for the on-device check (`SPEKTRAFILM_UI_TEST_LIBRAW_CHECK`).
+    static func debugLibRaw(data: Data, typeHint: UTType?, maxLongEdge: Int) throws -> DecodedFrame {
+        try decodeWithLibRaw(data: data, typeHint: typeHint, identifier: typeHint?.identifier, maxLongEdge: maxLongEdge,
+                             aspect: nil, targetAspect: nil)
+    }
+#endif
 
     /// A picker can hand over original RAW bytes without the extension that
     /// told us what they are. ImageIO then reports the TIFF shell as

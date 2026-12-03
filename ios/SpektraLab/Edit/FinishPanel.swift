@@ -5,7 +5,7 @@
 import SwiftUI
 
 struct FinishPanel: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     /// Set by the editor's deck, which shows its own tool row: one tool, no header of its own.
     var fixedTool: FinishTool? = nil
     @State private var chosenTool: FinishTool = .light

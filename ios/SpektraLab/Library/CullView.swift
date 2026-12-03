@@ -4,7 +4,7 @@
 import SwiftUI
 
 struct CullView: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var settingsOpen = false
     @State private var keep: Set<UUID> = []

@@ -4,7 +4,7 @@ import Photos
 import SwiftUI
 
 struct SettingsView: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     @ObservedObject private var updates = UpdateCheck.shared
     @AppStorage(UpdateCheck.enabledKey) private var checkUpdates = true
     @Environment(\.dismiss) private var dismiss
@@ -318,7 +318,7 @@ struct PhotoAccessRow: View {
 
 /// 新照片: what a new import starts with — 无胶片, the last look, a saved recipe, or a film on a paper.
 struct NewPhotoLookPage: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     @Binding var choice: String
 
     static func title(_ choice: String, model: ViewModel) -> String {

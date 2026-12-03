@@ -3,15 +3,6 @@
 
 import Foundation
 
-struct SavedRecipe: Codable, Identifiable, Equatable, Sendable {
-    var id = UUID()
-    var name: String
-    var recipe: PhotoRecipe
-    var created = Date()
-
-    var roll: String { "recipe:" + id.uuidString }
-}
-
 extension ViewModel {
     private var recipesURL: URL { libraryRootURL.appendingPathComponent("recipes.json") }
     static let favoriteFilmsKey = "SpektraLab.favoriteFilms"

@@ -5,7 +5,7 @@ import LockedCameraCapture
 import SwiftUI
 
 struct MainTabs: View {
-    @EnvironmentObject private var model: ViewModel
+    @Environment(ViewModel.self) private var model
     enum Place: Hashable { case library, camera, table }
     /// 底片 is home. The camera rises over it from the bottom (the floating shutter button) and sinks back; the
     /// light table is pushed in from the right (the header's button) and goes back the same way. 2026-11-17: a tab

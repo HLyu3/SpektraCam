@@ -29,6 +29,15 @@
       ],
       "versions": [
         {
+          "version": "2.1.10",
+          "buildVersion": "18",
+          "date": "2026-12-03",
+          "size": 22605754,
+          "minOSVersion": "18.0",
+          "downloadURL": "https://github.com/HLyu3/SpektraCam/releases/download/v2.1.10/SpektraCam-2.1.10-unsigned.ipa",
+          "localizedDescription": "打开编辑页更快，不再先闪一下旧图，也不会偶尔显示成上一张照片；非苹果直读的相机 RAW 改用 Mac 版 2.4.2 的解码，裁边和亮度与 Mac 版一致。\nThe editor opens faster, without a flash of the old picture or, now and then, the previous photo; camera RAWs Apple can't read use the Mac app's 2.4.2 decoder, with its framing and brightness."
+        },
+        {
           "version": "2.1.9",
           "buildVersion": "17",
           "date": "2026-11-28",

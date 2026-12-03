@@ -28,6 +28,7 @@ SPKLibRawFrameRef _Nullable SPKLibRawDecode(NSData *data,
                                             NSInteger maxLongEdge,
                                             double aspect,
                                             double targetAspect,
+                                            double scale,
                                             NSInteger *width,
                                             NSInteger *height);
 

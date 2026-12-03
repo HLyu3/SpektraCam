@@ -162,7 +162,7 @@ import SwiftUI
 
 /// Choose the order and each picture's exposure, then compose the pair.
 struct PairSheet: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     @State var spec: PairSpec
     /// The pair photo being made again (its file replaced, its look and crop kept); nil = a new photo.
     var replacing: UUID? = nil

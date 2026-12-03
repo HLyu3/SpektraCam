@@ -9,7 +9,7 @@ import SwiftUI
 
 @main
 struct SpektraLabApp: App {
-    @StateObject private var model = ViewModel()
+    @State private var model = ViewModel()
 
     init() {
 #if DEBUG
@@ -23,7 +23,7 @@ struct SpektraLabApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .environmentObject(model)
+                .environment(model)
                 .preferredColorScheme(.dark)
         }
     }

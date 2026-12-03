@@ -9,7 +9,7 @@ import AudioToolbox
 import SwiftUI
 
 struct LightTableSlideShow: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     let ids: [UUID]
     /// Opened on one film (a long press on the table): starts there, controls hidden.
     var start: UUID? = nil

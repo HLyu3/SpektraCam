@@ -7,7 +7,7 @@ import SwiftUI
 import UIKit
 
 struct ExportSheet: View {
-    @ObservedObject var model: ViewModel
+    @Bindable var model: ViewModel
     @Environment(\.dismiss) private var dismiss
     /// The print of this photo already in Photos, while the replace / keep-both question is up.
     @State private var previousPrint: (assetID: String, changed: Bool)?
@@ -223,7 +223,7 @@ enum ShareController {
 /// The export settings alone (presets, format, colour space, quality) for the exports made without the editor:
 /// 挑片 and the wall's batch export. The same `exportOptions` the editor's 导出 page sets.
 struct ExportSettingsSheet: View {
-    @ObservedObject var model: ViewModel
+    @Bindable var model: ViewModel
     @Environment(\.dismiss) private var dismiss
 
     static func summary(_ o: ExportOptions) -> String {

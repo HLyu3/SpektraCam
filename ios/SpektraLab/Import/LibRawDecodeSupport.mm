@@ -1,6 +1,7 @@
 #import "LibRawDecodeSupport.h"
 
-#include "io/raw_decoder.hpp"
+#include "LibRaw/raw_decoder.hpp"
+#include "LibRaw/raw_camera.hpp"
 #include <libraw/libraw.h>
 
 #include <array>
@@ -59,6 +60,32 @@ void center_crop(std::vector<float> &pixels, uint32_t &width, uint32_t &height,
     height = cropHeight;
 }
 
+// The camera's own crop (upstream 2.4.2's helper, `--crop camera`): LibRaw's first inset crop (a DNG's DefaultCrop,
+// the maker's recommended area) -- Core Image's frame to a pixel or two. Its rectangle is in the unturned sensor's
+// coordinates, margins included; the output is turned by `flip` as dcraw turns it (bit 4 swaps rows and columns, bit 2
+// reverses rows, bit 1 columns). A frame that is not the visible area turned, or a crop not inside it, is left whole.
+void camera_crop(spk::io::DecodedRaw &decoded, const libraw_image_sizes_t &sizes) {
+    const auto &c = sizes.raw_inset_crops[0];
+    const long W = sizes.width, H = sizes.height;
+    const long x0 = long(c.cleft) - sizes.left_margin, y0 = long(c.ctop) - sizes.top_margin;
+    const long cw = c.cwidth, ch = c.cheight;
+    const int flip = sizes.flip;
+    const bool turned = flip & 4;
+    const long ow = turned ? H : W, oh = turned ? W : H;
+    const bool fits = c.cleft != 0xFFFF && cw > 0 && ch > 0 && x0 >= 0 && y0 >= 0 && x0 + cw <= W && y0 + ch <= H;
+    if (!fits || long(decoded.width) != ow || long(decoded.height) != oh) return;
+    if (cw == W && ch == H) return;
+    const long sy = (flip & 2) ? H - y0 - ch : y0, sx = (flip & 1) ? W - x0 - cw : x0;
+    const long left = turned ? sy : sx, top = turned ? sx : sy;
+    const long nw = turned ? ch : cw, nh = turned ? cw : ch;
+    std::vector<float> cropped(size_t(nw) * size_t(nh) * 3);
+    for (long r = 0; r < nh; ++r)
+        std::memcpy(&cropped[size_t(r) * nw * 3], &decoded.rgb[(size_t(top + r) * ow + left) * 3], size_t(nw) * 3 * sizeof(float));
+    decoded.rgb.swap(cropped);
+    decoded.width = std::uint32_t(nw);
+    decoded.height = std::uint32_t(nh);
+}
+
 std::vector<float> resample(const std::vector<float> &source,
                             NSInteger width, NSInteger height,
                             NSInteger maxLongEdge) {
@@ -105,6 +132,7 @@ SPKLibRawFrameRef SPKLibRawDecode(NSData *data,
                                   NSInteger maxLongEdge,
                                   double aspect,
                                   double targetAspect,
+                                  double scale,
                                   NSInteger *width,
                                   NSInteger *height) {
     gLastError.clear();
@@ -124,39 +152,32 @@ SPKLibRawFrameRef SPKLibRawDecode(NSData *data,
         return nil;
     }
 
+    // The camera's facts from an open without an unpack (cheap): its sizes for the camera crop, and its daylight
+    // multipliers for a file with no as-shot white balance.
+    libraw_image_sizes_t sizes{};
+    std::array<float, 4> daylight{};
+    bool opened = false, facts = false;
+    {
+        auto meta = std::make_unique<spk::io::detail::CameraLibRaw>();
+        if (meta->open_file(url.fileSystemRepresentation) == LIBRAW_SUCCESS) {
+            opened = true;
+            sizes = meta->imgdata.sizes;
+            const float *pre = meta->imgdata.color.pre_mul;
+            for (int c = 0; c < 4; ++c) daylight[c] = pre[c] > 0 ? pre[c] : pre[1];
+            facts = daylight[0] > 0 && daylight[1] > 0 && daylight[2] > 0;
+        }
+    }
+
     spk::io::DecodedRaw decoded;
     std::string error;
     bool ok = spk::io::decode_raw_compatible(url.fileSystemRepresentation, decoded, error);
-    // A file with no as-shot white balance (Mamiya ZD, some old backs): the engine's decoder requires one.
-    // LibRaw directly, with the camera's daylight balance (derived from its colour matrix), linear ProPhoto
-    // like the engine's output. shortcut: no highlight headroom here (clips at white); fine for these few files.
-    if (!ok && error.find("white balance") != std::string::npos) {
-        auto raw = std::make_unique<LibRaw>();
-        auto &p = raw->imgdata.params;
-        p.output_color = 4; p.output_bps = 16; p.gamm[0] = p.gamm[1] = 1.0;
-        p.no_auto_bright = 1; p.use_camera_wb = 0; p.use_camera_matrix = 1; p.user_qual = 3; p.highlight = 0;
-        libraw_processed_image_t *image = nullptr;
-        int status = 0;
-        if ((status = raw->open_file(url.fileSystemRepresentation)) == LIBRAW_SUCCESS) {
-            const float *pre = raw->imgdata.color.pre_mul;
-            for (int c = 0; c < 4; ++c) p.user_mul[c] = pre[c] > 0 ? pre[c] : pre[1];
-            if ((status = raw->unpack()) == LIBRAW_SUCCESS && (status = raw->dcraw_process()) == LIBRAW_SUCCESS)
-                image = raw->dcraw_make_mem_image(&status);
-        }
-        if (image && image->type == LIBRAW_IMAGE_BITMAP && image->colors == 3 && image->bits == 16) {
-            const size_t n = size_t(image->width) * image->height * 3;
-            const auto *px = reinterpret_cast<const uint16_t *>(image->data);
-            decoded.rgb.resize(n);
-            for (size_t i = 0; i < n; ++i) decoded.rgb[i] = px[i] / 65535.0f;
-            decoded.width = image->width;
-            decoded.height = image->height;
-            error.clear();
-            ok = true;
-        } else {
-            error = std::string("RAW (daylight balance): ") + libraw_strerror(status);
-        }
-        if (image) LibRaw::dcraw_clear_mem(image);
+    // A file with no as-shot white balance (Mamiya ZD, some old backs): the same policy at the camera's daylight
+    // balance (upstream 2.4.2's user white balance; until 2026-12-03 a LibRaw decode of our own, without the policy).
+    if (!ok && facts && error.find("white balance") != std::string::npos) {
+        error.clear();
+        ok = spk::io::decode_raw_compatible(url.fileSystemRepresentation, &daylight, decoded, error);
     }
+    if (ok && opened) camera_crop(decoded, sizes);
     [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
     if (!ok) {
         gLastError = error.empty() ? "LibRaw could not decode this file" : error;
@@ -183,6 +204,8 @@ SPKLibRawFrameRef SPKLibRawDecode(NSData *data,
     auto *result = new SPKLibRawFrame{
         didResample ? std::move(reduced) : std::move(decoded.rgb)
     };
+    // Core Image's exposure (upstream's `--scale`): LibRaw applies no baseline exposure of its own.
+    if (scale > 0 && scale != 1) for (float &v : result->pixels) v *= float(scale);
 
     if (width) *width = resolvedWidth;
     if (height) *height = resolvedHeight;

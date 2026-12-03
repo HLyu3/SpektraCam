@@ -329,14 +329,46 @@ extension EditTool {
 
 // MARK: - the deck
 
+/// The red "changed" dot. Its own view, so a slider tick (which changes the recipe) redraws only the dots, not the
+/// deck around the panel.
+private struct ModifiedDot: View {
+    var model: ViewModel
+    let tools: [EditTool]
+    let size: CGFloat
+    var body: some View {
+        if tools.contains(where: { $0.modified(model) }) {
+            Circle().fill(Color.labRed).frame(width: size, height: size)
+                .accessibilityLabel(String(localized: "已调整"))
+        }
+    }
+}
+
+private struct ResetToolButton: View {
+    var model: ViewModel
+    let tool: EditTool
+    let reset: @MainActor (ViewModel) -> Void
+    var body: some View {
+        let moved = tool.modified(model)
+        Button { reset(model) } label: {
+            Image(systemName: "arrow.uturn.backward")
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 34, height: 30)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(moved ? Color.labCream : Color.secondary.opacity(0.35))
+        .disabled(!moved)
+        .accessibilityLabel(String(localized: "重置\(tool.title)"))
+    }
+}
+
 struct EditorDeck: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     let context: EditContext
     /// Held by the page, so the top bar's film capsule can bring the deck to the film.
     @Binding var stage: EditStage
     @Binding var chosen: [EditStage: String]
 
-    private var noFilm: Bool { model.recipe.noFilm == true }
+    private var noFilm: Bool { model.editor.noFilm }
     private var tools: [EditTool] { EditTool.tools(in: current, noFilm: noFilm) }
     /// The stages with something to do: under 无胶片 镜头 · 曝光 · 相纸 go (nothing of them reaches the picture).
     private var stages: [EditStage] { EditStage.allCases.filter { !EditTool.tools(in: $0, noFilm: noFilm).isEmpty } }
@@ -373,7 +405,7 @@ struct EditorDeck: View {
                         Button { chosen[current] = t.id } label: {
                             HStack(spacing: 3) {
                                 Text(t.title)
-                                if t.modified(model) { Circle().fill(Color.labRed).frame(width: 4, height: 4) }
+                                ModifiedDot(model: model, tools: [t], size: 4)
                             }
                             .font(.system(size: 12, weight: on ? .semibold : .medium))
                             .foregroundStyle(on ? Color.labCream : Color.secondary)
@@ -387,16 +419,7 @@ struct EditorDeck: View {
                 .padding(.horizontal, 10)
             }
             if let tool, let reset = tool.reset {
-                let moved = tool.modified(model)
-                Button { reset(model) } label: {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 34, height: 30)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(moved ? Color.labCream : Color.secondary.opacity(0.35))
-                .disabled(!moved)
-                .accessibilityLabel(String(localized: "重置\(tool.title)"))
+                ResetToolButton(model: model, tool: tool, reset: reset)
                 .padding(.trailing, 6)
             }
         }
@@ -407,13 +430,13 @@ struct EditorDeck: View {
         HStack(spacing: 0) {
             ForEach(stages) { s in
                 let on = s == current
-                let moved = EditTool.tools(in: s, noFilm: noFilm).contains { $0.modified(model) }
                 Button { withAnimation(.easeOut(duration: 0.15)) { stage = s } } label: {
                     VStack(spacing: 3) {
                         Image(systemName: s.symbol)
                             .font(.system(size: 15, weight: on ? .semibold : .regular))
                             .overlay(alignment: .topTrailing) {
-                                if moved { Circle().fill(Color.labRed).frame(width: 5, height: 5).offset(x: 4, y: -2) }
+                                ModifiedDot(model: model, tools: EditTool.tools(in: s, noFilm: noFilm), size: 5)
+                                    .offset(x: 4, y: -2)
                             }
                         Text(tr(s.rawValue)).font(.system(size: 10, weight: on ? .semibold : .medium))
                     }
@@ -422,7 +445,7 @@ struct EditorDeck: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(tr(s.rawValue) + (moved ? String(localized: "，已调整") : ""))
+                .accessibilityLabel(tr(s.rawValue))
             }
         }
         .padding(.horizontal, 6)
@@ -431,295 +454,3 @@ struct EditorDeck: View {
     }
 }
 
-// MARK: - building blocks for panels
-
-/// A tool's controls, scrolling if they outgrow the panel.
-struct ToolScroll<Content: View>: View {
-    @ViewBuilder var content: Content
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) { content }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-        }
-    }
-}
-
-struct Note: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View {
-        Text(text)
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-struct ToggleRow: View {
-    let title: String
-    var note: String?
-    @Binding var isOn: Bool
-    var body: some View {
-        Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.footnote)
-                if let note { Text(note).font(.caption2).foregroundStyle(.secondary) }
-            }
-        }
-        .tint(Color.labRed)
-    }
-}
-
-/// A `ParamCatalog` control: a switch or a slider, written through the model.
-struct ParamRow: View {
-    @ObservedObject var model: ViewModel
-    let control: ParamControl
-    var body: some View {
-        let value = Binding(get: { model.params[control.key] ?? control.defaultValue },
-                            set: { model.parameterChanged(control.key, $0) })
-        if control.isToggle {
-            ToggleRow(title: control.title, note: control.note,
-                      isOn: Binding(get: { value.wrappedValue >= 0.5 }, set: { value.wrappedValue = $0 ? 1 : 0 }))
-        } else {
-            ParamSlider(control: control, value: value)
-        }
-    }
-}
-
-/// A row of choices; the chosen one is filled.
-struct ChipRow: View {
-    let title: String
-    let options: [(String, String)]
-    let selected: String
-    let pick: (String) -> Void
-    var body: some View {
-        HStack(spacing: 6) {
-            Text(title).font(.footnote).frame(width: 30, alignment: .leading)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 5) {
-                    ForEach(options, id: \.0) { value, label in
-                        let on = value == selected
-                        Button { pick(value) } label: {
-                            Text(label)
-                                .font(.system(size: 11, weight: on ? .semibold : .medium))
-                                .foregroundStyle(on ? Color.black : Color.labCream)
-                                .padding(.horizontal, 10)
-                                .frame(height: 26)
-                                .background(on ? Color.labCream : Color.white.opacity(0.08), in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// Films or papers: two rows to scroll, every stock a tap away in 全部; a silver paper's grades above.
-struct StockPanel: View {
-    @ObservedObject var model: ViewModel
-    let papers: Bool
-    let browse: () -> Void
-    @State private var comparing = false
-
-    var body: some View {
-        if papers && model.recipe.noFilm == true {
-            // 无胶片 is not printed: no paper to choose.
-            Text(String(localized: "无胶片：不经过相纸。选一卷胶片后，这里可以换相纸。"))
-                .font(.footnote)
-                .foregroundStyle(Color.labCream.opacity(0.6))
-                .frame(maxWidth: .infinity, minHeight: 120)
-                .padding(.horizontal, 14)
-        } else if papers && model.catalog.isSlide(model.recipe.filmStock) {
-            // A slide is scanned, never printed (as the Mac app): no paper to choose.
-            Text(String(localized: "反转片直接扫描，不印在相纸上，所以这里没有相纸可选。换一卷负片后可以选相纸。"))
-                .font(.footnote)
-                .foregroundStyle(Color.labCream.opacity(0.6))
-                .frame(maxWidth: .infinity, minHeight: 120)
-                .padding(.horizontal, 14)
-        } else {
-            stockPanel
-        }
-    }
-
-    private var stockPanel: some View {
-        let stocks = papers ? model.papers : model.filmsFavouritesFirst
-        let selected = papers ? model.printStock : model.recipe.noFilm == true ? "" : model.filmStock
-        return VStack(spacing: 6) {
-            HStack {
-                if papers && model.isSilverPrint {
-                    ChipRow(title: String(localized: "号数"), options: model.catalog.grades.map { ($0.name, $0.name) },
-                            selected: model.paperGrade) { model.setPaperGrade($0) }
-                } else {
-                    Text(papers ? model.currentPaperName : model.currentLookName)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.labCream)
-                        .lineLimit(1)
-                    Spacer()
-                }
-                if !papers && model.recipe.noFilm != true {
-                    Button { comparing = true } label: {
-                        HStack(spacing: 2) {
-                            Text(String(localized: "对比"))
-                            Image(systemName: "square.grid.3x3.square")
-                        }
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(Color.labCream.opacity(0.8))
-                        .padding(.horizontal, 8)
-                        .frame(height: 24)
-                        .background(Color.white.opacity(0.08), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(String(localized: "用这张照片对比全部胶片"))
-                    .sheet(isPresented: $comparing, onDismiss: { model.stopFilmGrid() }) {
-                        FilmGridSheet(model: model) { comparing = false }
-                            .presentationDetents([.large])
-                            .presentationBackground(Color.labInk)
-                    }
-                }
-                Button(action: browse) {
-                    HStack(spacing: 2) {
-                        Text(String(localized: "全部 \(stocks.count)"))
-                        Image(systemName: "square.grid.2x2")
-                    }
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(Color.labCream.opacity(0.8))
-                    .padding(.horizontal, 8)
-                    .frame(height: 24)
-                    .background(Color.white.opacity(0.08), in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(papers ? String(localized: "查看全部相纸") : String(localized: "查看全部胶片"))
-            }
-            .padding(.horizontal, 14)
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHGrid(rows: [GridItem(.fixed(58), spacing: 6), GridItem(.fixed(58))], spacing: 8) {
-                        if !papers {
-                            NoFilmTile(title: String(localized: "无胶片"), detail: String(localized: "原图，不经过胶片"), on: selected.isEmpty) { model.chooseNoFilm() }
-                                .id("")
-                        }
-                        ForEach(stocks) { stock in
-                            let usable = !papers || model.canPrint(on: stock.id)
-                            StockTile(stock: stock, selected: stock.id == selected,
-                                      recommended: papers && StockCatalog.recommendedPapers(for: model.filmStock).contains(stock.id)) {
-                                if papers { model.paperChanged(stock.id) } else { model.filmChanged(stock.id) }
-                            }
-                            .disabled(!usable)
-                            .opacity(usable ? 1 : 0.32)
-                            .id(stock.id)
-                        }
-                    }
-                    .padding(.horizontal, 14)
-                }
-                .onAppear { proxy.scrollTo(selected, anchor: .center) }
-            }
-        }
-        .padding(.top, 6)
-    }
-}
-
-/// The Decode curve: on the scene, before the film.
-struct DecodeCurvePanel: View {
-    @ObservedObject var model: ViewModel
-    @State private var channel: CurveChannel = .rgb
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(spacing: 4) {
-                ForEach(CurveChannel.allCases) { c in
-                    Button { channel = c } label: {
-                        Text(c.tab)
-                            .font(.system(size: 11, weight: channel == c ? .semibold : .medium))
-                            .foregroundStyle(channel == c ? Color.labCream : Color.secondary)
-                            .frame(width: 44, height: 24)
-                            .background(channel == c ? Color.white.opacity(0.1) : Color.clear,
-                                        in: RoundedRectangle(cornerRadius: 6))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            CurveEditor(curve: Binding(get: { model.sceneCurve[channel] },
-                                       set: { var c = model.sceneCurve; c[channel] = $0; model.setSceneCurve(c) }),
-                        tint: channel.tint)
-                .frame(width: 150, height: 150)
-            Note(String(localized: "作用在曝光到胶片之前：横轴是场景亮度（中灰上下各 4 档），颗粒、光晕和相纸会照常跟着变。"))
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-    }
-}
-
-
-/// 胶片 › 对比: this photo through every film, on each film's own paper, in a grid by maker; a tap takes the film.
-struct FilmGridSheet: View {
-    @ObservedObject var model: ViewModel
-    let close: () -> Void
-
-    var body: some View {
-        let groups = Stock.grouped(model.films)
-        NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14, pinnedViews: [.sectionHeaders]) {
-                    ForEach(groups, id: \.0) { group in
-                        Section {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 10) {
-                                ForEach(group.1) { card($0) }
-                            }
-                            .padding(.horizontal, 12)
-                        } header: {
-                            Text(group.0).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                                .padding(.horizontal, 14).padding(.vertical, 4)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Color.labInk.opacity(0.95))
-                        }
-                    }
-                }
-                .padding(.bottom, 20)
-            }
-            .navigationTitle(String(localized: "对比胶片"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if model.filmGridRunning {
-                        Text(String(localized: "冲洗中 \(model.filmGrid.count)/\(model.films.count)"))
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) { Button(String(localized: "完成"), action: close) }
-            }
-        }
-        .preferredColorScheme(.dark)
-        .onAppear { model.startFilmGrid() }
-    }
-
-    private func card(_ stock: Stock) -> some View {
-        let on = stock.id == model.filmStock && model.recipe.noFilm != true
-        return Button {
-            model.filmChanged(stock.id)
-            close()
-        } label: {
-            VStack(spacing: 4) {
-                ZStack {
-                    Color.labPanel
-                    if let image = model.filmGrid[stock.id] {
-                        Image(uiImage: image).resizable().scaledToFill()
-                    } else {
-                        ProgressView().controlSize(.small)
-                    }
-                }
-                .aspectRatio(1, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(on ? Color.labRed : Color.clear, lineWidth: 2))
-                Text(stock.name.replacingOccurrences(of: stock.brand + " ", with: ""))
-                    .font(.caption2)
-                    .foregroundStyle(on ? Color.labCream : Color.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-        }
-        .buttonStyle(.plain)
-    }
-}

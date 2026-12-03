@@ -7,7 +7,7 @@
 import SwiftUI
 
 struct PhotoViewer: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     let ids: [UUID]
     @State var current: UUID
     let edit: (UUID) -> Void
@@ -97,6 +97,8 @@ struct PhotoViewer: View {
         }
         // The page shown first, then its neighbours, so a swipe lands on a sharp picture.
         .task(id: current) {
+            let warm = current
+            Task { await model.warmPreviewFrame(warm) }    // so 编辑 finds the decode ready
             let i = index
             for j in [i, i + 1, i - 1] where ids.indices.contains(j) && large[ids[j]] == nil {
                 if let image = await model.largeDevelop(for: ids[j]) { large[ids[j]] = image }
@@ -216,7 +218,7 @@ struct PhotoViewer: View {
 
 /// Two photos, zoomed and panned together: one over the other, side by side when the screen is wider than tall.
 struct PhotoCompare: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     let ids: [UUID]
     @Environment(\.dismiss) private var dismiss
     @State private var images: [UUID: UIImage] = [:]

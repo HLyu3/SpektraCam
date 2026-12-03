@@ -6015,6 +6015,22 @@
         }
       }
     },
+    "已调整": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjusted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已调整"
+          }
+        }
+      }
+    },
     "已调色": {
       "localizations": {
         "en": {
@@ -14315,22 +14331,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "，导出后都没改过，新成片和旧的一样。"
-          }
-        }
-      }
-    },
-    "，已调整": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", adjusted"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "，已调整"
           }
         }
       }

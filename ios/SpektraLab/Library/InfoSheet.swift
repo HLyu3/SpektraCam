@@ -7,7 +7,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct InfoSheet: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
     let id: UUID
     @Environment(\.dismiss) private var dismiss
     @State private var capture: ViewModel.CaptureInfo?
