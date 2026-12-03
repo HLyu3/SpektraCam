@@ -6,7 +6,8 @@ the release. Current as of **1.3.0, 2026-10-04**.
 
 §0 is the map. §1 is the physical model, §2–§4 the engine's runtime, §5 build
 and release, §6 cost, §7 the macOS app, §8 the engine in detail, §9 how the app
-is verified. Other documents cite these numbers (§3, §7.3, §7.5, §8.2–§8.8), so
+is verified. §10 is the iPhone port (Spektra Cam, `ios/`) — everything above §10
+describes the Mac app this repository was forked from. Other documents cite these numbers (§3, §7.3, §7.5, §8.2–§8.8), so
 they stay put; new material goes in new subsections.
 
 ---
@@ -704,3 +705,98 @@ engine/tests/         parity harnesses (§8.6), gpu_smoke, check_math_guard.sh
   `CAMetalLayer`; `Tools/capture-live.sh` photographs the real window and is
   the only capture that proves the canvas draws. Neither sees a stall; the
   canvas log (`SPEKTRAFILM_CANVAS_LOG=1`) does.
+
+---
+
+## 10. The iPhone port: Spektra Cam (`ios/`)
+
+The same C++ engine (`engine/`, gitignored; upstream 2.4.1 with `tools/apply-ios-patch.py` applied) compiled for
+iOS and driven by a SwiftUI app of our own. Nothing in §7 (the Mac app) is shipped here; pieces of it were copied
+and trimmed where a file says so. Minimum iOS 18, iPhone only, Swift 6 with strict concurrency. Published as
+**Spektra Cam** (`io.github.hlyu3.spektracam`). The maintainer keeps
+the running record of what was done and why outside this repository.
+
+### 10.1 Targets
+
+| Target | Folder | Job |
+|---|---|---|
+| SpektraLab (the app) | `ios/SpektraLab/` | everything below |
+| ShareExtension | `ios/ShareExtension/` | "Share to Spektra Cam": copies pictures into the App Group's Inbox; the app imports them on becoming active (`Library/HandOver.swift`) |
+| ControlExtension | `ios/ControlExtension/` | the Camera Control / Control Center button (`ControlWidgetButton` → `Shared/SpektraCaptureIntent.swift`) |
+| CaptureExtension | `ios/CaptureExtension/` | the Lock Screen camera (`com.apple.securecapture`, our own AVFoundation viewfinder) |
+
+The project is GENERATED: `ios/Tools/gen-project.py` writes `ios/SpektraLab.xcodeproj` from the folders, so a new,
+split or moved Swift file means a regenerate. Control + Capture are only generated with
+`SPEKTRAFILM_CAMERA_CONTROL=1` (SideStore re-signs `PlugIns/`, never `Extensions/`), so the default and public
+builds hold the app and the share extension. `ios/Shared/` is compiled into every target that needs the intent.
+
+### 10.2 The app's folders
+
+| Folder | Owns |
+|---|---|
+| `SpektraLabApp.swift`, `ContentView.swift`, `LabTheme.swift` | app entry; the editor page (`EditorView`: state, body, top bar — its picture, notices and leaf views are in `Edit/`); the palette (`Color.lab*`, glass helpers, `LabBackdrop`) |
+| `PhotoLibraryView.swift`, `SettingsView.swift`, `ExportSheet.swift`, `StockArtwork.swift` | the wall (底片): state, body, header (banners, wall, selection bars, overlays are `Library/PhotoLibraryView+*.swift`); Settings; the export sheet; film-canister art |
+| `Service/` | `EngineBridge.swift` = `SpektraEngine`, the one Swift door onto `spk_engine.h` (sessions, renders, solves, pool trim, HDR curve) on its own queue; `CrashLog`, `DecoderProbe` |
+| `Canvas/` | `Canvas.metal` + `CanvasRenderer`: the editor's MTKView (EDR, HDR gain, zoom); `TextureHistogram` |
+| `Model/` | `ViewModel` (`@Observable`) — the coordinator and the single door views use (`recipe`, `edit { }` → `respond`); its methods by domain: editor `ViewModel+Editor` (the look) / `+WhiteBalance` / `+Parameters` (+ film grid) / `+Render` (render loop, HDR, 后期, histogram) / `+History` (undo, crop); library `+Library` (load, save, import) / `+Wall` (wall, negatives, culling) / `+Develop` (develop queue) / `+Pairs`; `+Capture` (shots, viewfinder LUT); `+Export`; its state in three stores under `Model/Stores/` (below), forwarded by the ViewModel's properties so callers are unchanged; `PhotoLibrary` (photo + manifest entry); `PhotoRecipe` (the saved look + its engine wire, with `CameraBody` / `LensCharacter`) and `SavedRecipe` — Foundation only; `Params` / `FilmEffects` / `StockCatalog` (controls → engine wire); `ExportOptions`; `RecipeLibrary`; `FrameCache`; `LibraryBackup` (`AutoBackup`); `UpdateCheck` |
+| `Edit/` | the 后期 pass (`Adjustments`, `CurveMath`, `Layer2Kernel` verbatim from upstream; `Layer2Renderer` trimmed), `LocalAdjustment` (a saved layer, Foundation only) and `LocalAdjust` (its masks incl. Vision subject/person, panel, overlay), `EditorDeck` (stages + `EditTool` registry; `DeckPanels` = panel building blocks, `FilmGridSheet`), the editor page's pieces (`EditorPicture` — canvas, overlays, gestures; `EditorNotices`; `EditorLeafViews` — `CanvasLayer`, `BusyBadge`, `UndoButtons`, `MetalCanvas`…), the strip and browsers (`StockTile` + `ParamSlider`, `StockBrowser` + `TileFlow`, `FilmEffectsSheet`), `FinishPanel`, crop / straighten / perspective (`FrameCrop`, `CropScreen`, `AutoUpright`), `SceneBalance`, `WatermarkPlacement` (saved, Foundation only) and `Watermark` (drawing, shelf, UI), `HalfFramePair`, `DoubleExposure` |
+| `Import/` | `ImageDecoder` (Core Image first, LibRaw fallback) → linear ProPhoto float frames; `RAWDecodeSupport.m`, `LibRawDecodeSupport.mm`; `RAWTypes`; `LibRaw/` = upstream 2.4.2's raw-helper decoder (`raw_decoder`, `raw_headroom`, `raw_camera.hpp`, re-copy to update — gen-project compiles these, not the engine's `src/io` ones) |
+| `Capture/` | `CameraController` (AVFoundation, lenses, formats, manual controls), `CameraView` (state, body, top bar; `+Viewfinder`, `+Controls` — Pro panel, roll shelf, shutter —, `+Zoom`), `CameraPieces` (preview bridge, histogram, grid, level, roll / paper / format sheets, aperture blades), `FilmViewfinder` (the roll's look as a colour cube over live video), `ViewfinderCalibration` (undoes Apple's video look before the cube's film: measured tone + chroma by tone; meters the live levels as the engine will) |
+| `Library/` | `MainTabs` (navigation: 底片 home, camera from the bottom, 观片台 from the right), `PhotoViewer`, `PhotosWall` + `PhotoAssets` (system Photos in place), `CullView`, `RecipesView`, `InfoSheet`, `HandOver`, `SlideSelectRecognizer` (+ `BarTile`) |
+| `LightTable/` | 观片台: upstream's model / renderer / gestures trimmed. Pure Swift: `LightTableModel` (films, placing), `LightTableLayout` (the layout engine: Tidy Up grid, random, scatter, hit tests), `LightTableViewport` (view, rubber band, shown state, glide, size steps). `LightTableController` = stored state + library/view wiring; its intents, loupe/lamp, gesture state machine and per-picture `advance` are `LightTableController+Intents/+Loupe/+Gestures/+Frames`. `LightTableView` owns the MTKView. Ours: `LightTablePane` (+ `+Controls`: band, tray, actions; `LightTableSheets`: add / export sheets, loupe opener; `LightTableDevelops`: library frames + `LargeDevelops`), `LightTableFrames`, `LightTableSlideShow`, exports |
+| `HDR/` | upstream HDR maths + gain-map writer, `HDRExport` (ours) |
+| `Resources/engine-assets.bin` | the engine's profiles, LUTs and metallib packed by `ios/Tools/build-engine.sh` + `pack-engine-assets.py` |
+
+**State stores** (`Model/Stores/`, each `@MainActor @Observable`; views read them through `ViewModel` or directly):
+
+- `EditorSessionStore` — the open photo: `recipe`, crop, the rendered texture + render identity, Layer 2 source, 局部
+  mask flashes, undo / redo stacks. Narrow mirrors (`pictureSize`, `noFilm`, `hasLocals`, `watermarks`) are set only
+  when they change, so the editor page's chrome does not redraw on every render or slider tick.
+- `LibraryStore` — the library list, saved recipes, favourite films, clipboard, import progress / failures, batch
+  export, cull snoozes.
+- `CaptureSessionStore` — the develop queue (pending / running ids) and the per-roll viewfinder LUTs.
+  `CameraController.shared` still owns the camera hardware (session, lenses, focus / exposure, shutter).
+
+Observation is per property: a view redraws only for what its `body` read. In the editor, the canvas
+(`CanvasLayer`), the busy badge, undo buttons, film card / capsule names and the deck's changed-dots (`ModifiedDot`,
+`ResetToolButton`) are their own small views for that reason — keep high-rate reads (`renderedTexture`, `state`,
+`recipe`) inside leaf views, not in a page's `body`.
+
+Splitting rule (2026-12-03): one responsibility a file, aiming at 300–500 lines. A big view is split by
+`extension TheView` files named `TheView+Part.swift` (stored `@State` stays in the main file — extensions cannot hold
+it), and its members are internal rather than `private` so the parts can reach them. Left long on purpose:
+upstream-verbatim files (`Adjustments`, `CurveMath`, `LightTableGestures`), `EngineBridge` (the C API door, kept
+stable), `CameraController` and `ImageDecoder` (one hardware / decoder object each).
+
+### 10.3 Pure logic and its tests
+
+The files a recipe is made of compile without UIKit / SwiftUI / Metal: `Model/PhotoRecipe`, `SavedRecipe`, `Params`,
+`StockCatalog`, `FilmEffects`, `Edit/CurveMath`, `Adjustments`, `Layer2Shims`, `LocalAdjustment`,
+`WatermarkPlacement`, `HDR/HDRMath`. `ios/Tests/CoreLogic/run.sh` compiles them for the Mac with `main.swift`
+(plain asserts) and `Stubs.swift` (the one outside name they reach, `SpektraEngine.defaultResources()`) and runs:
+old-recipe decoding and defaults, round trips of every saved type, the engine wire's always-sent keys, curve
+interpolation at its edges, HDR transfer / half floats / gain-curve validation. Keep these files free of UI
+imports; a type that needs one moves its UI half to another file.
+
+### 10.4 Data that must stay readable
+
+Saved by older versions and read by every newer one — fields are only ever ADDED, as optionals:
+
+- the library folder (`Application Support/SpektraLabLibrary/`): `library.json` (manifest of `LibraryPhoto`,
+  each with its `PhotoRecipe`, crop, pair / double spec, export record), the originals, `recipes.json`,
+  `lighttable.json`, `watermarks/`, develop caches (disposable);
+- UserDefaults keys under `SpektraLab.*` (settings, camera, filters, calibrations, one-time migration flags);
+- the App Group container's Inbox (share extension → app).
+
+### 10.5 One engine session
+
+The engine holds ONE session. The editor preview, thumbnails, slides, the film grid, the viewfinder chart bake,
+auto-develop and exports take turns on it; `ViewModel` guards it (`exporting`, `engineLent`, `libraryBusy`, the
+develop queue). Anything new that renders through the engine has to join that turn-taking.
+
+### 10.6 Build, install, release
+
+`ios/Tools/build-engine.sh bundle device`, then `ios/Tools/gen-project.py`, then `xcodebuild`. Install to the phone with `xcodebuild` +
+`xcrun devicectl`. Releases are built in the `publish` worktree with public ids and packed by
+`ios/Tools/repack-ipa.py`; the steps are in the maintainer's notes.
+

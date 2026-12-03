@@ -5,6 +5,10 @@ the `spektrafilm` fork into its own repository on 2026-09-11; current as of
 1.1.1 + main, 2026-09-26. This file records conventions and, more importantly,
 the traps that cost real debugging time.
 
+**Working on the iPhone port (`ios/`, Spektra Cam)?** Read the section *The
+iPhone port* at the end of this file and `ARCHITECTURE.md` §10 first; the rest
+of this file is the Mac app's.
+
 **Read first:** `ARCHITECTURE.md` §0 (the map), §7 (the app, including §7.7
 *surfaces that show the frame* and §7.8 *export*), then the traps below —
 trap 26 before trusting any green run, trap 33 before trusting any green
@@ -1070,3 +1074,52 @@ into `Session.savedGeometry` — one read per frame, shared with `frameStates`.
   log-exposure axis — every parity bar assumes them.
 - Do not remove the `XCTExpectFailure(strict: true)` marker on the histogram
   case except in the commit that fixes the histogram (trap 33).
+
+---
+
+## The iPhone port (`ios/`, Spektra Cam)
+
+`ARCHITECTURE.md` §10 is the map of the port; the maintainer's running record (what was done, measured numbers,
+release steps) is kept outside this repository. The owner writes and reads Chinese.
+
+### Rules
+
+- **The project is generated.** After adding, splitting or moving a Swift file, run `ios/Tools/gen-project.py`
+  (with your signing env — `SPEKTRAFILM_TEAM_ID` etc. — or the Team is wiped) and build every target: the default project (app +
+  ShareExtension), then once with `SPEKTRAFILM_CAMERA_CONTROL=1` for CaptureExtension + ControlExtension, then
+  regenerate the default.
+- **Stay compatible.** `Service/EngineBridge.swift` and `Canvas/Canvas.metal` keep their behaviour for existing
+  callers. Saved data (`library.json`, `recipes.json`, `lighttable.json`, `SpektraLab.*` UserDefaults keys) is only
+  extended: new fields optional, nothing renamed, removed or re-typed.
+- **Run the core tests** (`ios/Tests/CoreLogic/run.sh`, ~20 s, no phone) after touching a recipe type, the
+  params, curves or HDR maths, and add a check for any new saved field (old JSON without it must still decode).
+  Those files stay free of UIKit / SwiftUI (`ARCHITECTURE.md` §10.3).
+- **Keep the docs true.** A structural change updates `ARCHITECTURE.md` §10 (who owns what) and this section.
+- **New UI text** is `String(localized: "中文")`, then `xcstringstool sync` and an en + zh-Hans value (the maintainer's notes).
+- **State lives in the stores** (`Model/Stores/`), forwarded by `ViewModel`; views use
+  `@Environment(ViewModel.self)` (Swift Observation, not `ObservableObject`). Read fast-changing state
+  (`renderedTexture`, `state`, `recipe` during a drag) in small leaf views, not a page's `body` (`ARCHITECTURE.md` §10.2).
+- **Keep files small** (one responsibility, ~300–500 lines): a big view or controller grows by a `Type+Part.swift`
+  extension file, not by another 300 lines in the main one (`ARCHITECTURE.md` §10.2).
+- **Edits go through `ViewModel.edit { }`.** It normalises the recipe and decides what re-runs (reopen, reload,
+  parameter update, or only the 后期 pass). A new feature = a `PhotoRecipe` field + its wire in `engineDelta` + an
+  `EditTool` entry.
+- **Verbatim upstream files** (`Edit/Adjustments.swift`, `CurveMath.swift`, `Layer2Kernel.swift`) are re-copied,
+  never edited.
+- One feature per round; install on the owner's phone and let them test before committing; never push the dev
+  branch or publish unasked.
+
+### Traps (each cost a debugging session; details in the maintainer's notes)
+
+- One engine session: anything that renders must wait its turn (`exporting`, `engineLent`, `libraryBusy`, the
+  develop queue) — a render under a borrowed session frees its buffers.
+- `PHPhotoLibrary.performChanges` blocks run on Photos' queue: write them in a nonisolated static, or Swift's
+  executor check kills the app.
+- A SwiftUI `DragGesture` inside the wall's ScrollView stops it scrolling (iOS 27) — UIKit recognizers there.
+- An off-screen MTKView that keeps drawing stalls the main thread for a drawable — pause it.
+- `temperatureAndTintValues(for:)` throws an ObjC exception outside 1…max gains; Bayer RAW throws unless zoom is 1.0.
+- `preview_long_edge` must be 800…8192.
+- A CGBitmapContext's memory starts at the top row — do not flip.
+- Export memory: the full-size session is large; exports copy the print out, trim the pool, and cap by
+  `os_proc_available_memory()`.
+
