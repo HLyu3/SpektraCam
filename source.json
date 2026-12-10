@@ -1,0 +1,55 @@
+{
+  "name": "Spektra Cam",
+  "identifier": "io.github.hlyu3.spektracam.source",
+  "subtitle": "胶片相机 · Film camera for iPhone",
+  "description": "Spektra Cam 的软件源：添加后在 SideStore / AltStore 里直接安装和更新。\nThe Spektra Cam source: add it to SideStore / AltStore to install and update in place.",
+  "iconURL": "https://raw.githubusercontent.com/HLyu3/SpektraCam/main/docs/icon.png",
+  "website": "https://github.com/HLyu3/SpektraCam",
+  "tintColor": "#EF9A30",
+  "featuredApps": [
+    "io.github.hlyu3.spektracam"
+  ],
+  "apps": [
+    {
+      "name": "Spektra Cam",
+      "bundleIdentifier": "io.github.hlyu3.spektracam",
+      "developerName": "HLyu3",
+      "subtitle": "胶片相机 · Physically based film camera",
+      "localizedDescription": "SpektraLab（Mac 上的胶片冲洗软件）的非官方 iPhone 版。每张照片都用同一个胶片物理引擎从头冲洗——胶片曝光、染料层、颗粒、光晕、放大机与相纸一路算下来，不是套 LUT，和 Mac 版冲出来的颜色一致。\n\n• 胶片相机：ProRAW / 单帧 RAW / HEIF，取景器实时显示胶片色彩，手动快门、ISO、曝光补偿、色温，音量键和相机控制键当快门\n• 30 款胶片、7 种相纸：彩色负片、反转片、电影负片、黑白负片，黑白相纸 00–5 号\n• 暗房编辑：裁剪、透视校正、白平衡吸管、曲线、HSL、色彩平衡、局部调整（渐变、径向、主体、人物、画笔、亮度范围，可相加 / 相减 / 交集）、HDR、片边与电影画幅、漏光、柔光镜、水印\n• 半格双拼、多重曝光、观片台（EDR 背光、放大镜、幻灯）、配方库、批量导出（JPEG / HEIF / TIFF / PNG）\n• 直接冲洗系统相册里的照片，不复制、不改动原图；照片不上传，联网只用来检查更新（可关闭）\n\n支持设备：iOS 18 或更高版本的 iPhone（XS / XR 及以后、SE 第 2 代及以后）、iPad（iPadOS 18 及以后）和折叠屏 iPhone。ProRAW 需要 iPhone 12 Pro 及以后的 Pro 机型，其他机型自动换成单帧 RAW 或 HEIF。界面支持简体中文和英文。\n\nAn unofficial iPhone port of SpektraLab, the Mac film-developing app. Every photo is developed from scratch by the same physical film engine — exposure, dye layers, grain, halation, enlarger and paper — not a LUT, with the same colours as the Mac app.\n\n• Film camera: ProRAW / single-frame RAW / HEIF, live film colour in the viewfinder, manual shutter, ISO, exposure and white balance, volume buttons and Camera Control as shutter\n• 30 film stocks and 7 papers: colour negative, slide, cine and black-and-white, with grade 00–5 B&W paper\n• Darkroom editor: crop, perspective, white-balance picker, curves, HSL, colour balance, local adjustments (gradient, radial, subject, person, brush, luminance range, combined by add / subtract / intersect), HDR, film edges and cine gauges, light leaks, diffusion filters, watermarks\n• Half-frame pairs, double exposures, a light table (EDR backlight, loupe, slideshow), recipes, batch export (JPEG / HEIF / TIFF / PNG)\n• Develops photos straight from your Photos library without copying or changing them; nothing is uploaded, and the only network use is an update check you can turn off\n\nDevices: iPhone on iOS 18 or later (XS / XR and later, SE 2nd generation and later), iPad on iPadOS 18 or later, and foldable iPhones. ProRAW needs an iPhone 12 Pro or later Pro model; other devices switch to single-frame RAW or HEIF. Chinese and English.",
+      "iconURL": "https://raw.githubusercontent.com/HLyu3/SpektraCam/main/docs/icon.png",
+      "tintColor": "#EF9A30",
+      "category": "photo-video",
+      "screenshots": [
+        "https://raw.githubusercontent.com/HLyu3/SpektraCam/main/docs/screenshots/library.png",
+        "https://raw.githubusercontent.com/HLyu3/SpektraCam/main/docs/screenshots/editor.png",
+        "https://raw.githubusercontent.com/HLyu3/SpektraCam/main/docs/screenshots/camera.png",
+        "https://raw.githubusercontent.com/HLyu3/SpektraCam/main/docs/screenshots/lighttable.png",
+        "https://raw.githubusercontent.com/HLyu3/SpektraCam/main/docs/screenshots/recipes.png",
+        "https://raw.githubusercontent.com/HLyu3/SpektraCam/main/docs/screenshots/settings.png"
+      ],
+      "versions": [
+        {
+          "version": "2.2.2",
+          "buildVersion": "21",
+          "date": "2026-12-10",
+          "size": 23069713,
+          "minOSVersion": "18.0",
+          "downloadURL": "https://github.com/HLyu3/SpektraCam/releases/download/v2.2.2/SpektraCam-2.2.2-unsigned.ipa",
+          "localizedDescription": "局部调整加入画笔（画 / 擦、大小、软硬、流量）和亮度范围，选区可以相加、相减、取交集；导出预估大小更准，大小按“照片”的算法显示；引擎更新到 SpektraLab 2.4.3（Portra 400 印在 Endura 上暗部不再发灰）；全部代码重写。\nLocal adjustments gain a brush (paint / erase, size, hardness, flow) and a luminance range, and selections combine by add, subtract and intersect; closer export size estimates, sizes shown as Photos counts them; engine updated to SpektraLab 2.4.3 (Portra 400 on Endura keeps its shadows); all code rewritten."
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups",
+          "com.apple.developer.kernel.increased-memory-limit"
+        ],
+        "privacy": {
+          "NSCameraUsageDescription": "Spektra Cam 用相机拍照，拍下的照片会放进你的图库，按装好的胶卷冲洗。",
+          "NSPhotoLibraryAddUsageDescription": "Spektra Cam 需要保存你冲洗出的照片到相册。",
+          "NSPhotoLibraryUsageDescription": "来源设为“系统相册”时，Spektra Cam 直接读取相册里的原图来冲洗，不会改动它们。"
+        }
+      }
+    }
+  ],
+  "news": []
+}

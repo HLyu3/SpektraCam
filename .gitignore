@@ -1,0 +1,22 @@
+# Upstream's engine (github.com/JamesQiu2005/SpektraLab), unpacked and patched here: see AGENTS.md › Build.
+engine/
+
+# Made by ios/Tools/build-engine.sh and the icon tool.
+/ios/SpektraLab/Resources/engine/
+/ios/SpektraLab/Resources/engine-assets.bin
+/ios/SpektraLab/AppIcon60x60@*.png
+
+# Xcode's per-user state.
+/ios/SpektraLab.xcodeproj/project.xcworkspace/
+/ios/SpektraLab.xcodeproj/xcuserdata/
+
+# Build output.
+build/
+DerivedData/
+/work/
+*.ipa
+*.xcarchive/
+*.dSYM/
+__pycache__/
+*.pyc
+.DS_Store
