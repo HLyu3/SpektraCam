@@ -18,6 +18,7 @@ If the project helps you, a **Star** is welcome; found a problem or have an idea
 ## Status
 
 - Current version **2.2.2 (Build 21)**, distributed as an unsigned IPA in GitHub Releases and installed by self-signing with SideStore; or add the [source](#5-add-the-spektra-cam-source) and update from inside SideStore.
+- What changed in each version: see the [changelog](CHANGELOG.md).
 - The film engine is upstream SpektraLab **2.4.3**: the same RAW develops to the same colour in the Mac app and in Spektra Cam (compared photo by photo).
 - Done: camera (ProRAW / single-frame RAW / HEIF, the iPhone 17 square front camera), a darkroom editor in the order light travels, 30 films and 7 papers, film edges and cine gauges, HDR, light table, recipe library, batch export, Chinese and English.
 - Tested on iPhone 17 Pro Max (iOS 27) and iPhone 14 Pro (iOS 26.5); other models install fine, but focal lengths, capture sizes, export sizes and HDR brightness are unverified there.

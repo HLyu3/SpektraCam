@@ -1,0 +1,203 @@
+# 更新记录 / Changelog
+
+每个版本更新了什么。安装和下载见 [README](README.md) 与 [Releases](../../releases)。
+What changed in each version. See the [README](README.en.md) and [Releases](../../releases) to install.
+
+## 2.2.2（Build 21）· 2026-12-10
+
+- 局部调整：新增**画笔**（画 / 擦、大小、软硬、流量、撤销一笔）和**亮度范围**；一个局部的选区可以**相加、相减、取交集**（最多 4 部分）。比如「亮度 ∩ 渐变」就是天空选区。
+- 导出：预估大小更准；导出页、导出后的提示和设置里的大小都按“照片”/“文件”的算法（1 MB = 1,000,000 字节）显示。
+- 引擎更新到 SpektraLab 2.4.3：Portra 400 印在 Portra Endura 上暗部不再发灰。
+- 全部代码重写。
+
+- Local adjustments: a **brush** (paint / erase, size, hardness, flow, undo stroke) and a **luminance range**; a selection's parts combine by **add, subtract and intersect** (up to 4). Luminance ∩ gradient makes a sky selection.
+- Export: closer size estimates; sizes everywhere are counted as Photos and Files count them (1 MB = 1,000,000 bytes).
+- Engine updated to SpektraLab 2.4.3: Portra 400 printed on Portra Endura keeps its shadows.
+- All code rewritten.
+
+## 2.2.1（Build 20）· 2026-12-08
+
+**拍照 / Camera**
+- 拍照页按系统相机重做：取景框位置和大小固定，胶卷架和手动参数（曝光补偿、快门、ISO、色温）从取景框底部升起，再点一次收起。
+- 焦段按钮直接浮在画面上，选中的焦段滑到中间。
+- iPad 和合上的折叠屏：取景画面铺满屏幕，按钮直接画在画面上；展开的折叠屏横拿时，取景框居中，设置和快门在两侧。
+- 宽屏（iPad、展开的折叠屏）上，取景画面跟着屏幕旋转；胶卷、相纸、格式等菜单从按钮旁弹出，不再从屏幕底部升起。
+- The camera page is redone like the system Camera: the viewfinder never moves; the roll shelf and the manual dials (exposure, shutter, ISO, white balance) rise inside it and tap again to put them away.
+- Focal-length stops float on the picture; the chosen one slides to the middle.
+- iPad and folded foldables: full-screen viewfinder with controls drawn on the picture; an open foldable held sideways gets a centred viewfinder with settings and shutter at the sides.
+- On wide screens the preview turns with the screen, and roll / paper / format menus pop over beside their buttons.
+
+**界面 / Interface**
+- 所有页面改为纯黑背景；浮动按钮用 Liquid Glass（iOS 26 起）。
+- 查看照片时底部有缩略图条，点一下直接跳到那张。
+- 编辑页的「导出」、裁切页在宽屏上放到画面旁边。
+- Pure black pages; floating controls use Liquid Glass (iOS 26 and later).
+- A filmstrip at the bottom of the photo viewer: tap to jump to a photo.
+- On wide screens, Export and the crop tools sit beside the picture.
+
+## 2.2.0（Build 19）· 2026-12-07
+
+**底片 / Library**
+- **最近删除**：删掉的照片先进「最近删除」，30 天内可以恢复，到期自动清除。
+- **虚拟副本**：长按照片 → 建立副本，同一张原片可以有几种不同的冲洗，不多占原片的空间。
+- **导出原片**：长按照片或在查看页 ⋯ 里，把没动过的原始文件（包括 RAW）分享出去。
+- **选择性粘贴**：复制配方后，可以只粘贴其中几部分（胶片、曝光、白平衡、曲线、效果、后期等），默认不带片边和水印。
+- **Recently Deleted**: deleted photos wait 30 days and can be restored.
+- **Virtual copies**: long-press → Make a copy to keep several developments of one original without duplicating the file.
+- **Export original**: share the untouched original file (RAW included) from the long-press menu or the viewer's ⋯.
+- **Paste only some parts** of a copied recipe (film, exposure, white balance, curves, effects, finish…); film edge and watermark are left out by default.
+
+**编辑 / Editor**
+- **编辑历史**（⋯ → 编辑历史）：每一步都记下来，点任意一步就回到那里；后面的步骤先变灰保留，做新修改时才被替换，和 Photoshop 的历史记录一样。
+- 水印拖到画面中线附近会吸附，并显示参考线。
+- 双拼可以上下排列，每一格可以单独调冷暖和色调。
+- **Edit history** (⋯ → Edit History): every step is kept; tap one to go back there. Later steps grey out and stay until a new edit replaces them, as in Photoshop.
+- Watermarks snap to the picture's centre lines, with guides.
+- Half-frame pairs can be stacked vertically, and each frame has its own warmth and tint.
+
+**iPad 与宽屏 / iPad and wide windows**
+- 可以装在 iPad 上了。窗口变宽时：编辑工具放到画面右侧，相机横向排布，设置分成几个分类页。
+- Installs on iPad. On a wide window the editor's tools sit beside the picture, the camera lays out in landscape, and Settings is split into category pages.
+
+**其他 / Other**
+- 文字跟随系统字号，读屏标签更完整，按钮点按区域更大；打开「减弱动态效果」时页面改为淡入淡出。
+- 苹果系统打不开的 RAW 生成缩略图和预览更快（半尺寸解码）。
+- Text follows the system text size, VoiceOver labels are more complete, and buttons have larger tap areas; with Reduce Motion pages cross-fade.
+- Faster thumbnails and previews for RAWs that iOS can't read (half-size decode).
+
+## 2.1.10（Build 18）· 2026-12-03
+
+**相机 / Camera**
+- **胶片预览更准**：取景器以前把胶片效果叠在 iPhone 已经调浓的视频画面上，看起来比成片浓、亮。现在先去掉 iPhone 额外加的饱和度和对比，再按冲洗时的测光（保高光、均衡等）实时调整亮度，取景器和成片的颜色、明暗基本一致。
+- **Truer film preview**: the viewfinder used to lay the film over iPhone's already-punchy video, so it looked richer and brighter than the print. It now removes iPhone's extra saturation and contrast first and meters live the way the develop will (Protect Highlights, Balanced …), so the viewfinder and the print agree in colour and brightness.
+
+**编辑 / Editor**
+- 从查看页点「编辑」打开更快（大约快一倍），打开时不再先闪一下旧的冲洗图，也修好了偶尔显示成上一张照片的问题。
+- Opening a photo in the editor is about twice as fast, no longer flashes the old develop first, and no longer sometimes shows the previous photo.
+
+**底片 / Library**
+- 查看页点导出后，页面上会显示「正在导出…」和「已存到“照片”」（以前提示在下面的底片墙上，被挡住了）；后台正在自动冲洗时，导出会等它完成再开始。
+- 删除从相册导入的照片时，新增「同时删除导出的成片，保留原片」，相册里的原图不会被一起删掉。
+- Exporting from the viewer now shows "Exporting…" and "Saved to Photos" right there (the messages used to sit under it on the library); an export waits for a running develop instead of doing nothing.
+- Deleting a photo imported from Photos can now remove only its exported print and keep the original.
+
+**RAW 导入 / RAW import**
+- 苹果系统打不开的相机 RAW 改用 Mac 版 SpektraLab 2.4.2 的解码方式：按相机记录的有效画面裁边，亮度和 Mac 版一致；没有白平衡记录的文件按日光白平衡冲洗。iPhone RAW 照旧走系统解码。
+- Camera RAWs that iOS can't read now decode the way SpektraLab 2.4.2 on the Mac does: cropped to the camera's own picture area, with the Mac's brightness; files without a recorded white balance develop at daylight. iPhone RAWs still use Apple's decoder.
+
+## 2.1.9（Build 17）· 2026-11-28
+
+**编辑 / Editor**
+- **局部调整**：后期 › 局部，最多 4 个遮罩，每个有自己的曝光、对比度、高光、阴影、色温、色调、饱和度。遮罩可以是渐变、径向，也可以用**主体**、**人物**自动识别（打开「反向」就只调背景）。识别出的范围会用红色短暂标出，点「显示范围」再看一次。
+- **Local adjustments**: Finish › Local, up to 4 masks each with its own exposure, contrast, highlights, shadows, temperature, tint and saturation. Linear, radial, or found automatically: **Subject** and **People** (Invert adjusts the background). The found area flashes red; Show Area shows it again.
+
+**底片 / Library**
+- **多重曝光**：选两张照片 › 多重曝光。两张按光线相加（和胶片上两次曝光一样），可调比例和各自曝光；上层可以拖动、缩放、旋转、翻转，预览就是最终效果。生成一张新照片，之后长按还能再编辑。
+- **照片信息**：长按照片或在查看页点 ⓘ，看拍摄参数、冲洗设置、位置和导出记录。
+- **自动备份**：设置 › 备份，选一个文件夹（比如 iCloud 云盘），App 进入后台时自动增量备份底片库；可以从备份恢复。
+- **新照片默认胶片**：设置里可以选新照片用无胶片、上次用的、某款胶片加相纸，或一个配方。
+- **Double exposure**: pick two photos › Double Exposure. They add as light, like two exposures on one frame; set the balance and each one's exposure; move, zoom, turn or flip the top one — the preview is the result. Saved as a new photo, editable again with a long press.
+- **Photo info**: long-press a photo or tap ⓘ in the viewer for capture details, develop settings, place and exports.
+- **Auto backup**: Settings › Backup, pick a folder (iCloud Drive, say); the library is mirrored incrementally whenever the app goes to the background, and can be restored.
+- **Default look for new photos**: No Film, the last one used, a film with its paper, or a saved recipe.
+
+**导出 / Export**
+- 导出尺寸可选：原尺寸、1200 万像素，或指定长边 / 短边像素。
+- 自定义文件名：原文件名、胶片、相纸、日期自由组合，实时显示导出后的名字。
+- 预计大小更准（以前加了局部调整后会估大很多）。
+- Pick the export size: full, 12 MP, or a long / short edge in pixels.
+- Name files your way: original name, film, paper and date in any order, the result shown live.
+- A closer size estimate (it used to read far too high with local adjustments).
+
+**观片台 / Light Table**
+- 导出新增三种样式：只要照片、带毫米尺子的**版面**、带标题和胶片名的**海报**。
+- Three more export styles: photos only, a **sheet** with a millimetre ruler, and a **poster** with a title and the films' names.
+
+**相机 / Camera**
+- 焦段按机型显示：两倍档只出现在传感器能原生裁切的镜头上（12 MP 长焦不再有数码放大的 2× 档）；iPhone 15 / 16 / 17 标准版、16e、Air 的主摄正确标为 26 mm。
+- Focal lengths per model: the 2× stop only where the sensor crops natively (no digital 2× on a 12 MP telephoto); the main camera of the iPhone 15 / 16 / 17, 16e and Air is labelled 26 mm.
+
+**更新提醒 / Update reminder**
+- 有新版本时，底片页顶部会出现提示，可以直接去 SideStore 更新或到 GitHub 下载，也可以跳过这个版本。App 每 12 小时最多读一次公开的软件源文件，不发送任何个人信息；设置 › 关于里可以关掉，或手动「检查更新」。
+- When a new version is out, a banner at the top of the library offers SideStore or the GitHub download, or skipping that version. The app reads the public source file at most every 12 hours and sends nothing about you; turn it off or check by hand in Settings › About.
+
+## 2.1.8（Build 16）· 2026-11-27
+
+**编辑 / Editor**
+- **透视校正**：裁剪页「拉直」下面多了「垂直透视」「水平透视」，仰拍建筑往上收的竖线可以拉直，侧拍的墙可以摆正；裁剪框自动收到不露空白的范围。
+- **自动**：裁剪页的「自动」在画面里找直的边线，一键算出拉直角度和两个透视值，之后还能手动微调。画面没有直线时会提示，不做改动。
+- **水印直接在照片上操作**：打开「水印」工具后，可以在照片上拖动、双指缩放、转动水印。
+- **无胶片时只留用得上的工具**：选「无胶片」后，只留裁剪、胶片选择和后期，镜头、曝光、相纸暂时藏起来。
+- 反转片不再显示相纸选项（反转片直接扫描）。
+- **Perspective correction**: Vertical and Horizontal sliders under Straighten in the crop page — converging verticals of a building made upright, a wall seen from the side squared; the crop box stays on the picture.
+- **Auto**: finds the picture's straight lines and sets the straighten and both perspective values in one tap; still adjustable by hand. With no straight lines it says so and changes nothing.
+- **Watermarks on the photo**: with the Watermark tool open, drag, pinch and turn each mark right on the picture.
+- **No Film shows only what applies**: crop, the film picker and the finish tools; Lens, Exposure and Paper step aside.
+- Slides no longer offer a paper (they are scanned).
+
+**双拼 / Half-frame pairs**
+- 长按双拼可以「编辑双拼」：重新调两张的位置、缩放、曝光或互换，更新后替换原来那张，配方和裁剪保留。
+- 片边新增「半格双拼」：两张 18×24 的半格印在同一条 135 胶片上。
+- Long-press a pair for **Edit Pair**: re-place, re-zoom, re-expose or swap the two halves; the update replaces that photo and keeps its look and crop.
+- A **Half-frame Pair** film edge prints both halves on one 135 strip.
+
+**观片台 / Light Table**
+- ⋯ 菜单里的「导出观片台…」把整张灯箱存成一张 4096 像素的图片，可以存进「照片」或分享。
+- **Export Light Table…** in the ⋯ menu saves the whole light box as one 4096 px picture to Photos or to share.
+
+**其他 / Other**
+- 导出完成后弹出提示（以前导出窗口直接消失，像闪退）。
+- 开着片边时导出更大：4800 万像素的照片从约 2300 万提高到约 3100 万（实测内存后放宽）。
+- 相机和相册的权限说明有了英文。
+- 编辑页按住「原图」能显示系统读不出的 RAW。
+- An export-done notice (the export window used to just vanish, like a crash).
+- Larger film-edge exports: a 48 MP photo now exports at about 31 MP instead of about 23 MP (the limit measured on the phone).
+- Camera and Photos permission prompts in English.
+- Holding Original now shows RAWs the system can't develop.
+
+## 2.1.7（Build 15）· 2026-11-18
+
+- 中英双语：整个 App 跟着手机语言显示中文或英文。
+- Chinese and English: the whole app follows your iPhone's language.
+
+## 2.1.6（Build 14）· 2026-11-18
+
+- 前置相机用方形传感器（ProRAW、横竖拍、0.6×）；片边照片能导出；反转片直接扫描；胶片按类型排。
+- Front camera on its square sensor (ProRAW, portrait / landscape, 0.6×); film-edge exports fixed; slides scanned; films grouped by type.
+
+## 2.1.5（Build 13）· 2026-11-17
+
+- 颜色和 Mac 版一致；拍完后台冲洗；进编辑更快；去掉底部导航栏。
+- Colour matches the Mac app; shots develop in the background; faster editor; no tab bar.
+
+## 2.1.4（Build 12）· 2026-11-17
+
+- 照片查看器和双张对比；批量导出和导出预设；相机打开更快（光圈动画），按钮加大，窄屏手机布局；观片台长按 8× 放大镜、绘制的放大镜、更清晰的胶片。
+- Photo viewer and side-by-side compare; batch export with presets; faster camera opening with an aperture animation, larger controls, a narrow-phone layout; an 8× loupe on a hold on the light table, a drawn loupe and sharper films.
+
+## 2.1.3（Build 11）· 2026-11-17
+
+- 最低系统 iOS 18；引擎资源换成 2.4.1 的（2.1.1 和 2.1.2 打包了 2.4.0 的，Portra NC/VC 印出来偏青）；默认拍 RAW，并说明 HEIF 的缺点；拍完自动冲洗默认关闭。
+- iOS 18 and later; the engine 2.4.1 resources (2.1.1 and 2.1.2 packed 2.4.0's, so Portra NC/VC printed cyan); RAW by default, with HEIF's drawbacks spelled out; auto-develop off by default.
+
+## 2.1.2（Build 10）· 2026-11-17
+
+- 点按对焦（和系统相机一样的对焦框）；内置「Portra 400 · Professional Portra」组合；白平衡吸管；胶片对比网格。
+- Tap to focus with a Camera-like focus box; a built-in Portra 400 combination; the white-balance eyedropper; the film grid.
+
+## 2.1.1（Build 9）· 2026-11-17
+
+- 引擎 2.4.1（Portra NC/VC、漏光边缘烧灼、电影画幅）；裁切页可拖动缩放、旋转翻转；色轮、通道混合、水印、直方图；拍摄格式说明；粘贴配方更方便。
+- Engine 2.4.1 (Portra NC/VC, light-leak edge burn, cine gauges); a crop page with pan / zoom and rotate / flip; colour wheels, channel mixer, watermarks, histogram; capture formats explained; easier recipe paste.
+
+## 2.1.0（Build 8）· 2026-11-16
+
+- 相纸跟着胶片走（推荐相纸、保存组合）；Display P3 预览；曝光和系统相机一样；支持各家相机的 RAW；从“照片”分享导入；无胶片照片；幻灯 HDR。
+- 观片台：按冲印尺寸摆放、双指缩放选中的胶片、胶片托盘、长按沉浸式放大镜、放大时按需冲洗 2048 px；相机：倍数或焦距标签、横拿时按钮转正、显示相纸名；图库：挑片按钮。
+- Papers follow the film (recommended paper, saved combinations); Display P3 preview; exposure like the system Camera; RAW from every maker; import from the Photos share sheet; no-film photos; slide HDR.
+- Light table: films at print size, pinch the chosen film, a film tray, an immersive loupe on long press, 2048 px develops on demand; camera: zoom-factor or focal-length labels, controls turn upright sideways, the paper's name; library: a cull button.
+
+## 2.0.0 · 2026-11-16
+
+- 第一个版本，名字是 Spektra Cam，用 SpektraLab 2.4.0 引擎。暗房风格界面；图库（筛选、按天分组、双指缩放、直接冲洗系统相册、从文件夹 / 存储卡 / 其他 App 导入、挑片、配方）；编辑按光路排序（裁切、撤销、解码曲线、黑白胶片、漏光、柔光镜、镜头特性、后期、HDR 增益图导出、半格双拼）；相机（ProRAW / RAW / HEIF、13–200 mm、实时胶片取景、手动控制、自动冲洗）；观片台（EDR 背光、放大镜、幻灯）。
+- The first release, named Spektra Cam, on the SpektraLab 2.4.0 engine. A darkroom look; the library (filters, day sections, pinch zoom, Photos in place, folder / card / other-app import, culling, recipes); the editor in the light's order (crop, undo, decode curve, black-and-white films, light leaks, diffusion, lens character, finishing, HDR with gain maps, half-frame pairs); the camera (ProRAW / RAW / HEIF, 13–200 mm, live film viewfinder, manual controls, auto develop); the light table (EDR backlight, loupe, slide show).
