@@ -137,7 +137,6 @@ extension CameraView {
             .contextMenu {
                 Button { renaming = saved; comboName = saved.name } label: { Label(String(localized: "重命名"), systemImage: "pencil") }
                 Button(role: .destructive) {
-                    if roll == saved.roll { roll = saved.recipe.filmStock }
                     model.deleteRecipe(saved.id)
                 } label: { Label(String(localized: "删除组合"), systemImage: "trash") }
             }
@@ -196,7 +195,6 @@ extension CameraView {
         let saved = currentCombination
         return Button {
             if let saved {
-                if roll == saved.roll { roll = saved.recipe.filmStock }
                 model.deleteRecipe(saved.id)
             } else if let look = model.rollRecipe(roll, paper: rollPaper) {
                 roll = model.saveCombination(look, named: "").roll

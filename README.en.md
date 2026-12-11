@@ -6,9 +6,9 @@
 
 <p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
 
-<p align="center"><b>Current version:</b> 2.2.2 (Build 21) · <b>Requires:</b> iOS 18+</p>
+<p align="center"><b>Current version:</b> 2.2.3 (Build 22) · <b>Requires:</b> iOS 18+</p>
 
-<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/Engine-SpektraLab%202.4.3-8e44ad?style=flat-square" alt="Engine SpektraLab 2.4.3"> <img src="https://img.shields.io/badge/Version-2.2.2-555555?style=flat-square" alt="Version 2.2.2"> <img src="https://img.shields.io/badge/License-GPL--3.0-2e7d32?style=flat-square" alt="License GPL-3.0"></p>
+<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/Engine-SpektraLab%202.4.3-8e44ad?style=flat-square" alt="Engine SpektraLab 2.4.3"> <img src="https://img.shields.io/badge/Version-2.2.3-555555?style=flat-square" alt="Version 2.2.3"> <img src="https://img.shields.io/badge/License-GPL--3.0-2e7d32?style=flat-square" alt="License GPL-3.0"></p>
 
 <p align="center"><a href="../../releases/latest">Download</a> · <a href="#supported-devices">Devices</a> · <a href="#installation">Install guide</a> · <a href="#5-add-the-spektra-cam-source">Source</a> · <a href="#building-from-source">Build from source</a></p>
 
@@ -17,7 +17,7 @@ If the project helps you, a **Star** is welcome; found a problem or have an idea
 
 ## Status
 
-- Current version **2.2.2 (Build 21)**, distributed as an unsigned IPA in GitHub Releases and installed by self-signing with SideStore; or add the [source](#5-add-the-spektra-cam-source) and update from inside SideStore.
+- Current version **2.2.3 (Build 22)**, distributed as an unsigned IPA in GitHub Releases and installed by self-signing with SideStore; or add the [source](#5-add-the-spektra-cam-source) and update from inside SideStore.
 - What changed in each version: see the [changelog](CHANGELOG.md).
 - The film engine is upstream SpektraLab **2.4.3**: the same RAW develops to the same colour in the Mac app and in Spektra Cam (compared photo by photo).
 - Done: camera (ProRAW / single-frame RAW / HEIF, the iPhone 17 square front camera), a darkroom editor in the order light travels, 30 films and 7 papers, film edges and cine gauges, HDR, light table, recipe library, batch export, Chinese and English.
@@ -119,7 +119,7 @@ Limitations:
 
 ## Before you install
 
-The free route: **iLoader + SideStore (Stable) + LocalDevVPN + Spektra Cam**.
+The free route: **iLoader + SideStore (Stable) + WireGuard + Spektra Cam**. LocalDevVPN was taken off the App Store; WireGuard with SideStore's built-in EMProxy replaces it.
 
 You need:
 
@@ -127,7 +127,7 @@ You need:
 - A Mac, Windows or Linux computer, only for installing SideStore the first time.
 - A USB cable that carries data.
 - An Apple Account; a free one is fine.
-- Wi-Fi. SideStore needs Wi-Fi and LocalDevVPN connected together to install or refresh apps.
+- Wi-Fi. SideStore needs Wi-Fi and WireGuard connected together to install or refresh apps.
 
 Get each tool from its official source:
 
@@ -135,20 +135,18 @@ Get each tool from its official source:
 |---|---|---|
 | iLoader | Computer | [iloader.app](https://iloader.app) |
 | SideStore | iPhone, installed by iLoader | [SideStore docs](https://docs.sidestore.io) |
-| LocalDevVPN | iPhone | App Store |
+| WireGuard | iPhone | [App Store](https://apps.apple.com/app/wireguard/id1441195209) |
 | Spektra Cam | iPhone, installed by SideStore | This repository's source or [Releases](../../releases/latest) |
 
 Spektra Cam is not on the App Store or TestFlight. Don't use IPAs from unknown mirrors; they may have been repackaged.
 
 ## Installation
 
-### 1. Install LocalDevVPN on the iPhone
+### 1. Install WireGuard on the iPhone
 
-1. Install LocalDevVPN from the App Store (it isn't in the China region store; use another region's account).
-2. Open it, tap **Connect**, allow the VPN configuration and enter your passcode.
-3. Check that it shows connected.
+Install [WireGuard](https://apps.apple.com/app/wireguard/id1441195209) from the App Store (it may not be in the China region store; use another region's account). Just install it for now: its configuration comes from SideStore in step 4.
 
-Despite the name it doesn't change your public IP or proxy traffic; it only lets SideStore reach services on the iPhone itself. Turning it on disconnects other proxies or VPNs; you can turn it off after installing or refreshing.
+This WireGuard tunnel only connects to the iPhone itself: it doesn't change your public IP or proxy traffic; it only lets SideStore reach services on the iPhone itself. Turning it on disconnects other proxies or VPNs; you can turn it off after installing or refreshing.
 
 ### 2. Install SideStore with iLoader
 
@@ -169,12 +167,16 @@ If iLoader asks whether to revoke existing certificates, check first whether thi
 
 Developer Mode doesn't need the paid Apple Developer Program; every app installed with SideStore needs it. If Apple says the account has no development team, sign in at [developer.apple.com/register](https://developer.apple.com/register) and accept the agreement — it's free.
 
-### 4. Refresh SideStore once
+### 4. Set up WireGuard and refresh SideStore once
 
-1. Connect to Wi-Fi and turn on LocalDevVPN.
-2. Open SideStore and sign in with the same Apple Account you used in iLoader.
-3. Go to **My Apps** and tap **7 DAYS** next to SideStore to refresh it once.
-4. If asked to create a new certificate, follow the prompts.
+1. Open SideStore, go to **Settings → User Customizations** and tap **Export WireGuard Config**.
+2. Import the config into WireGuard (pick WireGuard in the share sheet, or tap **＋** in WireGuard and import from file) and allow the VPN configuration.
+3. Back in SideStore's **Settings → User Customizations**, turn on **EMProxy (WireGuard) Server**.
+4. Quit SideStore completely and reopen it, then go to **Settings → Developer Options** and tap **Start EMProxy**.
+5. Connect to Wi-Fi and turn on the imported tunnel in WireGuard.
+6. In SideStore, sign in with the same Apple Account you used in iLoader.
+7. Go to **My Apps** and tap **7 DAYS** next to SideStore to refresh it once.
+8. If asked to create a new certificate, follow the prompts.
 
 Once this refresh succeeds, SideStore is fully set up and you won't need the computer again.
 
@@ -191,12 +193,12 @@ With the source added, SideStore shows an Update in **My Apps** whenever a new v
 
 ### 6. Install Spektra Cam
 
-1. Make sure Wi-Fi and LocalDevVPN are both connected.
+1. Make sure Wi-Fi and the WireGuard tunnel are both connected.
 2. In SideStore's **Sources**, open the Spektra Cam source and tap **FREE** next to Spektra Cam.
-3. Wait for SideStore to sign and install it; keep SideStore open and stay on Wi-Fi and LocalDevVPN.
+3. Wait for SideStore to sign and install it; keep SideStore open and stay on Wi-Fi and WireGuard.
 4. Check that the Spektra Cam icon is on the Home Screen.
 
-**Without the source**: download `SpektraCam-2.2.2-unsigned.ipa` from [Releases](../../releases/latest), save it to the Files app first, then in SideStore's **My Apps** tap **＋** and pick it from Files. Don't install by pasting the IPA's download link; some SideStore versions then fail with a Bundle ID mismatch.
+**Without the source**: download `SpektraCam-2.2.3-unsigned.ipa` from [Releases](../../releases/latest), save it to the Files app first, then in SideStore's **My Apps** tap **＋** and pick it from Files. Don't install by pasting the IPA's download link; some SideStore versions then fail with a Bundle ID mismatch.
 
 ## First launch
 
@@ -207,7 +209,7 @@ With the source added, SideStore shows an Update in **My Apps** whenever a new v
 
 ## Updating Spektra Cam
 
-- **With the source**: when **My Apps** in SideStore shows an Update, connect Wi-Fi and LocalDevVPN and tap it.
+- **With the source**: when **My Apps** in SideStore shows an Update, connect Wi-Fi and WireGuard and tap it.
 - **With an IPA**: download the new IPA and install it over the old one with SideStore.
 
 Don't delete the old app first: deleting it erases the photos, recipes and settings in its library.
@@ -216,7 +218,7 @@ Don't delete the old app first: deleting it erases the photos, recipes and setti
 
 Apps signed with a free Apple Account expire after seven days. As long as SideStore itself hasn't expired, renew on the iPhone, no computer needed:
 
-1. Connect to Wi-Fi and turn on LocalDevVPN.
+1. Connect to Wi-Fi and turn on SideStore's tunnel in WireGuard.
 2. Open SideStore and go to **My Apps**.
 3. Tap **Refresh All**, or the days left next to each app.
 4. Wait until SideStore and Spektra Cam have both refreshed.
@@ -227,7 +229,8 @@ The seven-day limit and the limits on apps and App IDs are Apple's rules for fre
 
 ## Troubleshooting
 
-- **SideStore says there's no Wi-Fi or LocalDevVPN**: make sure both are connected, turn off other DNS, proxy or VPN tools, then restart LocalDevVPN and SideStore.
+- **SideStore can't connect (no Wi-Fi or VPN)**: make sure Wi-Fi and the WireGuard tunnel are both connected and turn off other DNS, proxy or VPN tools; then tap **Start EMProxy** in SideStore's **Settings → Developer Options**, and if it still fails, restart the WireGuard tunnel and SideStore.
+- **You used LocalDevVPN before**: it was taken off the App Store; switch to WireGuard with steps 1 and 4. Installed apps and photos are not affected.
 - **A SideStore install hangs**: reopen SideStore, clear its cache, switch the Anisette server or restart the iPhone; if it still fails, re-place the pairing file with iLoader or reinstall SideStore.
 - **Not enough App IDs**: a free account can register at most 10 App IDs in seven days, and Spektra Cam needs 2. Wait for old ones to expire, or check SideStore's App IDs page.
 - **SideStore's pairing file stopped working**: an iOS update or a restore can invalidate it. Connect to the computer, remove the old pairing in iLoader, trust again, and put the new pairing file into SideStore.

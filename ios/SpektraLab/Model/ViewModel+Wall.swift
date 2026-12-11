@@ -136,6 +136,11 @@ extension ViewModel {
     /// developed thumbnail — never a copy of the original. Nil when the photo is gone.
     func linkAsset(_ localIdentifier: String) async -> UUID? {
         if let linked = library.first(where: { $0.assetID == localIdentifier }) { return linked.id }
+        // In 最近删除: it comes back with its look, rather than a second entry beside it.
+        if let trashed = trash.first(where: { $0.photo.assetID == localIdentifier }) {
+            restoreFromTrash([trashed.id])
+            return trashed.id
+        }
         guard let asset = PhotoAssets.asset(localIdentifier) else {
             libraryMessage = String(localized: "这张照片已经不在系统相册里了")
             return nil
@@ -160,12 +165,15 @@ extension ViewModel {
     /// Only with full access: under limited access a photo outside the selection looks deleted.
     func pruneDeletedAssets() {
         guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else { return }
-        let linked = library.compactMap(\.assetID)
+        let linked = (library + trash.map(\.photo)).compactMap(\.assetID)
         guard !linked.isEmpty else { return }
         var alive = Set<String>()
         PHAsset.fetchAssets(withLocalIdentifiers: linked, options: nil).enumerateObjects { a, _, _ in
             alive.insert(a.localIdentifier)
         }
+        // In 最近删除 too: restored, such an entry would never open.
+        let goneTrash = Set(trash.filter { $0.photo.assetID.map { !alive.contains($0) } ?? false }.map(\.id))
+        if !goneTrash.isEmpty { purgeTrash(goneTrash) }
         let gone = Set(library.filter { $0.assetID.map { !alive.contains($0) } ?? false }.map(\.id))
             .subtracting(editingPhotoID.map { [$0] } ?? [])
         guard !gone.isEmpty else { return }
@@ -173,7 +181,9 @@ extension ViewModel {
             try? FileManager.default.removeItem(at: thumbnailURL(for: id))
             try? FileManager.default.removeItem(at: largeDevelopURL(for: id))
             try? FileManager.default.removeItem(at: previewFrameURL(for: id))
+            try? FileManager.default.removeItem(at: historyURL(for: id))
         }
+        resetLightTableScales(Array(gone))
         if let source = recipeSourcePhotoID, gone.contains(source) {
             recipeSourcePhotoID = nil
             UserDefaults.standard.removeObject(forKey: Self.clipboardRecipeSourceKey)
@@ -197,9 +207,11 @@ extension ViewModel {
     /// exported to Photos — a shot never exported is never removed (it would be gone for good).
     func expendableNegatives(olderThanDays days: Int?) -> [LibraryPhoto] {
         let cutoff = days.map { Date().addingTimeInterval(-Double($0) * 86_400) }
+        // Counted from the export (as Settings says), not the shot; a look changed since its print is kept.
         return library.filter { p in
-            p.captured && p.assetID == nil && !p.fileName.isEmpty && p.exportedAt != nil && p.id != editingPhotoID
-                && (cutoff.map { p.createdAt < $0 } ?? true)
+            guard p.captured, p.assetID == nil, !p.fileName.isEmpty, p.id != editingPhotoID,
+                  let exported = p.exportedAt, cutoff.map({ exported < $0 }) ?? true else { return false }
+            return p.exportedLook.map { $0 == exportLookKey(recipe: p.recipe, crop: p.crop.flatMap { $0.isIdentity ? nil : $0 }) } ?? true
         }
     }
 

@@ -52,8 +52,8 @@ extension PhotoLibraryView {
                 .font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(Color.labCream.opacity(0.7))
             VStack(alignment: .leading, spacing: 2) {
-                Text(String(format: String(localized: "%d 张拍了 %d 天以上还没导出 · %.1f GB"), r.count, ViewModel.cullReminderDays,
-                            Double(r.bytes) / 1_073_741_824))
+                Text(String(format: String(localized: "%d 张拍了 %d 天以上还没导出 · %@"), r.count, ViewModel.cullReminderDays,
+                            ExportSheet.format(bytes: r.bytes)))
                     .font(.system(.caption, weight: .semibold))
                     .foregroundStyle(Color.labCream)
                 if r.soon > 0 {

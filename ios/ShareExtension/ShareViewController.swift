@@ -58,8 +58,11 @@ final class ShareViewController: UIViewController {
         await withCheckedContinuation { done in
             _ = provider.loadFileRepresentation(for: type) { url, _, _ in
                 guard let url else { done.resume(returning: false); return }
-                let name = UUID().uuidString.prefix(8) + "-" + url.lastPathComponent
-                done.resume(returning: (try? FileManager.default.copyItem(at: url, to: inbox.appendingPathComponent(String(name)))) != nil)
+                // A folder of its own keeps the file's own name (the app names the photo after it) without clashes.
+                let folder = inbox.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                let copied = (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil
+                    && (try? FileManager.default.copyItem(at: url, to: folder.appendingPathComponent(url.lastPathComponent))) != nil
+                done.resume(returning: copied)
             }
         }
     }

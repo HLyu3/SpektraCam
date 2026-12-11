@@ -29,6 +29,15 @@
       ],
       "versions": [
         {
+          "version": "2.2.3",
+          "buildVersion": "22",
+          "date": "2026-12-11",
+          "size": 23082276,
+          "minOSVersion": "18.0",
+          "downloadURL": "https://github.com/HLyu3/SpektraCam/releases/download/v2.2.3/SpektraCam-2.2.3-unsigned.ipa",
+          "localizedDescription": "全面检查后的修复：底片按导出日期清理、编辑中被系统关掉不丢改动、图库文件读不出来时不被覆盖、相机被打断时按快门不再闪退、备份会补回缺的文件，还有编号重复、重复导入等小问题。\nFixes from a full review: negatives cleared by export date, edits kept when iOS ends the app, unreadable library files never overwritten, no crash when shooting with an interrupted camera, backups refill missing files, plus repeated numbers, double imports and other small fixes."
+        },
+        {
           "version": "2.2.2",
           "buildVersion": "21",
           "date": "2026-12-10",

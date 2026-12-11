@@ -6,9 +6,9 @@
 
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
 
-<p align="center"><b>当前版本：</b>2.2.2（Build 21） · <b>系统要求：</b>iOS 18+</p>
+<p align="center"><b>当前版本：</b>2.2.3（Build 22） · <b>系统要求：</b>iOS 18+</p>
 
-<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/%E5%BC%95%E6%93%8E-SpektraLab%202.4.3-8e44ad?style=flat-square" alt="引擎 SpektraLab 2.4.3"> <img src="https://img.shields.io/badge/Version-2.2.2-555555?style=flat-square" alt="Version 2.2.2"> <img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0-2e7d32?style=flat-square" alt="许可 GPL-3.0"></p>
+<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/%E5%BC%95%E6%93%8E-SpektraLab%202.4.3-8e44ad?style=flat-square" alt="引擎 SpektraLab 2.4.3"> <img src="https://img.shields.io/badge/Version-2.2.3-555555?style=flat-square" alt="Version 2.2.3"> <img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0-2e7d32?style=flat-square" alt="许可 GPL-3.0"></p>
 
 <p align="center"><a href="../../releases/latest">下载最新版</a> · <a href="#支持的设备">支持的设备</a> · <a href="#安装步骤">安装教程</a> · <a href="#5-添加-spektra-cam-软件源">软件源</a> · <a href="#从源码编译">从源码编译</a></p>
 
@@ -17,7 +17,7 @@
 
 ## 当前进展
 
-- 当前版本 **2.2.2（Build 21）**，以 GitHub Release 中的未签名 IPA 分发，用 SideStore 等自签方式安装；也可以添加[软件源](#5-添加-spektra-cam-软件源)，以后在 SideStore 里直接更新。
+- 当前版本 **2.2.3（Build 22）**，以 GitHub Release 中的未签名 IPA 分发，用 SideStore 等自签方式安装；也可以添加[软件源](#5-添加-spektra-cam-软件源)，以后在 SideStore 里直接更新。
 - 每个版本更新了什么，见 [更新记录](CHANGELOG.md)。
 - 胶片引擎是上游 SpektraLab **2.4.3**，同一张 RAW 在 Mac 版和 Spektra Cam 里冲出来的颜色一致（逐张对比过）。
 - 已完成：相机（ProRAW / 单帧 RAW / HEIF、iPhone 17 方形前置）、按光路排的暗房编辑、30 款胶片与 7 种相纸、片边与电影画幅、HDR、观片台、配方库、批量导出，中英双语界面。
@@ -119,7 +119,7 @@ Spektra Cam 的主要优点：
 
 ## 安装前准备
 
-下面是免费路线：**iLoader + SideStore（正式版）+ LocalDevVPN + Spektra Cam**。
+下面是免费路线：**iLoader + SideStore（正式版）+ WireGuard + Spektra Cam**。LocalDevVPN 已从 App Store 下架，现在改用 WireGuard 配合 SideStore 自带的 EMProxy。
 
 你需要：
 
@@ -127,7 +127,7 @@ Spektra Cam 的主要优点：
 - 一台 Mac、Windows 或 Linux 电脑，只在第一次安装 SideStore 时用。
 - 一根可以传输数据的 USB 线。
 - 一个 Apple 账号，免费账号即可。
-- Wi-Fi。SideStore 安装或刷新 App 时需要同时连接 Wi-Fi 和 LocalDevVPN。
+- Wi-Fi。SideStore 安装或刷新 App 时需要同时连接 Wi-Fi 和 WireGuard。
 
 各工具请从官方入口下载：
 
@@ -135,20 +135,18 @@ Spektra Cam 的主要优点：
 |---|---|---|
 | iLoader | 电脑 | [iloader.app](https://iloader.app) |
 | SideStore | iPhone，由 iLoader 安装 | [SideStore 安装文档](https://docs.sidestore.io)（请阅读英文版） |
-| LocalDevVPN | iPhone | App Store |
+| WireGuard | iPhone | [App Store](https://apps.apple.com/app/wireguard/id1441195209) |
 | Spektra Cam | iPhone，由 SideStore 安装 | 本仓库的软件源或 [Releases](../../releases/latest) |
 
 Spektra Cam 暂未通过 App Store 或 TestFlight 分发。不要使用来源不明的网盘或镜像，安装包可能被重新打包。
 
 ## 安装步骤
 
-### 1. 在 iPhone 上安装 LocalDevVPN
+### 1. 在 iPhone 上安装 WireGuard
 
-1. 从 App Store 安装 LocalDevVPN。国区商店搜不到，请使用美区等其他地区的账号。
-2. 打开后轻点 **Connect**，允许它添加 VPN 配置，并输入锁屏密码。
-3. 确认它显示已连接。
+从 App Store 安装 [WireGuard](https://apps.apple.com/app/wireguard/id1441195209)。国区商店可能搜不到，请使用美区等其他地区的账号。先装好就行，配置在第 4 步从 SideStore 导出。
 
-名称里虽然有 VPN，但它不会改变公网 IP，也不能代理上网，只是让 SideStore 访问 iPhone 本机的服务。开启它会断开手机上正在运行的其他代理或 VPN；装完、刷新完 App 后可以关掉。
+这里的 WireGuard 只连到 iPhone 本机，不会改变公网 IP，也不能代理上网，只是让 SideStore 访问 iPhone 本机的服务。开启它会断开手机上正在运行的其他代理或 VPN；装完、刷新完 App 后可以关掉。
 
 ### 2. 用 iLoader 安装 SideStore
 
@@ -169,12 +167,16 @@ Spektra Cam 暂未通过 App Store 或 TestFlight 分发。不要使用来源不
 
 开启开发者模式不需要付费加入 Apple Developer Program。用 SideStore 装的 App 都需要它。如果 Apple 提示账号没有可用的开发团队，登录 [developer.apple.com/register](https://developer.apple.com/register) 接受协议即可，这一步免费。
 
-### 4. 第一次刷新 SideStore
+### 4. 配置 WireGuard，第一次刷新 SideStore
 
-1. 连接 Wi-Fi，并打开 LocalDevVPN。
-2. 打开 SideStore，用在 iLoader 中使用的同一个 Apple 账号登录。
-3. 进入 **My Apps**，轻点 SideStore 右侧的 **7 DAYS** 刷新一次。
-4. 如果弹出创建新证书的提示，按页面说明继续。
+1. 打开 SideStore，进入 **Settings → User Customizations**，轻点 **Export WireGuard Config**。
+2. 把导出的配置导入 WireGuard（在分享菜单里选 WireGuard，或在 WireGuard 里轻点 **＋** 从文件导入），允许它添加 VPN 配置。
+3. 回到 SideStore 的 **Settings → User Customizations**，打开 **EMProxy (WireGuard) Server**。
+4. 完全关闭 SideStore 再打开，进入 **Settings → Developer Options**，轻点 **Start EMProxy**。
+5. 连接 Wi-Fi，在 WireGuard 里打开刚导入的隧道。
+6. 在 SideStore 里用在 iLoader 中使用的同一个 Apple 账号登录。
+7. 进入 **My Apps**，轻点 SideStore 右侧的 **7 DAYS** 刷新一次。
+8. 如果弹出创建新证书的提示，按页面说明继续。
 
 这次刷新成功后，SideStore 才算安装完整，以后不再需要电脑。
 
@@ -191,12 +193,12 @@ https://raw.githubusercontent.com/HLyu3/SpektraCam/main/source.json
 
 ### 6. 安装 Spektra Cam
 
-1. 确认 Wi-Fi 和 LocalDevVPN 都已连接。
+1. 确认 Wi-Fi 和 WireGuard 隧道都已连接。
 2. 在 SideStore 的 **Sources** 里打开 Spektra Cam 源，轻点 Spektra Cam 旁边的 **FREE / 获取**。
-3. 等待 SideStore 完成签名和安装。期间保持 SideStore 打开，不要断开 Wi-Fi 或 LocalDevVPN。
+3. 等待 SideStore 完成签名和安装。期间保持 SideStore 打开，不要断开 Wi-Fi 或 WireGuard。
 4. 回到桌面确认 Spektra Cam 图标已经出现。
 
-**不想用软件源**：到 [Releases](../../releases/latest) 下载 `SpektraCam-2.2.2-unsigned.ipa`，先保存到 iPhone 的「文件」App，再在 SideStore 的 **My Apps** 里轻点 **＋** 从「文件」选择它。不要直接粘贴 IPA 的下载链接安装，部分 SideStore 版本会因此报 Bundle ID 不匹配。
+**不想用软件源**：到 [Releases](../../releases/latest) 下载 `SpektraCam-2.2.3-unsigned.ipa`，先保存到 iPhone 的「文件」App，再在 SideStore 的 **My Apps** 里轻点 **＋** 从「文件」选择它。不要直接粘贴 IPA 的下载链接安装，部分 SideStore 版本会因此报 Bundle ID 不匹配。
 
 ## 第一次打开
 
@@ -207,7 +209,7 @@ https://raw.githubusercontent.com/HLyu3/SpektraCam/main/source.json
 
 ## 更新 Spektra Cam
 
-- **用软件源**：SideStore 的 **My Apps** 里出现「更新」时，连接 Wi-Fi 和 LocalDevVPN 后轻点它。
+- **用软件源**：SideStore 的 **My Apps** 里出现「更新」时，连接 Wi-Fi 和 WireGuard 后轻点它。
 - **用 IPA**：下载新版 IPA，用 SideStore 覆盖安装。
 
 不要先删除旧版再装新版：删除 App 会清掉底片库里的照片、配方和设置。
@@ -216,7 +218,7 @@ https://raw.githubusercontent.com/HLyu3/SpektraCam/main/source.json
 
 免费 Apple 账号签名的 App 七天后过期。只要 SideStore 自己还没过期，就可以直接在 iPhone 上续签，不需要电脑：
 
-1. 连接 Wi-Fi，并打开 LocalDevVPN。
+1. 连接 Wi-Fi，并在 WireGuard 里打开 SideStore 的隧道。
 2. 打开 SideStore，进入 **My Apps**。
 3. 轻点 **Refresh All**，或轻点各 App 右侧的剩余天数。
 4. 等待 SideStore 和 Spektra Cam 都刷新成功。
@@ -227,7 +229,8 @@ https://raw.githubusercontent.com/HLyu3/SpektraCam/main/source.json
 
 ## 常见问题
 
-- **SideStore 提示没有 Wi-Fi 或 LocalDevVPN**：确认两者都已连接，关闭其他 DNS、代理或 VPN 工具，再重启 LocalDevVPN 和 SideStore。
+- **SideStore 提示连不上（没有 Wi-Fi 或 VPN）**：确认 Wi-Fi 和 WireGuard 隧道都已连接，关闭其他 DNS、代理或 VPN 工具；再到 SideStore 的 **Settings → Developer Options** 轻点 **Start EMProxy**，仍不行就重启 WireGuard 隧道和 SideStore。
+- **以前用 LocalDevVPN**：它已下架，按第 1 步和第 4 步换成 WireGuard 即可，已装的 App 和照片不受影响。
 - **SideStore 安装卡在中途**：重新打开 SideStore、清理缓存、切换 Anisette Server 或重启 iPhone；仍然失败时，用 iLoader 重新放置配对文件或重装 SideStore。
 - **提示 App ID 数量不够**：免费账号七天内最多注册 10 个 App ID，Spektra Cam 要用 2 个。等旧的过期，或在 SideStore 的 App IDs 页面查看。
 - **SideStore 的配对文件失效**：系统升级或还原设备都可能导致失效。连接电脑，在 iLoader 中删除旧配对并重新信任，再把新的配对文件放入 SideStore。

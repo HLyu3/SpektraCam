@@ -103,11 +103,12 @@ extension ViewModel {
     func addCapturedShot(_ data: Data, isRAW: Bool, look: PhotoRecipe, toPhotos: Bool = false,
 
                          develop: Bool = false, zoom: Double = 1, askedLongEdge: Int = 0) async -> UIImage? {
-        let shots = library.filter { $0.name.hasPrefix(String(localized: "胶卷 ")) }.count
         let type: UTType = isRAW ? (UTType("com.adobe.raw-image") ?? .rawImage) : .heic
         do {
-            let id = try await addPhoto(data: data, name: String(format: String(localized: "胶卷 %03d"), shots + 1), typeHint: type)
+            let id = try await addPhoto(data: data, name: "", typeHint: type)
             guard let index = library.firstIndex(where: { $0.id == id }) else { return nil }
+            // Numbered once it is on the wall, with no await in between: shots in quick succession took the same number.
+            library[index].name = String(format: String(localized: "胶卷 %03d"), highestNumber(after: ["胶卷 ", "Roll "]) + 1)
             library[index].recipe = look
             library[index].captured = true
             // A RAW keeps the whole sensor whatever the digital zoom: the zoom becomes the photo's crop.
@@ -119,6 +120,7 @@ extension ViewModel {
                 NSLog("SpektraLab capture: RAW at %.2fx kept whole (%d px), cropped in the library", zoom, long)
             }
             saveLibraryManifest()
+            let thumbnail = library[index].thumbnail     // before the await below: a shot landing meanwhile moves indices
             if develop { queueDevelop(id) }
             if toPhotos {
                 // A copy for Photos: `saveImage` removes the file it is given.
@@ -131,11 +133,19 @@ extension ViewModel {
                     libraryMessage = String(localized: "照片已拍好，但没能存入“照片”：\(error.localizedDescription)")
                 }
             }
-            return library[index].thumbnail
+            return thumbnail
         } catch {
             libraryMessage = String(localized: "照片没能保存：\(error.localizedDescription)")
             return nil
         }
+    }
+
+    /// The highest number named after one of these prefixes on the wall or in 最近删除, in either language: a count
+    /// of them repeated a name after a delete.
+    func highestNumber(after prefixes: [String]) -> Int {
+        (library + trash.map(\.photo)).compactMap { p -> Int? in
+            prefixes.lazy.compactMap { p.name.hasPrefix($0) ? Int(p.name.dropFirst($0.count)) : nil }.first
+        }.max() ?? 0
     }
 
     // MARK: - the viewfinder's film look
@@ -260,10 +270,15 @@ extension ViewModel {
     /// A shot with no film: the camera's own file goes into Photos as it is, and SpektraLab only
     /// links it (no copy here) so it can still be developed later.
     func addShotToPhotos(_ data: Data, isRAW: Bool) async -> UIImage? {
-        guard await PhotoAssets.authorize() else {
-            libraryMessage = String(localized: "没有相册权限，照片没能保存")
-            return nil
+        // Photos refused (no access, or the save failed): the shot is kept in 底片 rather than thrown away.
+        func keepHere(_ why: String) async -> UIImage? {
+            var look = PhotoRecipe.standard
+            look.noFilm = true
+            let thumb = await addCapturedShot(data, isRAW: isRAW, look: look)
+            if thumb != nil { libraryMessage = why + String(localized: "，照片已留在底片里") }
+            return thumb
         }
+        guard await PhotoAssets.authorize() else { return await keepHere(String(localized: "没有相册权限")) }
         do {
             let uti = isRAW ? "com.adobe.raw-image" : UTType.heic.identifier
             let assetID = try await PhotoAssets.save(data, uti: uti)
@@ -271,8 +286,7 @@ extension ViewModel {
             guard let asset = PhotoAssets.asset(assetID) else { return nil }
             return await PhotoAssets.thumbnail(asset, side: LibraryThumbnail.maxPixel)
         } catch {
-            libraryMessage = String(localized: "照片没能存进相册：\(error.localizedDescription)")
-            return nil
+            return await keepHere(String(localized: "没能存进相册：\(error.localizedDescription)"))
         }
     }
 }

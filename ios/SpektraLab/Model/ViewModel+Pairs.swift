@@ -141,15 +141,22 @@ extension ViewModel {
                     library[index].sourceAspect = Double(size.width) / Double(max(size.height, 1))
                 }
                 library[index].pair = spec
-                for url in [previewFrameURL(for: replacing), largeDevelopURL(for: replacing)] {
-                    try? FileManager.default.removeItem(at: url)
+                // Its 虚拟副本 read the same file: their size and develops follow too.
+                let sharing = library.indices.filter { library[$0].assetID == nil && library[$0].fileName == photo.fileName }
+                for i in sharing {
+                    library[i].pixelWidth = library[index].pixelWidth
+                    library[i].pixelHeight = library[index].pixelHeight
+                    library[i].sourceAspect = library[index].sourceAspect
+                    for url in [previewFrameURL(for: library[i].id), largeDevelopURL(for: library[i].id)] {
+                        try? FileManager.default.removeItem(at: url)
+                    }
                 }
                 saveLibraryManifest()
-                queueDevelop(replacing)
+                for i in sharing { queueDevelop(library[i].id) }
                 libraryMessage = String(localized: "双拼已更新")
                 return replacing
             }
-            let pairs = library.filter { $0.pair != nil }.count
+            let pairs = highestNumber(after: ["双拼 ", "Pair "])
             let id = try await addPhoto(data: heif, name: String(format: String(localized: "双拼 %02d"), pairs + 1), typeHint: .heic)
             if let index = library.firstIndex(where: { $0.id == id }) {
                 library[index].pair = spec
@@ -212,15 +219,22 @@ extension ViewModel {
                     library[index].sourceAspect = Double(size.width) / Double(max(size.height, 1))
                 }
                 library[index].double = spec
-                for url in [previewFrameURL(for: replacing), largeDevelopURL(for: replacing)] {
-                    try? FileManager.default.removeItem(at: url)
+                // Its 虚拟副本 read the same file: their size and develops follow too.
+                let sharing = library.indices.filter { library[$0].assetID == nil && library[$0].fileName == photo.fileName }
+                for i in sharing {
+                    library[i].pixelWidth = library[index].pixelWidth
+                    library[i].pixelHeight = library[index].pixelHeight
+                    library[i].sourceAspect = library[index].sourceAspect
+                    for url in [previewFrameURL(for: library[i].id), largeDevelopURL(for: library[i].id)] {
+                        try? FileManager.default.removeItem(at: url)
+                    }
                 }
                 saveLibraryManifest()
-                queueDevelop(replacing)
+                for i in sharing { queueDevelop(library[i].id) }
                 libraryMessage = String(localized: "多重曝光已更新")
                 return replacing
             }
-            let count = library.filter { $0.double != nil }.count
+            let count = highestNumber(after: ["多重曝光 ", "Double Exposure "])
             let id = try await addPhoto(data: heif, name: String(format: String(localized: "多重曝光 %02d"), count + 1), typeHint: .heic)
             if let index = library.firstIndex(where: { $0.id == id }) {
                 library[index].double = spec

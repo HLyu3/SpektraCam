@@ -30,9 +30,14 @@ extension ViewModel {
     }
 
     func loadTrash() {
-        guard let data = try? Data(contentsOf: trashURL),
-              let rows = try? JSONDecoder().decode([TrashEntry].self, from: data) else { trash = []; return }
-        trash = rows.compactMap { row in libraryPhoto(from: row.entry).map { TrashedPhoto(photo: $0, deletedAt: row.deletedAt) } }
+        trash = []
+        guard let data = try? Data(contentsOf: trashURL) else { return }
+        guard let rows = try? JSONDecoder().decode([TrashEntry].self, from: data) else {
+            // Kept aside, as library.json is: the next save would write an empty trash over it.
+            try? FileManager.default.copyItem(at: trashURL, to: libraryRoot.appendingPathComponent("trash-unreadable-\(Int(Date().timeIntervalSince1970)).json"))
+            return
+        }
+        trash = rows.map { TrashedPhoto(photo: libraryPhoto(from: $0.entry), deletedAt: $0.deletedAt) }
             .sorted { $0.deletedAt > $1.deletedAt }
         let cutoff = Date().addingTimeInterval(-Double(Self.trashKeepDays) * 86_400)
         let expired = Set(trash.filter { $0.deletedAt < cutoff }.map(\.id))
@@ -102,6 +107,7 @@ extension ViewModel {
         try? FileManager.default.removeItem(at: largeDevelopURL(for: photo.id))
         try? FileManager.default.removeItem(at: previewFrameURL(for: photo.id))
         try? FileManager.default.removeItem(at: historyURL(for: photo.id))
+        if lightTableScale(photo.id) != 1 { resetLightTableScales([photo.id]) }   // its pinch scale on the light table
     }
 
     /// The editor and the clipboard let go of photos leaving the wall.

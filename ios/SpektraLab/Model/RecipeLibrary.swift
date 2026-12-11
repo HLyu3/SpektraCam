@@ -9,8 +9,14 @@ extension ViewModel {
 
     func loadSavedRecipes() {
         favoriteFilms = UserDefaults.standard.stringArray(forKey: Self.favoriteFilmsKey) ?? []
-        if let data = try? Data(contentsOf: recipesURL),
-           let list = try? JSONDecoder().decode([SavedRecipe].self, from: data) { savedRecipes = list }
+        if let data = try? Data(contentsOf: recipesURL) {
+            if let list = try? JSONDecoder().decode([SavedRecipe].self, from: data) { savedRecipes = list }
+            else {
+                // Kept aside, as library.json is: the next save would write a shorter list over it.
+                try? FileManager.default.copyItem(at: recipesURL, to: recipesURL.deletingLastPathComponent()
+                    .appendingPathComponent("recipes-unreadable-\(Int(Date().timeIntervalSince1970)).json"))
+            }
+        }
         seedBuiltInCombinations()
     }
 
@@ -68,6 +74,11 @@ extension ViewModel {
     }
 
     func deleteRecipe(_ id: UUID) {
+        // Loaded in the camera: the roll goes back to its film (else shots fell to the default film unannounced).
+        if let saved = savedRecipes.first(where: { $0.id == id }),
+           UserDefaults.standard.string(forKey: "SpektraLab.cameraRoll") == saved.roll {
+            UserDefaults.standard.set(saved.recipe.noFilm == true ? "" : saved.recipe.filmStock, forKey: "SpektraLab.cameraRoll")
+        }
         savedRecipes.removeAll { $0.id == id }
         storeSavedRecipes()
     }

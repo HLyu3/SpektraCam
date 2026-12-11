@@ -90,10 +90,16 @@ extension ViewModel {
     func loadLibrary() {
         prepareLibraryRoot()
         loadTrash()
-        guard let data = try? Data(contentsOf: libraryRoot.appendingPathComponent("library.json")),
-              let entries = try? JSONDecoder().decode([LibraryManifestEntry].self, from: data)
-        else { return }
-        library = entries.compactMap(libraryPhoto(from:)).sorted { $0.createdAt > $1.createdAt }
+        let url = libraryRoot.appendingPathComponent("library.json")
+        guard let data = try? Data(contentsOf: url) else { return }
+        guard let entries = try? JSONDecoder().decode([LibraryManifestEntry].self, from: data) else {
+            // Kept aside before anything saves over it: an unreadable list would otherwise be replaced by an empty one.
+            let aside = libraryRoot.appendingPathComponent("library-unreadable-\(Int(Date().timeIntervalSince1970)).json")
+            try? FileManager.default.copyItem(at: url, to: aside)
+            NSLog("SpektraLab library: library.json unreadable, kept as %@", aside.lastPathComponent)
+            return
+        }
+        library = entries.map(libraryPhoto(from:)).sorted { $0.createdAt > $1.createdAt }
         adoptLegacyImportList()
     }
 
@@ -199,10 +205,10 @@ extension ViewModel {
         return f.date(from: text)
     }
 
-    /// A manifest row as a wall photo; nil when its thumbnail is gone.
-    func libraryPhoto(from entry: LibraryManifestEntry) -> LibraryPhoto? {
-        let thumbURL = thumbnailURL(for: entry.id)
-        guard let thumbnail = UIImage(contentsOfFile: thumbURL.path) else { return nil }
+    /// A manifest row as a wall photo.
+    func libraryPhoto(from entry: LibraryManifestEntry) -> LibraryPhoto {
+        // A lost thumbnail must not drop the row (the next save would forget the photo): a placeholder stands in.
+        let thumbnail = UIImage(contentsOfFile: thumbnailURL(for: entry.id).path) ?? LibraryThumbnail.placeholder()
         return LibraryPhoto(id: entry.id,
                             name: entry.name,
                             fileName: entry.fileName,

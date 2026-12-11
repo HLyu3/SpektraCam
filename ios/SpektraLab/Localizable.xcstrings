@@ -384,18 +384,18 @@
         }
       }
     },
-    "%d 张拍了 %d 天以上还没导出 · %.1f GB": {
+    "%d 张拍了 %d 天以上还没导出 · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d shots older than %d days not exported · %.1f GB"
+            "value": "%d shots older than %d days not exported · %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d 张拍了 %d 天以上还没导出 · %.1f GB"
+            "value": "%d 张拍了 %d 天以上还没导出 · %@"
           }
         }
       }
@@ -3347,18 +3347,18 @@
         }
       }
     },
-    "删除其余 %d 张 · %.1f GB": {
+    "删除其余 %d 张 · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete the other %d · %.1f GB"
+            "value": "Delete the other %d · %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除其余 %d 张 · %.1f GB"
+            "value": "删除其余 %d 张 · %@"
           }
         }
       }
@@ -10728,22 +10728,6 @@
         }
       }
     },
-    "没有相册权限，照片没能保存": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No photo library access; the photo was not saved"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有相册权限，照片没能保存"
-          }
-        }
-      }
-    },
     "没有相机权限": {
       "localizations": {
         "en": {
@@ -10804,6 +10788,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "没经过镜头的光漏到胶片上。边缘烧灼是胶片边缘被光烧到的一条亮边，可以单独用，也可以和上面的漏光一起用。位置和形状默认由设置里的机身号决定，“随机位置”给这张照片换一个。"
+          }
+        }
+      }
+    },
+    "没能存进相册：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save to Photos: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能存进相册：%@"
           }
         }
       }
@@ -11496,22 +11496,6 @@
         }
       }
     },
-    "照片没能存进相册：%@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The photo could not be saved to Photos: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "照片没能存进相册：%@"
-          }
-        }
-      }
-    },
     "照片编码失败，无法导出": {
       "localizations": {
         "en": {
@@ -12148,6 +12132,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "相机无法启动"
+          }
+        }
+      }
+    },
+    "相机没有准备好，请再按一次": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera isn't ready; press again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相机没有准备好，请再按一次"
           }
         }
       }
@@ -13045,22 +13045,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "胶卷"
-          }
-        }
-      }
-    },
-    "胶卷 ": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Roll "
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "胶卷 "
           }
         }
       }
@@ -15895,6 +15879,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "，导出后都没改过，新成片和旧的一样。"
+          }
+        }
+      }
+    },
+    "，照片已留在底片里": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "; the photo was kept in Negatives"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "，照片已留在底片里"
           }
         }
       }

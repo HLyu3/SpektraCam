@@ -77,7 +77,8 @@ extension ViewModel {
             library[index].isEdited = true
             do {
                 let image = try await renderThumbnail(for: library[index], recipe: look)
-                library[index].thumbnail = image
+                // Looked up again: a photo coming in during the render (a share, a shot) moves every index.
+                if let now = library.firstIndex(where: { $0.id == target.id }) { library[now].thumbnail = image }
                 try LibraryThumbnail.saveJPEG(image, to: thumbnailURL(for: target.id))
             } catch {
                 failed += 1

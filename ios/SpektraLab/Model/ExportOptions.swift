@@ -259,7 +259,7 @@ struct ExportNaming: Codable, Equatable, Sendable {
     struct Context {
         var original: String; var film: String; var paper: String; var date: Date
         /// For the batch settings, where no one photo is in front.
-        static var example: Context { Context(original: "IMG_0001.DNG", film: "Kodak Portra 400", paper: "Kodak Portra Endura", date: Date()) }
+        static var example: Context { Context(original: "IMG_0001", film: "Kodak Portra 400", paper: "Kodak Portra Endura", date: Date()) }
     }
 
     static func stamp(_ date: Date) -> String {
@@ -270,7 +270,7 @@ struct ExportNaming: Codable, Equatable, Sendable {
     /// What one part adds to the name ("" = nothing: no film under 无胶片, no paper for a slide).
     static func part(_ t: Token, _ c: Context) -> String {
         switch t {
-        case .original: clean((c.original as NSString).deletingPathExtension)
+        case .original: clean(c.original)      // a photo's name has no extension: "v1.5" must stay whole
         case .film: clean(c.film)
         case .paper: clean(c.paper)
         case .date: stamp(c.date)

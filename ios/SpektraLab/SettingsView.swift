@@ -332,7 +332,7 @@ struct SettingsView: View {
         cleanable = (negatives.count, model.negativeBytes(negatives))
         Task {
             let size = await Task.detached(priority: .utility) { LibraryBackup.size() }.value
-            backupSize = String(format: "%.1f GB", Double(size) / 1_073_741_824)
+            backupSize = ExportSheet.format(bytes: size)
         }
     }
 

@@ -44,7 +44,8 @@ struct ContentView: View {
         // A file sent from another app ("Open in Spektra Cam"): imported, then its Inbox copy removed.
         .onOpenURL { url in
             Task {
-                await model.importFiles(from: [url])
+                // Sent on purpose, and its Inbox copy goes right after: no "imported before" offer that would read it later.
+                await model.importFiles(from: [url], again: true)
                 if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
             }
         }
@@ -55,8 +56,8 @@ struct ContentView: View {
                 AutoBackup.shared.run()
                 UpdateCheck.shared.check()
             case .background:
+                model.sceneWentToBackground()          // first: the backup copies what it saved
                 AutoBackup.shared.run(background: true)
-                model.sceneWentToBackground()
             default: break
             }
         }

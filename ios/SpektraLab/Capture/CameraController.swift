@@ -542,6 +542,12 @@ final class CameraController: NSObject, @unchecked Sendable {
     func capture(_ format: Format, flash: Flash) async throws -> Shot {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Shot, Error>) in
             queue.async {
+                // No live video connection (the session interrupted or stopped): capturePhoto would raise an ObjC
+                // exception, which ends the app.
+                guard self.session.isRunning, let live = self.output.connection(with: .video), live.isActive, live.isEnabled else {
+                    done.resume(throwing: DecodeError.unreadable(String(localized: "相机没有准备好，请再按一次")))
+                    return
+                }
                 var rawSettings: AVCapturePhotoSettings?
                 var raw = false
                 let types = self.output.availableRawPhotoPixelFormatTypes

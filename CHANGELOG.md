@@ -3,6 +3,28 @@
 每个版本更新了什么。安装和下载见 [README](README.md) 与 [Releases](../../releases)。
 What changed in each version. See the [README](README.en.md) and [Releases](../../releases) to install.
 
+## 2.2.3（Build 22）· 2026-12-11
+
+这一版是全面检查后的修复，重点是不丢照片、不闪退。
+- **底片清理**：按「导出到“照片”的日期」算保留期（以前按拍摄日期算，导出一张旧照片后，回到 App 时底片可能马上被删掉）；导出后又改过配方的照片不再清理。
+- **编辑不再丢失**：编辑中切到别的 App 时先保存当前配方，系统在后台关掉 App 也不会丢；关编辑器前最后一下改动也会记进「编辑历史」。
+- **图库文件更安全**：图库、最近删除、配方库的文件读不出来时先另存一份，不再被空列表覆盖；缩略图丢了的照片用占位图显示，不再从图库消失。
+- **拍照**：相机被打断（来电、切出 App）时按快门不再闪退；不装胶卷拍照、存不进“照片”时，照片留在底片里，不再丢掉；连拍或删过照片后编号不再重复。
+- **备份**：在“文件”里删掉或清空备份文件夹后，下次备份会把缺的文件补回来。
+- **双拼、多重曝光**：重新编辑后，它的虚拟副本一起更新；编号不再重复。
+- 其他：已在「最近删除」的照片不会重复导入或重复关联；损坏的图片导入时直接提示，不再留下打不开的格子；带点的照片名导出时不再被截断；分享进来的照片保留原文件名；删掉装在相机里的配方后，相机换回它的胶卷；大小统一按“照片”的算法显示。
+- 安装说明：LocalDevVPN 已从 App Store 下架，README 改为 WireGuard + SideStore 的 EMProxy。
+
+This release fixes what a full review found, above all lost photos and crashes.
+- **Negatives cleanup** counts the keep period from the export to Photos (it counted from the shot, so exporting an old photo could delete its negative on your return); a photo whose look changed since its export is kept.
+- **Edits are not lost**: the open photo's look is saved when you switch apps, so iOS ending the app in the background loses nothing; the last change before closing the editor reaches Edit History.
+- **Safer library files**: an unreadable library, trash or recipe file is kept aside instead of being overwritten by an empty list; a photo whose thumbnail is missing shows a placeholder instead of vanishing.
+- **Camera**: no crash when shooting while the camera is interrupted (a call, leaving the app); a no-film shot that Photos refuses is kept in Negatives; numbers no longer repeat after bursts or deletes.
+- **Backup** recopies files missing from a backup folder emptied or deleted in Files.
+- **Pairs and double exposures**: re-editing one updates its virtual copies; numbers no longer repeat.
+- Also: photos in Recently Deleted are not imported or linked twice; damaged pictures are refused at import instead of leaving a tile that never opens; names with dots stay whole in export names; shared photos keep their file names; deleting the recipe loaded in the camera puts its film back; sizes are shown as Photos counts them.
+- Install guide: LocalDevVPN left the App Store; the README now uses WireGuard with SideStore's EMProxy.
+
 ## 2.2.2（Build 21）· 2026-12-10
 
 - 局部调整：新增**画笔**（画 / 擦、大小、软硬、流量、撤销一笔）和**亮度范围**；一个局部的选区可以**相加、相减、取交集**（最多 4 部分）。比如「亮度 ∩ 渐变」就是天空选区。

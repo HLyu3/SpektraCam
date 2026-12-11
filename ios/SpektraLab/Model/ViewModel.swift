@@ -291,7 +291,17 @@ final class ViewModel {
         if target == "camera" { cameraRequested = true }
     }
 
-    func sceneWentToBackground() { backgroundedAt = Date() }
+    func sceneWentToBackground() {
+        backgroundedAt = Date()
+        // The open photo's look is otherwise written only when the editor closes: iOS may end the app in the
+        // background, and every edit since opening went with it.
+        if let id = editingPhotoID, let index = library.firstIndex(where: { $0.id == id }) {
+            let recipe = currentRecipe
+            library[index].recipe = recipe
+            library[index].isEdited = library[index].isEdited || recipe != editingBaseRecipe || crop != editingBaseCrop
+            saveLibraryManifest()
+        }
+    }
 
 
     /// How the next export is written. Remembered between launches.

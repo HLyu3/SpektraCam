@@ -151,8 +151,8 @@ struct CullView: View {
                 }
                 .disabled(keep.isEmpty || working)
                 Button { confirmingDelete = true } label: {
-                    Label(String(format: String(localized: "删除其余 %d 张 · %.1f GB"), rest.count,
-                                 Double(model.negativeBytes(rest)) / 1_073_741_824), systemImage: "trash")
+                    Label(String(format: String(localized: "删除其余 %d 张 · %@"), rest.count,
+                                 ExportSheet.format(bytes: model.negativeBytes(rest))), systemImage: "trash")
                         .frame(maxWidth: .infinity, minHeight: 46)
                         .background(Color.labRed.opacity(0.3), in: Capsule())
                 }

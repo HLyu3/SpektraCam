@@ -183,7 +183,7 @@ extension ViewModel {
         files = files.filter { isRAW($0) || !rawStems.contains($0.deletingPathExtension().path.lowercased()) }
         files.sort { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
 
-        let present = Set(library.compactMap(\.importedFrom))
+        let present = Set((library + trash.map(\.photo)).compactMap(\.importedFrom))   // a trashed one comes back by 恢复
         func identity(_ u: URL) -> String {
             let v = try? u.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
             return "\(u.lastPathComponent)|\(v?.fileSize ?? 0)|\(Int(v?.contentModificationDate?.timeIntervalSince1970 ?? 0))"
@@ -268,6 +268,12 @@ extension ViewModel {
         // A RAW ImageIO cannot read (LibRaw's formats): its shape from LibRaw, its thumbnail developed afterwards.
         // ImageIO's thumbnail of a RAW can be the file's own tiny preview (Mamiya MEF 192×144) or a black one
         // (Kodak DCR): those are developed after the import too.
+        // A picture ImageIO cannot read at all (a damaged JPEG, a file that only looks like one): nothing else reads it
+        // either, so it is refused rather than kept as a grey tile that never opens. RAWs are tried by LibRaw below.
+        if made == nil, typeHint?.conforms(to: .rawImage) != true {
+            try? FileManager.default.removeItem(at: originalURL)
+            throw DecodeError.unreadable(String(localized: "无法读取"))
+        }
         let poorThumbnail = made.map { t in
             max(t.0.size.width, t.0.size.height) < 600 || t.0.cgImage.map { ImageDecoder.isBlack(CIImage(cgImage: $0)) } == true
         } ?? true

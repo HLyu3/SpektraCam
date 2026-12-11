@@ -20,8 +20,15 @@ extension ViewModel {
             let files = ((try? fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil)) ?? [])
                 .filter { !$0.lastPathComponent.hasPrefix(".") }
             if !files.isEmpty {
-                NSLog("SpektraLab handover: %d shared file(s)", files.count)
-                await importFiles(from: files, again: true)
+                // Each shared file sits in a folder of its own (older builds put it straight in the Inbox): the files
+                // themselves are imported, so an odd extension is tried as before rather than skipped by a folder walk.
+                let shared = files.flatMap { f in
+                    (try? f.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+                        ? ((try? fm.contentsOfDirectory(at: f, includingPropertiesForKeys: nil)) ?? []).filter { !$0.lastPathComponent.hasPrefix(".") }
+                        : [f]
+                }
+                NSLog("SpektraLab handover: %d shared file(s)", shared.count)
+                if !shared.isEmpty { await importFiles(from: shared, again: true) }
                 for f in files { try? fm.removeItem(at: f) }
             }
         }
@@ -34,16 +41,17 @@ extension ViewModel {
                 .filter { ["heic", "jpg", "jpeg", "dng"].contains($0.pathExtension.lowercased()) }
                 .sorted { $0.lastPathComponent < $1.lastPathComponent }
             NSLog("SpektraLab handover: %d Lock Screen shot(s)", shots.count)
+            var kept = 0
             for url in shots {
                 guard let data = try? Data(contentsOf: url) else { continue }
                 let isRAW = url.pathExtension.lowercased() == "dng"
-                if roll.isEmpty {
-                    _ = await addShotToPhotos(data, isRAW: isRAW)
-                } else {
-                    _ = await addCapturedShot(data, isRAW: isRAW, look: rollRecipe(roll) ?? .standard, develop: develop)
-                }
+                let thumb = roll.isEmpty
+                    ? await addShotToPhotos(data, isRAW: isRAW)
+                    : await addCapturedShot(data, isRAW: isRAW, look: rollRecipe(roll) ?? .standard, develop: develop)
+                if thumb != nil { kept += 1; try? fm.removeItem(at: url) }
             }
-            try? await LockedCameraCaptureManager.shared.invalidateSessionContent(at: folder)
+            // The folder goes only once every shot is kept: one that failed is tried again next time.
+            if kept == shots.count { try? await LockedCameraCaptureManager.shared.invalidateSessionContent(at: folder) }
         }
     }
 

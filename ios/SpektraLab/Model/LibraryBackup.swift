@@ -128,7 +128,14 @@ enum LibraryBackup {
         var index = UserDefaults.standard.dictionary(forKey: indexKey) as? [String: String] ?? [:]
         let all = files()
         let present = Set(all.map(\.path))
-        let todo = all.filter { index[$0.path] != $0.key }
+        // A file the index counts as copied but no longer in the backup (the folder emptied or deleted in Files) is
+        // copied again. (An iCloud file moved off the phone is a ".name.icloud" stand-in: still there.)
+        func inBackup(_ path: String) -> Bool {
+            let url = dest.appendingPathComponent(path)
+            return fm.fileExists(atPath: url.path) || fm.fileExists(atPath: url.deletingLastPathComponent()
+                .appendingPathComponent("." + url.lastPathComponent + ".icloud").path)
+        }
+        let todo = all.filter { index[$0.path] != $0.key || !inBackup($0.path) }
             .sorted { (manifests.contains($0.path) ? 1 : 0, $0.path) < (manifests.contains($1.path) ? 1 : 0, $1.path) }
         let coordinator = NSFileCoordinator()
         var copied = 0

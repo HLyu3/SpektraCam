@@ -291,6 +291,9 @@ extension ViewModel {
     /// returning never waits for a second render.
     func closeEditor() {
         guard let id = editingPhotoID else { return }
+        // An edit made in the last 0.6 s before closing becomes its history step now (it was dropped otherwise).
+        settleTask?.cancel()
+        settle()
         let recipe = currentRecipe
         let changed = recipe != editingBaseRecipe || crop != editingBaseCrop
         if let data = try? JSONEncoder().encode(recipe) { UserDefaults.standard.set(data, forKey: Self.lastRecipeKey) }
