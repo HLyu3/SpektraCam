@@ -13,7 +13,7 @@ What changed in each version. See the [README](README.en.md) and [Releases](../.
 - **备份**：在“文件”里删掉或清空备份文件夹后，下次备份会把缺的文件补回来。
 - **双拼、多重曝光**：重新编辑后，它的虚拟副本一起更新；编号不再重复。
 - 其他：已在「最近删除」的照片不会重复导入或重复关联；损坏的图片导入时直接提示，不再留下打不开的格子；带点的照片名导出时不再被截断；分享进来的照片保留原文件名；删掉装在相机里的配方后，相机换回它的胶卷；大小统一按“照片”的算法显示。
-- 安装说明：LocalDevVPN 已从 App Store 下架，README 改为 WireGuard + SideStore 的 EMProxy。
+- 安装说明：LocalDevVPN 已从 App Store 下架，README 加了下载不到它时的备用方式（WireGuard + SideStore 的 EMProxy）；已经装了 LocalDevVPN 的照常使用。
 
 This release fixes what a full review found, above all lost photos and crashes.
 - **Negatives cleanup** counts the keep period from the export to Photos (it counted from the shot, so exporting an old photo could delete its negative on your return); a photo whose look changed since its export is kept.
@@ -23,7 +23,7 @@ This release fixes what a full review found, above all lost photos and crashes.
 - **Backup** recopies files missing from a backup folder emptied or deleted in Files.
 - **Pairs and double exposures**: re-editing one updates its virtual copies; numbers no longer repeat.
 - Also: photos in Recently Deleted are not imported or linked twice; damaged pictures are refused at import instead of leaving a tile that never opens; names with dots stay whole in export names; shared photos keep their file names; deleting the recipe loaded in the camera puts its film back; sizes are shown as Photos counts them.
-- Install guide: LocalDevVPN left the App Store; the README now uses WireGuard with SideStore's EMProxy.
+- Install guide: LocalDevVPN left the App Store; the README adds a fallback for those who can't get it (WireGuard with SideStore's EMProxy). If you already have LocalDevVPN, keep using it.
 
 ## 2.2.2（Build 21）· 2026-12-10
 
