@@ -26,8 +26,12 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
     private var clearsAt: CFTimeInterval = 0
     private static let blurSigma = 22.0, clearing = 0.3
 
-    func beginTurn() { lock.lock(); frozen = true; lock.unlock() }
+    func beginTurn() { lock.lock(); frozen = true; sharpHold = false; lock.unlock() }
     func endTurn() { lock.lock(); frozen = false; clearsAt = CACurrentMediaTime() + Self.clearing; lock.unlock() }
+    /// A lens change: the last picture held SHARP while the session swaps cameras (it stalls a few frames), then live.
+    private var sharpHold = false
+    func hold() { lock.lock(); if !frozen { frozen = true; sharpHold = true }; lock.unlock() }
+    func release() { lock.lock(); if sharpHold { frozen = false; sharpHold = false }; lock.unlock() }
 
     func push(_ pixels: CVPixelBuffer) {
         let image = CIImage(cvPixelBuffer: pixels)
@@ -76,7 +80,7 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
     var plain = false
 
     func draw(in view: MTKView) {
-        lock.lock(); let image = frame; let cube = plain ? nil : cube; let frozen = frozen; let clearsAt = clearsAt
+        lock.lock(); let image = frame; let cube = plain ? nil : cube; let frozen = frozen && !sharpHold; let clearsAt = clearsAt
         shownEV += (targetEV - shownEV) * 0.12          // eased: the meter moves smoothly, as a camera's does
         let ev = shownEV
         lock.unlock()

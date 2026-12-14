@@ -37,7 +37,14 @@ extension CameraView {
             camera.lock(at: devicePoint)
             aeLocked = true
             showFocus(at: layerPoint)
+        }, pinch: { scale in
+            // Pinch to zoom, as in Camera (the owner, 2026-12-12; Bayer RAW cannot zoom). Lens changes go on the way.
+            guard let scale, !front else { dialFrom = nil; return }
+            let start = dialFrom ?? focal
+            dialFrom = start
+            handZoom(start * Double(scale))
         }, blocked: Array(finderControls.values))
+        .scaleEffect(finderZoom)      // only the picture: the level, grid and focus box keep their size
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewfinderSize = $0 }
         // As Camera: the box dims after a moment, and goes a while later unless a drag holds it or AE/AF is locked
         // (it vanished at once after 1.6 s, which read as a flash).
@@ -51,15 +58,15 @@ extension CameraView {
         }
         // The front camera always draws through it (plain under 实景 / no film): the preview layer squashed its square sensor.
         .overlay {
-            if (filmLook && !noFilm) || front {
-                FilmViewfinder(renderer: finder, active: active, opaque: front).allowsHitTesting(false)
+            if (filmLook && !noFilm) || front || flipping || handingOver {
+                FilmViewfinder(renderer: finder, active: active, opaque: front || flipping || handingOver).allowsHitTesting(false)
+                    .scaleEffect(finderZoom)
                     .onAppear { finder.plain = !(filmLook && !noFilm) }
                     .onChange(of: filmLook && !noFilm) { _, film in finder.plain = !film }
             }
         }
         .finderShape(fullScreen ? nil : (finderLandscape ? 4.0 / 3.0 : 3.0 / 4.0))   // folded Duo, iPad: the whole screen
-        // No pinch zoom (the owner, 2026-11-16): the lens stops (0.5 · 1 · 2 · 4 · 8, native or in-sensor) are where
-        // the picture is best; finer framing is the editor's crop.
+        .clipped()
         .overlay(alignment: .topLeading) {
             // The preview's look, said in words: a roll shot under 实景 still develops on its film. On the iPad the
             // switch lies on the picture; elsewhere it is in the top bar or the left bar (no hint line: the viewfinder stays clear).
@@ -68,6 +75,14 @@ extension CameraView {
                     previewSwitch.padding(10).finderClear("top", $finderControls)
                 }
             }
+        }
+        .overlay(alignment: .top) { previewNote }
+        .task(id: previewNoteTick) {
+            guard previewNoteTick > 0 else { return }
+            withAnimation(.easeOut(duration: 0.2)) { previewNoteShown = true }
+            try? await Task.sleep(for: .milliseconds(2500))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.4)) { previewNoteShown = false }
         }
         .overlay { if showGrid { GridLines() } }
         .overlay { if showLevel { LevelOverlay(level: level) } }
@@ -167,6 +182,46 @@ extension CameraView {
         .accessibilityLabel(filmLook ? String(localized: "取景显示胶片效果，点按切换到实景") : String(localized: "取景显示实景，拍出来仍套用胶卷，点按切换到胶片效果"))
     }
 
+    /// Under the picture, left of the shutter (调节 is on the right): film / real preview as one round button (the words read in VoiceOver).
+    @ViewBuilder var previewToggle: some View {
+        if noFilm {
+            Color.clear.frame(width: 48, height: 48)
+        } else {
+            Button {
+                filmLook.toggle()
+                previewNoteTick += 1
+            } label: {
+                Group {
+                    if baking { ProgressView().controlSize(.small).tint(filmLook ? Color.black : Color.labCream) }
+                    else { Image(systemName: filmLook ? "film" : "eye").font(.system(.callout, weight: .semibold)) }
+                }
+                .rotationEffect(.degrees(turn))
+                .foregroundStyle(filmLook ? Color.black : Color.labCream)
+                .frame(width: 48, height: 48)
+                .background(filmLook ? Color.labCream : .clear, in: Circle())
+                .background(filmLook || bare ? .clear : Color.white.opacity(0.14), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(filmLook ? String(localized: "取景显示胶片效果，点按切换到实景") : String(localized: "取景显示实景，拍出来仍套用胶卷，点按切换到胶片效果"))
+        }
+    }
+
+    /// Over the viewfinder's top for 2.5 s after the round switch is tapped: what the picture now shows.
+    @ViewBuilder var previewNote: some View {
+        if previewNoteShown, !noFilm, !bare, !sideways {
+            Text(filmLook ? String(localized: "胶片预览：取景显示 \(model.rollTitle(roll)) 的效果")
+                          : String(localized: "实景预览：拍出来仍是 \(model.rollTitle(roll))"))
+                .font(.system(.footnote, weight: .semibold))
+                .foregroundStyle(Color.labCream)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, 12).frame(height: 30)
+                .labGlass(in: Capsule())
+                .padding(.top, 10)
+                .transition(.opacity)
+                .allowsHitTesting(false)
+        }
+    }
+
     var previewHint: some View {
         Text(String(localized: "取景是实景，拍出来仍是 \(model.rollTitle(roll))"))
             .font(.system(.caption2, weight: .medium))
@@ -202,7 +257,7 @@ extension CameraView {
                 HStack(spacing: Self.stopGap) {
                     ForEach(stops, id: \.self) { mm in
                         let on = nearestStop == mm
-                        Button { aim(Double(mm)) } label: {
+                        Button { glide(to: Double(mm)) } label: {
                             Text(lensText(on && abs(focal - Double(mm)) > 0.5 ? focal : Double(mm), selected: on))
                                 .font(.system(on ? .subheadline : .caption, design: .monospaced, weight: .bold))
                                 .lineLimit(1)
@@ -218,6 +273,17 @@ extension CameraView {
                 }
                 .offset(x: Self.stopShift(stops.firstIndex(of: nearestStop ?? -1), of: stops.count))
                 .animation(.snappy(duration: 0.3), value: nearestStop)
+                .opacity(zoomReadoutShown ? 0.001 : 1)        // the dial stands over them; the drag stays on them
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                // Stepless zoom, as Camera's dial: a drag along the stops, left to zoom in (one doubling every 90 pt).
+                // A tap with no travel still reaches the stop's button.
+                .highPriorityGesture(DragGesture(minimumDistance: 12).onChanged { v in
+                    let start = dialFrom ?? focal
+                    dialFrom = start
+                    handZoom(start * pow(2, -Double(v.translation.width) / ZoomDial.pointsPerDoubling))
+                }.onEnded { _ in dialFrom = nil }, isEnabled: true)
+                .sensoryFeedback(.impact(weight: .light, intensity: 0.8), trigger: stopTick) { _, _ in haptics }
             } else if status.frontZooms.count > 1 {
                 // The front camera's framings, named against the tightest as 1× (wider is "zoomed out").
                 let top = status.frontZooms.last ?? 1
@@ -279,6 +345,30 @@ extension CameraView {
         }
         .foregroundStyle(Color.labCream)
         .padding(.horizontal, 12)
+        // Camera's dial, rising from the viewfinder's foot (8 pt under this row) across the box's whole width.
+        .overlay(alignment: .bottom) {
+            if zoomReadoutShown && !front {
+                GeometryReader { g in
+                    let h = g.size.width * 0.36
+                    ZoomDial(focal: focal,
+                             range: lensRange ?? focal...focal,
+                             stops: base.map { [$0] } ?? [], lenses: camera.lenses.map { Double($0.millimetres) },
+                             label: { zoomText($0) })
+                        .frame(width: g.size.width, height: h)
+                        .allowsHitTesting(false)          // it lay over the stops for 1.2 s after a drag and ate their taps
+                        // down to the box's foot: 8 pt under this row, or under the shutter while the card is open
+                        .offset(y: g.size.height - h + 8 + (cardOpen && pro ? 100 : 0))
+                }
+                .transition(.opacity.combined(with: .offset(y: 30)))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: zoomReadoutShown)
+        .task(id: dialFrom == nil) {
+            // Shown at once while a hand zooms; gone a moment after it lets go.
+            if dialFrom != nil { zoomReadoutShown = true; return }
+            try? await Task.sleep(for: .milliseconds(1200))
+            if !Task.isCancelled { zoomReadoutShown = false }
+        }
     }
 }
 

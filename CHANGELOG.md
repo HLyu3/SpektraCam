@@ -13,6 +13,7 @@ What changed in each version. See the [README](README.en.md) and [Releases](../.
 - **备份**：在“文件”里删掉或清空备份文件夹后，下次备份会把缺的文件补回来。
 - **双拼、多重曝光**：重新编辑后，它的虚拟副本一起更新；编号不再重复。
 - 其他：已在「最近删除」的照片不会重复导入或重复关联；损坏的图片导入时直接提示，不再留下打不开的格子；带点的照片名导出时不再被截断；分享进来的照片保留原文件名；删掉装在相机里的配方后，相机换回它的胶卷；大小统一按“照片”的算法显示。
+- **拍摄页按系统相机重做**：顶栏改回闪光灯、格式、快门和 ISO 读数（背后是实时直方图）、张数、⋯；每个焦段可以拖动或双指捏合放大到它自身的 5 倍（1× 到 5×、2× 到 10×……），拖动时不换镜头、不卡顿，点焦段才换镜头；变焦时出现系统相机那样的刻度轮盘；单帧 RAW 也能变焦（拍下来按倍数裁切）；「调节」和胶卷架从底部升起，快门和焦段一起上移；手动快门、ISO、色温换镜头后保留；前后镜头翻转有动画；胶片 / 实景预览切换在快门左边。
 - 安装说明：LocalDevVPN 已从 App Store 下架，README 加了下载不到它时的备用方式（WireGuard + SideStore 的 EMProxy）；已经装了 LocalDevVPN 的照常使用。
 
 This release fixes what a full review found, above all lost photos and crashes.
@@ -23,6 +24,7 @@ This release fixes what a full review found, above all lost photos and crashes.
 - **Backup** recopies files missing from a backup folder emptied or deleted in Files.
 - **Pairs and double exposures**: re-editing one updates its virtual copies; numbers no longer repeat.
 - Also: photos in Recently Deleted are not imported or linked twice; damaged pictures are refused at import instead of leaving a tile that never opens; names with dots stay whole in export names; shared photos keep their file names; deleting the recipe loaded in the camera puts its film back; sizes are shown as Photos counts them.
+- **Camera redone like the system Camera**: the top bar is back (flash, format, shutter and ISO over a live histogram, the frame number, ⋯); each focal stop zooms by drag or pinch to 5× itself (1× to 5×, 2× to 10× …) without changing lenses or stalling, tapping a stop changes lens; a Camera-style zoom dial while zooming; single-frame RAW zooms too (the shot is cropped to it); Adjust and the roll shelf rise from the bottom with the shutter and stops moving up; manual shutter, ISO and white balance stay across lens changes; the front / back flip is animated; the film / real preview switch sits left of the shutter.
 - Install guide: LocalDevVPN left the App Store; the README adds a fallback for those who can't get it (WireGuard with SideStore's EMProxy). If you already have LocalDevVPN, keep using it.
 
 ## 2.2.2（Build 21）· 2026-12-10

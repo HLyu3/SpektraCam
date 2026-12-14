@@ -266,24 +266,38 @@ extension CameraView {
 
     /// Under the picture, as Camera's: 调节 · shutter · ⋯, then last shot · the roll's line (Camera's mode row) · flip.
     var controlRows: some View {
-        VStack(spacing: 12) {
+        // Sizes and spacing measured against Camera on the 17 Pro Max (2026-12-12): 48 pt side buttons and bottom row,
+        // their centres 58 pt in from the edges, 96 pt between the shutter's centre and the bottom row's.
+        VStack(spacing: 32) {
             HStack(spacing: 0) {
-                adjustButton
+                previewToggle.sinking(cardOpen)
                 Spacer(minLength: 0)
+                // On the phone the shutter rises onto the picture's foot with any panel (`cardOpen`), as Camera's: the
+                // same view moved by an offset, as far as the stops rise (a matched-geometry swap moved at its own pace).
                 shutterButton
+                    .offset(y: cardOpen ? -Self.shutterLift : 0)
                 Spacer(minLength: 0)
-                moreMenu
+                adjustButton            // right of the shutter: under a right thumb (the owner, 2026-12-12)
+                    .sinking(cardOpen)
             }
-            .padding(.horizontal, 36)
+            .padding(.horizontal, 34)
             HStack(spacing: 8) {
                 HStack { lastShotButton; Spacer(minLength: 0) }.frame(maxWidth: .infinity)
                 shelfHandle().layoutPriority(1)
                 HStack { Spacer(minLength: 0); flipButton }.frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 34)
+            .sinking(cardOpen)
         }
         .foregroundStyle(Color.labCream)
-        .padding(.bottom, 8)
+        .padding(.bottom, 0)
+    }
+
+    /// 调节 and the top readout both open and close the manual controls (the owner: two ways in, the same toggle).
+    func toggleAdjust() {
+        withAnimation(Self.stripMotion) {
+            if pro || paramRow { pro = false; paramRow = false } else { shelfOpen = false; paramRow = true }
+        }
     }
 
     /// Camera's ƒ: raises the four manual controls inside the picture (`paramRow`); the same tap lowers them. Amber
@@ -291,18 +305,14 @@ extension CameraView {
     var adjustButton: some View {
         let open = pro || paramRow
         let manual = ProControl.allCases.contains { proAuto($0) != nil } || abs(status.bias) >= 0.05
-        return Button {
-            withAnimation(Self.stripMotion) {
-                if open { pro = false; paramRow = false } else { shelfOpen = false; paramRow = true }
-            }
-        } label: {
+        return Button { toggleAdjust() } label: {
             Image(systemName: "slider.horizontal.3")
                 .font(.system(.callout, weight: .semibold))
                 .foregroundStyle(open ? Color.black : manual ? Color.labRed : Color.labCream)
                 .rotationEffect(.degrees(turn))
-                .frame(width: 44, height: 44)
+                .frame(width: 48, height: 48)
                 .background(open ? Color.labCream : .clear, in: Circle())
-                .labGlassInteractive(!open, in: Circle())
+                .background(open || bare ? .clear : Color.white.opacity(0.14), in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(String(localized: "手动调节"))
@@ -424,12 +434,24 @@ extension CameraView {
             }
             .foregroundStyle(Color.labCream)
             .padding(.horizontal, compact ? 12 : 16)
-            .frame(minHeight: 44)
-            .background(Color.white.opacity(bare ? 0 : 0.08), in: Capsule())
-            .background(Color.black.opacity(bare ? 0 : 0.45), in: Capsule())
+            .frame(minWidth: compact ? nil : 220, minHeight: 48)      // Camera's mode row is 220 pt wide
+            // As Camera: the middle (its mode row) is glass, the round buttons round it are flat. On the iPad no surface.
+            .labGlassInteractive(!bare, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel((shelfOpen ? String(localized: "收起胶卷架") : String(localized: "展开胶卷架")) + " · " + model.rollTitle(roll))
     }
+}
+
+extension View {
+    /// The controls under the picture while a panel rises over them: they sink and fade, and take no taps.
+    func sinking(_ on: Bool) -> some View {
+        opacity(on ? 0 : 1).offset(y: on ? 60 : 0).allowsHitTesting(!on)
+    }
+}
+
+extension CameraView {
+    /// How far the shutter rises with a panel: from under the picture (20 pt below it) to its foot (14 pt inside).
+    static let shutterLift: CGFloat = 20 + 76 + 14
 }

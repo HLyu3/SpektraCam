@@ -617,6 +617,7 @@
         }
       }
     },
+    "%lldMM": {},
     "%lld×": {
       "localizations": {
         "zh-Hans": {
@@ -1089,8 +1090,8 @@
         }
       }
     },
+    "ISO": {},
     "ISO %lld": {
-      "extractionState": "stale",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -5456,6 +5457,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "实景预览"
+          }
+        }
+      }
+    },
+    "实景预览：拍出来仍是 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Real preview: shots still develop on %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实景预览：拍出来仍是 %@"
           }
         }
       }
@@ -11256,6 +11273,22 @@
         }
       }
     },
+    "点按打开或收起手动调节": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to show or hide the manual controls"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点按打开或收起手动调节"
+          }
+        }
+      }
+    },
     "点照片标记要保留的；长按可以放大看": {
       "localizations": {
         "en": {
@@ -13157,6 +13190,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "胶片预览"
+          }
+        }
+      }
+    },
+    "胶片预览：取景显示 %@ 的效果": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Film preview: the viewfinder shows %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "胶片预览：取景显示 %@ 的效果"
           }
         }
       }

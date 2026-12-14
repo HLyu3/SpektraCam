@@ -56,6 +56,17 @@ struct CameraView: View {
     @State var lens: String?
     /// The back camera's focal length, 35 mm equivalent: a lens and its digital zoom (`aim`).
     @State var focal: Double = 24
+    /// A glide between stops waiting to hand over to the next lens (`glide(to:)`).
+    @State var glideTask: Task<Void, Never>?
+    /// The focal length when a pinch or a drag along the lens stops began: stepless zoom.
+    @State var dialFrom: Double?
+    /// Counts stops a hand zoom has reached (a tick each, `handZoom`).
+    @State var stopTick = 0
+    /// A lens change holding the picture (`handOver`): the film viewfinder draws, opaque, over the live preview.
+    @State var handingOver = false
+    /// Camera's zoom dial (`ZoomDial`) over the viewfinder's foot, up while a pinch or a drag along the stops zooms.
+    @State var zoomReadoutShown = false
+    @State var handToken = UUID()
     @State var showingSettings = false
     /// The controls turned upright for how the phone is held (`LevelMeter.uiTurn`); the layout stays portrait.
     @State var turn: Double = 0
@@ -66,13 +77,25 @@ struct CameraView: View {
         lastPlain ? nil : model.library.filter(\.captured).max { $0.createdAt < $1.createdAt }
     }
     @State var lastPlain = false
-    /// Single-frame RAW cannot zoom in the sensor (and refuses any digital zoom): only the lenses' own lengths.
-    var lensesOnly: Bool { chosen == .raw }
+    /// Single-frame RAW refuses any digital zoom: the sensor stays at 1×, the viewfinder is enlarged instead and the
+    /// zoom becomes the shot's crop (`addCapturedShot`) — the stops, drag and pinch work as on the other formats.
+    var finderZoom: CGFloat {
+        guard chosen == .raw, !front, let l = lensInUse else { return 1 }
+        return CGFloat(max(1, focal / Double(l.millimetres)))
+    }
     @State var front = false
+    /// The zoom stop last tapped: hand zoom runs from it to 5× it (`lensRange`); 0 = the lens's own length.
+    @State var baseStop = 0
     /// The front camera framing landscape (its square sensor), and its zoom factor.
     @State var frontLandscape = false
     @State var frontZoom: Double = 1
     @State var turningFrame = false
+    /// The front / back flip under way (`flipButton`), and the picture's turn about its upright axis.
+    @State var flipping = false
+    @State var flipAngle: Double = 0
+    /// The words the round preview switch has no room for, shown a moment after each tap (`previewToggle`).
+    @State var previewNoteTick = 0
+    @State var previewNoteShown = false
     /// The opening: the viewfinder appears through an iris that opens once the camera runs, and sharpens as it does
     /// (it hid the beat between the page and the first frames that read as a stall).
     @State var irisOpen = false
@@ -94,6 +117,8 @@ struct CameraView: View {
     /// The viewfinder's shape follows the camera's frames, not the window: 4:3 only when they come landscape.
     var finderLandscape: Bool { front ? frontLandscape : status.framesLandscape }
     @State var pro = false
+    /// The shutter moves between the controls and the picture's foot as the settings card comes and goes.
+    @Namespace var shutterSpace
     /// The four manual controls' row, raised inside the viewfinder by 调节 (Camera's ƒ / ⋯ row); a chip there opens its dial.
     @State var paramRow = false
     /// The landscape camera's roll shelf (right rail) open; put away it leaves the loaded roll and the shutter column.
@@ -144,9 +169,11 @@ struct CameraView: View {
         // Landscape frames (`Status.framesLandscape`: an iPad on its side, the Duo open and upright) make it 4:3.
         // `inner` false (the folded Duo): the picture fills the whole screen, as Camera does there.
         Color.black
-            .finderShape(inner ? (finderLandscape ? 4.0 / 3.0 : 3.0 / 4.0) : nil)
+            .finderShape(inner ? (!front && status.framesLandscape ? 4.0 / 3.0 : 3.0 / 4.0) : nil)   // the front sensor reads 0° (landscape) upright
             .overlay {
                 viewfinder
+                    // Camera's flip: the held, blurred picture turns edge-on, the other camera turns in behind it.
+                    .rotation3DEffect(.degrees(flipAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
                     .overlay {
                         // Seven blades closing over the viewfinder, opening (and turning) as a lens's aperture does.
                         // Reduce Motion: a plain fade from black instead of turning blades.
@@ -172,7 +199,10 @@ struct CameraView: View {
                 if inner {
                 VStack(spacing: 0) {
                     lensDial.padding(.bottom, 8)
-                    if !sideways { finderPanel }
+                    if cardOpen {
+                        // The shutter's room: the stops rise by exactly the shutter's lift, so the two move as one.
+                        Color.clear.frame(height: Self.shutterLift)
+                    } else if !sideways && !phoneLayout { finderPanel }
                 }
                 .finderClear("bottom", $finderControls)
                 }
@@ -217,14 +247,28 @@ struct CameraView: View {
             } else if fullScreen {
                 foldedLayout
             } else {
+                // As Camera on the phone: the box sits low, just over the shutter; the room left over goes above it.
                 VStack(spacing: 0) {
                     topBar
-                    viewfinderBox()
                     Spacer(minLength: 4)
+                    viewfinderBox()
+                    Spacer(minLength: 20).frame(maxHeight: 20)   // measured against Camera on the 17 Pro Max
+                    // The settings card stands where the controls were (they keep the room, so the box never moves).
                     controlRows
+                        .overlay {
+                            // The container stays, so the glass can materialize in and out of it.
+                            LabGlassGroup(spacing: 0) {
+                                if cardOpen {
+                                    adjustCard
+                                        .ignoresSafeArea(edges: .bottom)
+                                        .transition(Self.settingsTransition)
+                                }
+                            }
+                        }
                 }
-                .animation(.snappy, value: shelfOpen)
+                .animation(Self.stripMotion, value: shelfOpen)
                 .animation(Self.stripMotion, value: pro)
+                .animation(Self.stripMotion, value: paramRow)
             }
         }
         // Format and size go to the camera together (one pipeline rebuild, `setMode`).
@@ -341,35 +385,45 @@ struct CameraView: View {
 
     // MARK: top
 
-    /// The top, as Camera's: flash and the format, small and centred. The manual controls sit behind 调节 below the
-    /// picture, the rest behind ⋯ (the owner, 2026-12-07: six big cards at once fought the picture).
-    /// Above the picture, in the black (the owner, 2026-12-08: keep the viewfinder clear): the preview switch at the
-    /// left, flash · format in the middle, the frame counter at the right.
+    /// The top (the owner, 2026-12-12: as it was before the 2.2.1 redesign, the manual controls stay below the
+    /// picture): flash · format · the readout over a live histogram · the next frame (on its own, the owner) · ⋯.
     var topBar: some View {
-        HStack(spacing: 8) {
-            HStack {
-                if !noFilm { previewButton(compact: true) }
-                Spacer(minLength: 0)
+        HStack(spacing: narrow ? 6 : 8) {
+            flashButton
+            formatMenu.lineLimit(1).fixedSize()
+                .layoutPriority(1)                  // the readout gives way first on a narrow phone
+            readout
+            if !noFilm {
+                frameCounter.accessibilityLabel(String(localized: "下一格 \(CameraBody.nextFrame)"))
             }
-            .frame(maxWidth: .infinity)
-            LabGlassGroup(spacing: 12) {
-                HStack(spacing: 12) {
-                    flashButton
-                    formatMenu.lineLimit(1).fixedSize()
-                }
-            }
-            .layoutPriority(1)
-            HStack {
-                Spacer(minLength: 0)
-                if !noFilm {
-                    frameCounter.accessibilityLabel(String(localized: "下一格 \(CameraBody.nextFrame)"))
-                }
-            }
-            .frame(maxWidth: .infinity)
+            moreMenu
         }
         .foregroundStyle(Color.labCream)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
+        .environment(\.labBare, true)      // as Camera's top row: icons and words on the black, no glass round them
+    }
+
+    /// Shutter, ISO and bias over a faint histogram: the camera's LCD.
+    var readout: some View {
+        HStack(spacing: narrow ? 6 : 10) {
+            Text(shutterText(status.shutter))
+            Text("ISO \(Int(status.iso))")
+            if abs(status.bias) >= 0.05 { Text(String(format: "%+.1f", status.bias)) }
+        }
+        .font(.system(.caption2, design: .monospaced, weight: .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 34)
+        .background {
+            HistogramFeedView(feed: histogram).opacity(0.35).padding(.vertical, 3)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { toggleAdjust() }                // as 调节 does
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(String(localized: "点按打开或收起手动调节"))
     }
 
     var flashButton: some View {
@@ -446,3 +500,10 @@ struct CameraView: View {
 
 }
 
+
+/// Camera's settings glass comes and goes from the controls: grown from a little smaller and blurred, at the bottom.
+extension CameraView {
+    /// The panel slides up from the bottom edge as one piece, glass and all, and back down (the owner, 2026-12-13: the
+    /// glass materializing in place read as a jump, "像瞬移").
+    static var settingsTransition: AnyTransition { .move(edge: .bottom) }
+}

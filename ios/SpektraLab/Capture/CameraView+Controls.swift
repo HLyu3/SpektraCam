@@ -238,7 +238,7 @@ extension CameraView {
             }
             if pending > 0 { ProgressView().tint(.white) }
         }
-        .frame(width: 52, height: 52)
+        .frame(width: 48, height: 48)
         .clipShape(RoundedRectangle(cornerRadius: 9))
         .rotationEffect(.degrees(turn))
         .overlay(alignment: .topTrailing) {
@@ -259,12 +259,6 @@ extension CameraView {
                     .background(Color.labCream, in: Capsule())
                     .fixedSize()
                     .offset(y: 14)
-            } else if last == nil {
-                Text(String(localized: "底片"))
-                    .font(.system(.caption2, weight: .medium))
-                    .foregroundStyle(Color.labCream.opacity(0.7))
-                    .fixedSize()
-                    .offset(y: 15)
             }
         }
         // Back to the library, shot or not (the tab bar's camera returns to 底片).
@@ -300,16 +294,32 @@ extension CameraView {
 
     var flipButton: some View {
         Button {
-            front.toggle()
-            if front, let f = camera.frontLens { frontZoom = 1; camera.use(f.device) }
-            else { lens = nil; aim(focal) }      // back to the back camera at the focal length it had
+            // As Camera: the last picture held and blurred turns away, the other camera's turns in, and the live
+            // picture comes back as the blur clears (a hard cut showed the lens swap: a black or sideways frame).
+            guard !flipping, !turningFrame else { return }
+            flipping = true
+            finder.beginTurn()
+            let swap = {
+                var still = Transaction(); still.disablesAnimations = true
+                withTransaction(still) { flipAngle = -90; front.toggle() }
+                if front, let f = camera.frontLens { frontZoom = 1; camera.use(f.device) }
+                else { lens = nil; aim(focal, hold: false) }      // back to the back camera at the focal length it had
+                withAnimation(.easeOut(duration: reduceMotion ? 0 : 0.2)) { flipAngle = 0 }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(400))      // the new lens's first frames are in
+                    finder.endTurn()
+                    try? await Task.sleep(for: .milliseconds(300))      // the blur clearing (`clearing`)
+                    flipping = false
+                }
+            }
+            if reduceMotion { swap() } else { withAnimation(.easeIn(duration: 0.16)) { flipAngle = 90 } completion: { swap() } }
         } label: {
             Image(systemName: "arrow.triangle.2.circlepath")
                 .font(.system(.body, weight: .semibold))
                 .rotationEffect(.degrees(turn))
                 .foregroundStyle(Color.labCream)
-                .frame(width: 52, height: 52)
-                .labGlassInteractive(in: Circle())
+                .frame(width: 48, height: 48)
+                .background(Color.white.opacity(bare ? 0 : 0.14), in: Circle())   // flat, as Camera's: no glass
         }
         .buttonStyle(.plain)
         .disabled(camera.frontLens == nil)
@@ -325,5 +335,184 @@ extension CameraView {
     func shutterText(_ s: Double) -> String {
         guard s > 0 else { return "" }
         return s >= 0.5 ? String(format: "%.1f s", s) : "1/\(Int((1 / s).rounded())) s"
+    }
+}
+
+extension CameraView {
+    // MARK: the phone's settings card
+
+    /// The phone's layout opens the manual controls as Camera opens a setting (the owner's screenshots, 2026-12-12): a
+    /// glass card takes the place of the controls under the picture and the shutter moves onto the picture's foot.
+    var phoneLayout: Bool { !bare && !sideways && !fullScreen }
+    /// Every second-level panel (the menu, a control's card, the roll shelf) rises from the bottom in the controls'
+    /// place, the shutter and the focal stops moving up onto the picture's foot — as Camera (the owner, 2026-12-13:
+    /// nothing rising inside the viewfinder any more).
+    var cardOpen: Bool { phoneLayout && (pro || paramRow || shelfOpen) }
+
+    /// A control as the card's ruler sees it: the value, its range, a tick and a long tick.
+    func proRuler(_ c: ProControl) -> (Binding<Double>, ClosedRange<Double>, Double, Double, CGFloat) {
+        switch c {
+        case .exposure:
+            (Binding(get: { Double(status.bias) }, set: { status.bias = Float($0); camera.setBias(Float($0)) }),
+             Double(max(status.minBias, -3))...Double(min(status.maxBias, 3)), 1.0 / 3, 1, 14)
+        case .shutter:
+            (Binding(get: { log2(max(status.shutter, 1e-6)) },
+                     set: { v in status.shutter = pow(2, v); camera.setManual(shutter: pow(2, v), iso: nil) }),
+             log2(status.minShutter)...log2(max(status.maxShutter, status.minShutter * 2)), 1.0 / 3, 1, 14)
+        case .iso:
+            (Binding(get: { log2(Double(max(status.iso, 1))) },
+                     set: { v in status.iso = Float(pow(2, v)); camera.setManual(shutter: nil, iso: Float(pow(2, v))) }),
+             log2(Double(status.minISO))...log2(Double(max(status.maxISO, status.minISO * 2))), 1.0 / 3, 1, 14)
+        case .white:
+            (Binding(get: { Double(status.temperature) },
+                     set: { v in status.temperature = Float(v); camera.setTemperature(Float(v)) }),
+             2500...9000, 100, 1000, 8)
+        }
+    }
+
+    /// What the card's big figure reads: Camera's "0.0" / "-0.7" for the exposure, else the control's value.
+    func cardValue(_ c: ProControl) -> String {
+        c == .exposure ? String(format: "%.1f", abs(status.bias) < 0.05 ? 0 : status.bias)
+                       : proValue(c).replacingOccurrences(of: "ISO ", with: "")
+    }
+
+    /// Back to automatic (or the exposure back to 0): Camera's ↺, shown once the control has been moved.
+    func cardReset(_ c: ProControl) -> (() -> Void)? {
+        if let auto = proAuto(c) { return auto }
+        if c == .exposure, abs(status.bias) >= 0.05 { return { status.bias = 0; camera.setBias(0) } }
+        return nil
+    }
+
+    func cardIcon(_ c: ProControl) -> some View {
+        Group {
+            switch c {
+            case .exposure: Image(systemName: "plusminus")
+            case .shutter: Image(systemName: "stopwatch")
+            case .iso: Text("ISO").font(.system(.caption2, weight: .bold))
+            case .white: Image(systemName: "thermometer.medium")
+            }
+        }
+        .font(.system(.title3, weight: .medium))
+    }
+
+    func closePanel() { withAnimation(Self.stripMotion) { paramRow = false; shelfOpen = false } }
+
+    /// One of the menu's round buttons: icon, name, value (amber when set by hand / on).
+    func menuItem<I: View>(name: String, value: String, lit: Bool, run: @escaping () -> Void,
+                           @ViewBuilder icon: () -> I) -> some View {
+        Button(action: run) {
+            VStack(spacing: 6) {
+                icon()
+                    .font(.system(.title3, weight: .medium))
+                    .foregroundStyle(lit ? Color.labRed : Color.labCream)
+                    .frame(width: 60, height: 60)
+                    .background(Color.white.opacity(0.12), in: Circle())
+                Text(name)
+                    .font(.system(.caption2, weight: .semibold))
+                    .lineLimit(1)
+                Text(value)
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(lit ? Color.labRed : Color.labCream.opacity(0.6))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Camera's settings glass (the owner's recording, 2026-12-12): ONE glass that grows out of the controls as the
+    /// menu, shrinks into the card when a control is picked (the shutter then stands on the picture's foot) and grows
+    /// back on ‹. Laid over the controls (`controlRows`); the roll shelf opens in the same glass.
+    var adjustCard: some View {
+        VStack(spacing: 10) {
+            if pro {
+                ZStack {
+                    Text(tr(proControl.rawValue))
+                        .font(.system(.footnote, weight: .medium))
+                        .tracking(1)
+                    HStack {
+                        Button { withAnimation(Self.stripMotion) { pro = false } } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(.body, weight: .semibold))
+                                .frame(width: 40, height: 40)
+                                .background(Color.white.opacity(0.1), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(localized: "返回"))
+                        Spacer()
+                        if let reset = cardReset(proControl) {
+                            Button(action: reset) {
+                                Image(systemName: "arrow.counterclockwise")
+                                    .font(.system(.callout, weight: .semibold))
+                                    .frame(width: 40, height: 40)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(String(localized: "恢复自动"))
+                            .transition(.opacity)
+                        }
+                    }
+                }
+                Text(cardValue(proControl))
+                    .font(.system(.title, design: .monospaced, weight: .regular))
+                    .foregroundStyle(adjustManual ? Color.labRed : Color.labCream)
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                let r = proRuler(proControl)
+                TickScrubber(value: r.0, range: r.1, tick: r.2, major: r.3, spacing: r.4, feedback: haptics)
+                    .id(proControl)
+            } else {
+                Capsule().fill(Color.white.opacity(0.35)).frame(width: 36, height: 5)
+                    .frame(maxWidth: .infinity, minHeight: 18)
+                    .contentShape(Rectangle())
+                    .onTapGesture { closePanel() }
+                    .accessibilityLabel(String(localized: "收起"))
+                    .accessibilityAddTraits(.isButton)
+                if paramRow {
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(ProControl.allCases, id: \.self) { c in
+                            let manual = cardReset(c) != nil
+                            menuItem(name: tr(c.rawValue), value: cardValue(c), lit: manual) {
+                                withAnimation(Self.stripMotion) { proControl = c; pro = true }
+                            } icon: { cardIcon(c) }
+                        }
+                    }
+                } else {
+                    rollCarousel
+                }
+            }
+        }
+        .transition(.opacity)
+        .foregroundStyle(Color.labCream)
+        .padding(.horizontal, 16)
+        .padding(.top, pro ? 14 : 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .modifier(SettingsGlass(space: shutterSpace))
+        .padding(.horizontal, 8)
+        // Pull the menu down to put it away, as Camera's.
+        .gesture(DragGesture(minimumDistance: 20).onEnded { g in
+            if !pro, g.translation.height > 40 { closePanel() }
+        })
+    }
+
+}
+
+/// The settings glass as the system draws it on iOS 26: Liquid Glass that materializes in and out and reshapes itself
+/// between the menu and the card (`glassEffectID` in the container round it), instead of a drawn scale and blur.
+struct SettingsGlass: ViewModifier {
+    let space: Namespace.ID
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 44, style: .continuous)
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(.regular, in: shape)
+                .glassEffectID("settings", in: space)
+                .glassEffectTransition(.identity)     // it slides in whole (`settingsTransition`), no materializing
+        } else {
+            content.labGlass(in: shape)
+        }
     }
 }

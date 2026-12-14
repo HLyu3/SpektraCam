@@ -16,6 +16,8 @@ struct CameraPreview: UIViewRepresentable {
     /// up positive), and a long press locks focus and exposure at the point.
     var drag: (CGFloat?) -> Void = { _ in }
     var hold: (CGPoint, CGPoint) -> Void = { _, _ in }
+    /// Two fingers pinching: the scale since they landed, `nil` when they lift.
+    var pinch: (CGFloat?) -> Void = { _ in }
     /// Where controls float over the picture (its own coordinates): no focus, exposure drag or lock starts there, or
     /// the recognizers took the taps meant for the lens stops (2026-12-07).
     var blocked: [CGRect] = []
@@ -32,6 +34,13 @@ struct CameraPreview: UIViewRepresentable {
         var tap: (CGPoint, CGPoint) -> Void = { _, _ in }
         var drag: (CGFloat?) -> Void = { _ in }
         var hold: (CGPoint, CGPoint) -> Void = { _, _ in }
+        var pinch: (CGFloat?) -> Void = { _ in }
+        @objc func pinched(_ g: UIPinchGestureRecognizer) {
+            switch g.state {
+            case .began, .changed: pinch(g.scale)
+            default: pinch(nil)
+            }
+        }
         @objc func tapped(_ g: UITapGestureRecognizer) {
             let p = g.location(in: self)
             tap(p, preview.captureDevicePointConverted(fromLayerPoint: p))
@@ -55,7 +64,7 @@ struct CameraPreview: UIViewRepresentable {
             let v = pan.velocity(in: self)
             return abs(v.y) > abs(v.x)
         }
-        /// The pinch to zoom (SwiftUI's) runs beside these.
+        /// The pinch to zoom runs beside these.
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
             other is UIPinchGestureRecognizer
         }
@@ -76,6 +85,9 @@ struct CameraPreview: UIViewRepresentable {
         press.minimumPressDuration = 0.6
         press.delegate = view
         view.addGestureRecognizer(press)
+        let pinch = UIPinchGestureRecognizer(target: view, action: #selector(PreviewView.pinched(_:)))
+        pinch.delegate = view
+        view.addGestureRecognizer(pinch)
         return view
     }
 
@@ -83,6 +95,7 @@ struct CameraPreview: UIViewRepresentable {
         view.tap = tap
         view.drag = drag
         view.hold = hold
+        view.pinch = pinch
         view.blocked = blocked
     }
 }
@@ -368,5 +381,124 @@ struct EmptyFilmMark: View {
         }
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
         .accessibilityHidden(true)
+    }
+}
+
+/// Camera's zoom dial: while a hand zooms (a drag along the stops, a pinch) a dark half-disc rises from the
+/// viewfinder's foot, its rim ticked (a tick a tenth of a doubling, the stops long and named along the rim, the lenses'
+/// millimetres under them) and turning under a fixed amber index at the top that reads the zoom and its millimetres.
+/// The rim moves `pointsPerDoubling` per doubling, as fast as the finger drags.
+struct ZoomDial: View {
+    let focal: Double                 // mm now
+    let range: ClosedRange<Double>    // mm
+    let stops: [Double]               // mm
+    let lenses: [Double]              // mm: the stops that are a lens (their millimetres are shown)
+    let label: (Double) -> String
+    static let pointsPerDoubling: Double = 60
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = Double(size.width), top = 10.0
+            let r = w * 0.56
+            let c = CGPoint(x: w / 2, y: top + r)
+            let perDoubling = Self.pointsPerDoubling / r            // radians
+            let reach = 1.25                                        // radians either side worth drawing
+            func at(_ angle: Double, _ radius: Double) -> CGPoint {
+                CGPoint(x: c.x + radius * sin(angle), y: c.y - radius * cos(angle))
+            }
+            func angle(_ mm: Double) -> Double { log2(mm / focal) * perDoubling }
+            func fade(_ a: Double) -> Double { max(0, 1 - pow(abs(a) / reach, 3)) }
+
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(.black.opacity(0.45)))
+
+            // Fine ticks, a tenth of a doubling apart, over the zoom's whole range.
+            var d = (log2(range.lowerBound) * 10).rounded(.up) / 10
+            while d <= log2(range.upperBound) + 1e-9 {
+                let a = angle(pow(2, d))
+                if abs(a) < reach {
+                    var t = Path(); t.move(to: at(a, r - 3)); t.addLine(to: at(a, r - 11))
+                    ctx.stroke(t, with: .color(.white.opacity(0.5 * fade(a))), lineWidth: 1)
+                }
+                d += 0.1
+            }
+            // The stops: long ticks, their names along the rim, a lens's millimetres under it.
+            for mm in stops {
+                let a = angle(mm)
+                guard abs(a) < reach else { continue }
+                let o = fade(a)
+                var t = Path(); t.move(to: at(a, r - 3)); t.addLine(to: at(a, r - 19))
+                ctx.stroke(t, with: .color(.white.opacity(o)), lineWidth: 1.5)
+                guard abs(log2(mm / focal)) > 0.3 else { continue }       // the index's own reading stands there
+                var g = ctx
+                g.translateBy(x: at(a, r - 34).x, y: at(a, r - 34).y)
+                g.rotate(by: .radians(a))
+                g.draw(Text(label(mm)).font(.system(.callout, design: .monospaced, weight: .semibold))
+                        .foregroundStyle(.white.opacity(o)), at: .zero)
+                if lenses.contains(mm) {
+                    g.draw(Text("\(Int(mm.rounded()))MM").font(.system(.caption2, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.5 * o)), at: CGPoint(x: 0, y: 17))
+                }
+            }
+            // The index: a small amber wedge on the rim at the top.
+            var wedge = Path()
+            wedge.move(to: CGPoint(x: c.x - 5, y: top - 2)); wedge.addLine(to: CGPoint(x: c.x + 5, y: top - 2))
+            wedge.addLine(to: CGPoint(x: c.x, y: top + 8)); wedge.closeSubpath()
+            ctx.fill(wedge, with: .color(Color.labRed))
+            ctx.draw(Text(label(focal) + "×").font(.system(.title3, design: .monospaced, weight: .semibold))
+                        .foregroundStyle(Color.labRed), at: CGPoint(x: c.x, y: top + 34))
+            ctx.draw(Text("\(Int(focal.rounded()))MM").font(.system(.caption, weight: .semibold))
+                        .foregroundStyle(Color.labRed), at: CGPoint(x: c.x, y: top + 56))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Camera's tick ruler for a setting: ticks a `tick` apart (longer every `major`) sliding under a fixed amber index;
+/// a drag moves the value `spacing` points a tick, snapped to the ticks, with a light tick in the hand at each one.
+struct TickScrubber: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let tick: Double
+    let major: Double
+    var spacing: CGFloat = 10
+    var feedback = true
+    @State private var from: Double?
+
+    var body: some View {
+        Canvas { ctx, size in
+            let mid = size.width / 2, h = size.height
+            let half = Double(mid / spacing) + 1
+            var n = ((value - half * tick) / tick).rounded(.up)
+            while n * tick <= value + half * tick {
+                let v = n * tick
+                if v >= range.lowerBound - 1e-9 && v <= range.upperBound + 1e-9 {
+                    let x = mid + CGFloat((v - value) / tick) * spacing
+                    let big = abs(v / major - (v / major).rounded()) < 1e-6
+                    let len: CGFloat = big ? 20 : 12
+                    var t = Path(); t.move(to: CGPoint(x: x, y: (h - len) / 2)); t.addLine(to: CGPoint(x: x, y: (h + len) / 2))
+                    ctx.stroke(t, with: .color(.white.opacity(big ? 0.9 : 0.45)), lineWidth: big ? 1.5 : 1)
+                }
+                n += 1
+            }
+            var index = Path(); index.move(to: CGPoint(x: mid, y: 2)); index.addLine(to: CGPoint(x: mid, y: h - 2))
+            ctx.stroke(index, with: .color(Color.labRed), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+        }
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2),
+                                     .init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
+                             startPoint: .leading, endPoint: .trailing))
+        .frame(height: 36)
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+            let start = from ?? value
+            from = start
+            let raw = start - Double(g.translation.width / spacing) * tick
+            value = min(max((raw / tick).rounded() * tick, range.lowerBound), range.upperBound)
+        }.onEnded { _ in from = nil })
+        .sensoryFeedback(.selection, trigger: Int((value / tick).rounded())) { _, _ in feedback && from != nil }
+        .accessibilityElement()
+        .accessibilityAdjustableAction { dir in
+            value = min(max(value + (dir == .increment ? tick : -tick), range.lowerBound), range.upperBound)
+        }
     }
 }

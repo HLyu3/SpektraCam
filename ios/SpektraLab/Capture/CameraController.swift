@@ -179,14 +179,23 @@ final class CameraController: NSObject, @unchecked Sendable {
     }
 
     /// `zoom` is the lens's digital zoom (1 = its own field of view), set once the lens is in.
-    func use(_ device: AVCaptureDevice, zoom: Double = 1) {
+    /// `ready` runs on the main queue once the lens is in (or at once when it has to wait for a shot to land).
+    func use(_ device: AVCaptureDevice, zoom: Double = 1, ready: (@MainActor @Sendable () -> Void)? = nil) {
         queue.async {
             // Swapping the lens under a shot still being read out fails that shot: wait for it.
-            if self.input?.device != device, !self.inFlight.isEmpty { self.waitingLens = (device, zoom); return }
+            if self.input?.device != device, !self.inFlight.isEmpty {
+                self.waitingLens = (device, zoom)
+                if let ready { DispatchQueue.main.async { ready() } }
+                return
+            }
             self.waitingLens = nil
-            if self.input?.device != device { _ = self.configure(device) }
+            if let old = self.input?.device, old != device {
+                _ = self.configure(device)
+                if old.position == device.position { self.carryManual(from: old, to: device) }
+            }
             self.levelFront()
             self.applyZoom(zoom)
+            if let ready { DispatchQueue.main.async { ready() } }
         }
     }
 
@@ -222,11 +231,15 @@ final class CameraController: NSObject, @unchecked Sendable {
     private var waitingLens: (AVCaptureDevice, Double)?
 
     /// A smooth zoom to `zoom` (the front camera's framings, as Camera glides between them).
-    func rampZoom(_ zoom: Double) {
+    func rampZoom(_ zoom: Double, rate: Float = 3) {
         queue.async {
-            guard let d = self.input?.device, (try? d.lockForConfiguration()) != nil else { return }
+            // Not while another lens waits for a shot to land: that lens's zoom is set when it comes in.
+            if self.waitingLens != nil { self.waitingLens?.1 = zoom; return }
+            self.askedZoom = zoom
+            guard self.format != .raw || !self.bayerSupported,      // Bayer RAW refuses any zoom (see applyZoom)
+                  let d = self.input?.device, (try? d.lockForConfiguration()) != nil else { return }
             let z = min(max(CGFloat(zoom), d.minAvailableVideoZoomFactor), d.maxAvailableVideoZoomFactor)
-            d.ramp(toVideoZoomFactor: z, withRate: 3)   // 3 stops a second: 1 → 1.59× in about 0.2 s
+            d.ramp(toVideoZoomFactor: z, withRate: rate)   // rate = doublings a second: 3 → 1 → 1.59× in about 0.2 s
             d.unlockForConfiguration()
         }
     }
@@ -241,7 +254,11 @@ final class CameraController: NSObject, @unchecked Sendable {
     /// Bayer RAW refuses any digital zoom (an ObjC exception), and setting 1× just before the shot
     /// caught the sensor still in its 2× read-out: the CFA shifted, the file came out purple. So under
     /// RAW the lens stays at 1× (the page offers only the lenses' own lengths there).
+    /// The zoom asked for: under Bayer RAW the sensor stays at 1× and this becomes the shot's crop.
+    private var askedZoom = 1.0
+
     private func applyZoom(_ zoom: Double) {
+        askedZoom = zoom
         let zoom = format == .raw && bayerSupported ? 1 : zoom
         guard let d = input?.device, (try? d.lockForConfiguration()) != nil else { return }
         d.videoZoomFactor = min(max(CGFloat(zoom), d.minAvailableVideoZoomFactor), d.maxAvailableVideoZoomFactor)
@@ -269,13 +286,14 @@ final class CameraController: NSObject, @unchecked Sendable {
             video.setSampleBufferDelegate(self, queue: videoQueue)
             session.addOutput(video)
         }
-        // Upright frames for the film viewfinder (the preview layer turns its own).
-        if let c = video.connection(with: .video), c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
         if let c = video.connection(with: .video), c.isVideoMirroringSupported {
             c.automaticallyAdjustsVideoMirroring = false
             c.isVideoMirrored = device.position == .front
         }
         applySize()
+        // The new lens's angle inside this configuration: set after the commit, the first frames came out turned
+        // (a back → front → back flip showed the picture on its side for a moment).
+        levelFront()
         NSLog("SpektraLab capture: lens %@ in-sensor zoom at %@", device.localizedName,
               device.activeFormat.secondaryNativeResolutionZoomFactors.map { String(format: "%.1fx", $0) }.joined(separator: ", "))
         // Bayer RAW formats are listed only while ProRAW is off: look, then set what the format wants.
@@ -404,6 +422,31 @@ final class CameraController: NSObject, @unchecked Sendable {
 
     func setAutoExposure() {
         adjust { d in if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure } }
+    }
+
+    /// A lens change: the new lens takes the settings made by hand — shutter, ISO, white balance, exposure bias (it came
+    /// in automatic, and the page still showed the old values — zooming across lenses with the card open went wrong).
+    private func carryManual(from old: AVCaptureDevice, to new: AVCaptureDevice) {
+        guard (try? new.lockForConfiguration()) != nil else { return }
+        defer { new.unlockForConfiguration() }
+        if old.exposureMode == .custom, new.isExposureModeSupported(.custom) {
+            let f = new.activeFormat
+            let t = min(max(old.exposureDuration.seconds, f.minExposureDuration.seconds), f.maxExposureDuration.seconds)
+            new.setExposureModeCustom(duration: CMTime(seconds: t, preferredTimescale: 1_000_000),
+                                      iso: min(max(old.iso, f.minISO), f.maxISO))
+        }
+        if old.whiteBalanceMode == .locked, old.isLockingWhiteBalanceWithCustomDeviceGainsSupported,
+           new.isLockingWhiteBalanceWithCustomDeviceGainsSupported {
+            // Gains outside 1…max throw (an ObjC exception): clamp both ways.
+            var g = old.deviceWhiteBalanceGains
+            let m = old.maxWhiteBalanceGain
+            g.redGain = min(max(g.redGain, 1), m); g.greenGain = min(max(g.greenGain, 1), m); g.blueGain = min(max(g.blueGain, 1), m)
+            var n = new.deviceWhiteBalanceGains(for: old.temperatureAndTintValues(for: g))
+            let nm = new.maxWhiteBalanceGain
+            n.redGain = min(max(n.redGain, 1), nm); n.greenGain = min(max(n.greenGain, 1), nm); n.blueGain = min(max(n.blueGain, 1), nm)
+            new.setWhiteBalanceModeLocked(with: n)
+        }
+        new.setExposureTargetBias(min(max(old.exposureTargetBias, new.minExposureTargetBias), new.maxExposureTargetBias))
     }
 
     func setTemperature(_ kelvin: Float?) {
@@ -598,7 +641,8 @@ final class CameraController: NSObject, @unchecked Sendable {
                     }
                 }
                 let id = settings.uniqueID
-                let zoom = Double(self.input?.device.videoZoomFactor ?? 1)
+                let zoom = raw && self.format == .raw && self.bayerSupported
+                    ? self.askedZoom : Double(self.input?.device.videoZoomFactor ?? 1)
                 let asked = Int(max(settings.maxPhotoDimensions.width, settings.maxPhotoDimensions.height))
                 let delegate = PhotoDelegate(isRAW: raw, zoom: zoom, asked: asked) { [weak self] result in
                     self?.queue.async {
@@ -606,7 +650,10 @@ final class CameraController: NSObject, @unchecked Sendable {
                         self.inFlight[id] = nil
                         if self.inFlight.isEmpty, let (d, z) = self.waitingLens {
                             self.waitingLens = nil
-                            if self.input?.device != d { _ = self.configure(d) }
+                            if let old = self.input?.device, old != d {
+                                _ = self.configure(d)
+                                if old.position == d.position { self.carryManual(from: old, to: d) }
+                            }
                             self.applyZoom(z)
                         }
                     }

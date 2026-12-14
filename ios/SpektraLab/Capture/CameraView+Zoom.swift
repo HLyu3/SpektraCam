@@ -12,7 +12,6 @@ extension CameraView {
     /// natively (Apple's 2× and 8× on a 17 Pro) — on a 12 MP sensor that stop would only be digital zoom.
     var stops: [Int] {
         let own = camera.lenses.map(\.millimetres)
-        if lensesOnly { return own }
         let doubled = camera.lenses.filter { $0.device.deviceType != .builtInUltraWideCamera && $0.nativeDouble }
         return Array(Set(own + doubled.map { $0.millimetres * 2 })).sorted()
     }
@@ -39,27 +38,161 @@ extension CameraView {
         return zoomText(mm) + (selected ? "×" : "")
     }
 
-    var nearestStop: Int? {
-        stops.min { abs(log(Double($0) / focal)) < abs(log(Double($1) / focal)) }
+    /// How far a hand zoom crops into the lens in use: five times its own view (the owner, 2026-12-12).
+    static let cropReach = 5.0
+
+    /// The lens in use (the page's choice, else the one the focal length falls on).
+    var lensInUse: CameraController.Lens? {
+        camera.lenses.first { $0.id == lens } ?? camera.lenses.last { Double($0.millimetres) <= focal + 0.01 }
     }
 
-    /// Go to a focal length: the longest lens at or under it, zoomed the rest of the way.
-    func aim(_ mm: Double) {
+    /// The stop the zoom counts from: the last one tapped, else the lens in use's own length.
+    var base: Double? {
+        if baseStop > 0, lensOf(baseStop)?.id == lensInUse?.id { return Double(baseStop) }
+        return lensInUse.map { Double($0.millimetres) }
+    }
+
+    /// The focal lengths a hand zoom covers: each stop its own range, from itself to `cropReach` times it (0.5 → 2.5,
+    /// 1 → 5, 2 → 10, 4 → 20, 8 → 40), all on that stop's lens — past the next lens's length too, without changing
+    /// lenses (each change stalled the picture). The stops change ranges (the owner, 2026-12-12).
+    var lensRange: ClosedRange<Double>? {
+        base.map { $0...$0 * Self.cropReach }
+    }
+
+    /// The lens a stop belongs to: the longest at or under it (2× is the main camera's, 8× the telephoto's).
+    func lensOf(_ mm: Int) -> CameraController.Lens? { camera.lenses.last { $0.millimetres <= mm } }
+
+    /// The lit stop: the one whose range the zoom is in.
+    var nearestStop: Int? {
+        if let b = base, stops.contains(Int(b)) { return Int(b) }
+        return stops.min { abs(log(Double($0) / focal)) < abs(log(Double($1) / focal)) }
+    }
+
+    /// A lens change with the picture held still while the session swaps cameras: the swap stalls the frames for a
+    /// moment and the live preview cut to the new lens with a jump (the owner: "not smooth"). `then` runs once the new
+    /// lens's frames are showing.
+    func handOver(_ device: AVCaptureDevice, zoom: Double, then: (@MainActor @Sendable () -> Void)? = nil) {
+        let token = UUID()
+        handToken = token
+        handingOver = true
+        finder.hold()
+        camera.use(device, zoom: zoom) {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(100))      // the new lens's first frames
+                guard handToken == token else { return }
+                finder.release()
+                then?()
+                try? await Task.sleep(for: .milliseconds(150))
+                if handToken == token { handingOver = false }
+            }
+        }
+    }
+
+    /// Go to a focal length: the longest lens at or under it, zoomed the rest of the way. `hold` false: the caller
+    /// holds the picture itself (the front / back flip).
+    func aim(_ mm: Double, hold: Bool = true) {
+        let midGlide = glideTask != nil          // the camera may still be on the old lens: `lens` already says the new
+        glideTask?.cancel()
+        glideTask = nil
         let lenses = camera.lenses
         guard let widest = lenses.first else { return }
         let longest = lenses.last!
         var target = min(max(mm, Double(widest.millimetres)), Double(longest.millimetres) * 4)
-        var pick = lenses.last { Double($0.millimetres) <= target + 0.01 } ?? widest
-        if lensesOnly {
-            // the nearest lens, at its own length
-            pick = lenses.min { abs(log(Double($0.millimetres) / target)) < abs(log(Double($1.millimetres) / target)) } ?? widest
-            target = Double(pick.millimetres)
-        }
+        let pick = lenses.last { Double($0.millimetres) <= target + 0.01 } ?? widest
         focal = target
-        let changed = lens != pick.id
+        let changed = lens != pick.id || midGlide
         lens = pick.id
-        if changed { camera.use(pick.device, zoom: target / Double(pick.millimetres)) }
+        if changed {
+            if hold && ready && !reduceMotion { handOver(pick.device, zoom: target / Double(pick.millimetres)) }
+            else { camera.use(pick.device, zoom: target / Double(pick.millimetres)) }
+        }
         else { camera.setZoom(target / Double(pick.millimetres)) }
+    }
+
+    /// A zoom by hand (a drag along the stops, a pinch): it catches on a stop it comes near, with a tick, as Camera's dial.
+    func handZoom(_ mm: Double) {
+        guard glideTask == nil else { return }   // a tapped stop is still on its way: the camera is mid-change
+        let catchAt = 0.035      // doublings either side of a stop
+        let range = lensRange
+        var target = mm
+        // A hand zoom stays within the lens in use, as other camera apps do: crossing into the next lens swaps cameras,
+        // and every crossing stalled the picture under the finger. The lens stops change lenses (the owner, 2026-12-12;
+        // Apple's virtual triple camera crossed smoothly but takes no manual shutter, ISO or white balance).
+        if let range {
+            let held = min(max(target, range.lowerBound), range.upperBound)
+            if held != target && abs(focal - held) > 0.01 { stopTick += 1 }      // a tick at the lens's end
+            target = held
+        }
+        let own = base.map { [$0] } ?? []
+        if let stop = own.first(where: { abs(log2(mm / $0)) < catchAt }) { target = stop }
+        // A tick on arriving at a stop, or on passing one strictly between the last zoom and this one (a fast hand).
+        let lo: Double = min(focal, target), hi: Double = max(focal, target)
+        let marks: [Double] = own
+        let arrived = marks.contains(target) && abs(focal - target) > 0.01
+        let passed = marks.contains { (s: Double) -> Bool in s > lo + 0.01 && s < hi - 0.01 }
+        let crossed = arrived || passed
+        if crossed { stopTick += 1 }
+        // On the lens in use, cropping: `aim` would pick the longest lens under the focal length and change cameras.
+        guard let l = lensInUse else { aim(target); return }
+        focal = target
+        lens = l.id
+        camera.setZoom(target / Double(l.millimetres))
+    }
+
+    /// Glide speed between stops, in doublings a second: 1× → 4× (two doublings) in about half a second.
+    static let glideRate: Double = 4.5
+
+    /// A stop tapped: the zoom glides there as Camera's does, instead of cutting. Lenses are separate cameras here, so
+    /// across a lens change the WIDER lens does the gliding (digitally) and the other one takes over at the same view:
+    /// going longer, the current lens zooms in to the new lens's view first; going shorter, the new lens comes in at
+    /// the old view and zooms out. Bayer RAW cannot zoom at all, so there (and under Reduce Motion) it cuts.
+    func glide(to mm: Double) {
+        let lenses = camera.lenses
+        guard !reduceMotion, let widest = lenses.first, let current = lenses.first(where: { $0.id == lens }) else {
+            baseStop = Int(mm); aim(mm); return
+        }
+        let target = min(max(mm, Double(widest.millimetres)), Double(lenses.last!.millimetres) * 4)
+        let pick = lenses.last { Double($0.millimetres) <= target + 0.01 } ?? widest
+        // A tap while a glide is still zooming in on the old lens: `lens` already names the new one, so the glide's
+        // plan (and `aim`'s "same lens") would ramp the wrong camera and the tap seemed to do nothing. Go straight
+        // there instead; `use` swaps only if the camera really is another one. The same stop again: nothing to do.
+        if glideTask != nil {
+            if baseStop == Int(mm) { return }
+            glideTask?.cancel()
+            glideTask = nil
+            baseStop = Int(mm)
+            focal = target
+            lens = pick.id
+            handOver(pick.device, zoom: target / Double(pick.millimetres))
+            return
+        }
+        baseStop = Int(mm)
+        let from = focal
+        func seconds(_ a: Double, _ b: Double) -> Double { abs(log2(b / a)) / Self.glideRate }
+        glideTask?.cancel()
+        focal = target
+        lens = pick.id
+        let rate = Float(Self.glideRate)
+        if pick.id == current.id {
+            camera.rampZoom(target / Double(current.millimetres), rate: rate)
+        } else if target > from {
+            // In on the current lens up to the new lens's own view, hand over, then on in the new one if needed.
+            let handOver = Double(pick.millimetres)
+            camera.rampZoom(handOver / Double(current.millimetres), rate: rate)
+            glideTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(seconds(from, handOver)))
+                guard !Task.isCancelled else { return }
+                glideTask = nil          // queued on the camera now: later taps go after it
+                self.handOver(pick.device, zoom: 1) {
+                    if target > handOver + 0.01 { camera.rampZoom(target / handOver, rate: rate) }
+                }
+            }
+        } else {
+            // The new (wider) lens comes in at the view we had, then zooms out to the stop.
+            handOver(pick.device, zoom: from / Double(pick.millimetres)) {
+                camera.rampZoom(target / Double(pick.millimetres), rate: rate)
+            }
+        }
     }
 
     func shoot() {
