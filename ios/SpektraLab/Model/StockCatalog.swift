@@ -127,6 +127,48 @@ struct StockCatalog: Sendable {
     func grade(_ name: String) -> PaperGrade? { grades.first { $0.name == name } }
 
     /// What opens when nothing is chosen.
+    /// What 颗粒 1 is on each film, as the Mac app sends it (`grain_amount` = the slider × this, clamped to 0…2): the
+    /// amount at which the engine renders the film's published granularity. Copied from upstream's
+    /// `app/SpektraLab/Resources/StockCatalog.json` (8c8a880); a film missing here takes 1.
+    static let ownGrain: [String: Double] = [
+        "kodak_portra_400": 1.06, "kodak_gold_200": 0.97, "kodak_ektar_100": 0.79, "kodak_vision3_500t": 1.01,
+        "cinestill_800t": 1.01, "fujifilm_pro_400h": 1.2, "kodak_portra_160": 0.92, "kodak_portra_800": 1.23,
+        "kodak_portra_800_push1": 1.23, "kodak_portra_800_push2": 1.23, "kodak_portra_160nc": 0.79,
+        "kodak_portra_160vc": 0.69, "kodak_portra_400nc": 0.94, "kodak_portra_400vc": 0.81, "kodak_ultramax_400": 1.09,
+        "kodak_ultra_color_100uc": 0.75, "kodak_ultra_color_400uc": 1.16, "kodak_ektapress_pj100": 0.83,
+        "kodak_ektapress_pj800": 0.98, "kodak_pro_100": 0.72, "kodak_pro_400mc": 1.2, "kodak_supra_200": 0.86,
+        "kodak_supra_400": 1.07, "kodak_royal_supra_200": 0.86, "kodak_royal_supra_400": 1.2, "kodak_royal_gold_100":
+        0.88, "kodak_royal_gold_200": 0.97, "kodak_royal_gold_400": 0.92, "kodak_portra_100t": 0.73,
+        "kodak_profoto_100": 0.79, "kodak_vericolor_iii": 0.53, "kodak_high_definition_200": 0.86,
+        "kodak_high_definition_400": 1.19, "kodak_pro_image_100": 0.79, "fujifilm_c200": 0.7, "fujifilm_xtra_400": 0.74,
+        "fujifilm_pro_160s": 1.11, "fujifilm_pro_160c": 0.98, "fujifilm_npl_160": 0.86, "fujifilm_pro_800z": 0.96,
+        "fujifilm_superia_reala": 0.47, "fujifilm_superia_100": 0.32, "fujifilm_superia_200": 0.55,
+        "fujifilm_true_definition_400": 0.9, "fujifilm_superia_xtra_800": 0.93, "fujifilm_superia_1600": 1.21,
+        "fujifilm_nexia_a200": 0.83, "fujifilm_nexia_400": 0.87, "fujifilm_nexia_800": 1.18, "fujifilm_200": 1.04,
+        "fujifilm_400": 1.02, "kodak_ektachrome_100": 0.88, "kodak_kodachrome_64": 1.15, "kodak_ektachrome_64": 1.18,
+        "kodak_ektachrome_64t": 1.14, "kodak_ektachrome_100_plus": 1.31, "kodak_ektachrome_e100vs": 0.8,
+        "kodak_ektachrome_e100g": 0.8, "kodak_ektachrome_e200": 1.18, "kodak_ektachrome_160t": 1.24,
+        "kodak_ektachrome_320t": 1.57, "kodak_ektachrome_400x": 1.98, "kodak_ektachrome_p1600": 2.0,
+        "kodak_elite_chrome_extra_color_100": 0.8, "kodak_elite_chrome_200": 1.18, "kodak_elite_chrome_400": 1.95,
+        "kodak_kodachrome_25": 0.61, "kodak_kodachrome_200": 1.92, "kodak_ektachrome_e100_2": 0.8,
+        "kodak_ektachrome_100d_7294": 1.13, "fujifilm_provia_100f": 0.96, "fujifilm_velvia_100": 0.99,
+        "fujifilm_velvia_50": 0.92, "fujifilm_velvia_100f": 0.79, "fujifilm_astia_100f": 0.56, "fujifilm_provia_400f":
+        1.47, "fujifilm_64t_type_ii": 0.78, "fujifilm_sensia_100": 0.68, "fujifilm_sensia_200": 1.3,
+        "fujifilm_sensia_400": 1.05, "kodak_vision3_50d": 0.69, "kodak_vision3_200t": 1.01, "kodak_vision3_250d": 0.83,
+        "kodak_verita_200d": 1.06, "kodak_vision2_50d": 1.09, "kodak_vision2_100t": 0.91, "kodak_vision2_200t": 1.05,
+        "kodak_vision2_250d": 1.15, "kodak_vision2_500t": 2.0, "kodak_vision2_expression_500t": 1.57,
+        "kodak_vision_200t": 1.07, "kodak_vision_250d": 1.0, "kodak_vision_320t": 0.84, "kodak_vision_500t": 0.99,
+        "kodak_vision_500t_5263": 1.24, "kodak_vision_800t": 0.93, "fujifilm_eterna_250": 1.34, "fujifilm_eterna_250d":
+        1.15, "fujifilm_f_64d": 0.79, "fujifilm_reala_500d": 1.65, "fujifilm_eterna_vivid_160": 1.02,
+        "fujifilm_eterna_400": 0.97, "fujifilm_eterna_500": 1.2, "kodak_tri_x_400": 1.7, "kodak_tmax_100": 0.74,
+        "fujifilm_neopan_acros_100_ii": 0.64, "ilford_hp5_plus_400": 1.49, "ilford_pan_f_plus_50": 0.58,
+        "ilford_fp4_plus_125": 1.41, "ilford_delta_100": 0.64, "ilford_delta_400": 1.24, "ilford_delta_3200": 2.0,
+        "ilford_sfx_200": 1.31, "ilford_xp2_super_400": 1.63, "ilford_ortho_plus_80": 0.71, "kodak_tmax_400": 0.93,
+        "kodak_tmax_p3200": 1.89, "kodak_plus_x_125": 0.98, "kodak_double_x_5222": 1.3, "fujifilm_neopan_400": 1.91,
+        "fujifilm_neopan_1600": 2.0
+
+    ]
+
     static let defaultFilm = "kodak_portra_400"
     /// A colour film's paper when nothing recommends one: Crystal Archive, what most labs print on.
     static let defaultPaper = "fujifilm_crystal_archive_typeii"
@@ -134,9 +176,10 @@ struct StockCatalog: Sendable {
     static func filmPaperKey(_ film: String) -> String { "SpektraLab.filmPaper." + film }
 
     /// The papers a film is classically printed on, best first (shown as 推荐; the first is used when the film is
-    /// chosen). Cinema negatives on print film; Portra on Kodak's portrait papers — Portra 400 on Portra Endura is
-    /// the engine's calibrated minilab pair, the VC ones also on the vivid Ultra; Ektar on Ultra; Fuji on Crystal
-    /// Archive; Kodak's consumer rolls on the minilab Ektacolor Edge; anything else on the paper its profile names.
+    /// chosen). The first is the Mac app's own pick (upstream `StockCatalog.ownPaper`, 2.5.0 line, checked
+    /// 2026-12-21): Gold 200 and Ektar 100 on Supra Endura, UltraMax 400 on Ultra Endura, every other film on the paper
+    /// its profile names (Portra on Portra Endura, cinema negatives — Fuji's Eterna too — on 2383). The rest are
+    /// alternatives.
     static func recommendedPapers(for film: String) -> [String] {
         if film.hasPrefix("kodak_vision3") || film == "cinestill_800t" { return ["kodak_2383", "kodak_2393"] }
         if film == "kodak_portra_400" { return ["kodak_portra_endura", "kodak_supra_endura", "kodak_ultra_endura"] }
@@ -144,9 +187,10 @@ struct StockCatalog: Sendable {
             return film.hasSuffix("vc") ? ["kodak_portra_endura", "kodak_ultra_endura", "kodak_supra_endura"]
                                         : ["kodak_portra_endura", "kodak_supra_endura"]
         }
-        if film == "kodak_ektar_100" { return ["kodak_ultra_endura"] }
-        if film.hasPrefix("fujifilm_") { return [defaultPaper] }
-        if film == "kodak_gold_200" || film == "kodak_ultramax_400" { return ["kodak_ektacolor_edge"] }
+        if film == "kodak_ektar_100" { return ["kodak_supra_endura", "kodak_ultra_endura"] }
+        if film == "kodak_gold_200" { return ["kodak_supra_endura", "kodak_ektacolor_edge"] }
+        if film == "kodak_ultramax_400" { return ["kodak_ultra_endura", "kodak_ektacolor_edge"] }
+        if film.hasPrefix("fujifilm_") { return [shared.stock(film)?.targetPrint ?? defaultPaper] }
         return shared.stock(film)?.targetPrint.map { [$0] } ?? []
     }
 }

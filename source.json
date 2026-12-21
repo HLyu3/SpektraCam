@@ -30,12 +30,12 @@
       "versions": [
         {
           "version": "2.2.4",
-          "buildVersion": "23",
+          "buildVersion": "24",
           "date": "2026-12-21",
-          "size": 26886461,
+          "size": 26889066,
           "minOSVersion": "18.0",
           "downloadURL": "https://github.com/HLyu3/SpektraCam/releases/download/v2.2.4/SpektraCam-2.2.4-unsigned.ipa",
-          "localizedDescription": "换上上游最新开发版引擎（2.5.0 开发线），新增颗粒柔化、LUT、后期预设、修复（点掉灰尘）、天空选区、作用在底片上的局部调整和水印、打印分辨率；设置 › 通用里新增默认关闭的「实验性功能」：录像模式和 92 款新胶片。\nUpstream's newest development engine (the 2.5.0 line), with grain softness, LUTs, finish presets, repair (tap away dust), a sky mask, local adjustments and watermarks on the negative, and a print resolution; a new Experimental features switch in Settings › General (off by default): video mode and 92 more films."
+          "localizedDescription": "换上上游最新开发版引擎（2.5.0 开发线），新增颗粒柔化、LUT、后期预设、修复（点掉灰尘）、天空选区、作用在底片上的局部调整和水印、打印分辨率；默认相纸和颗粒强度改成和 Mac 版一样；设置 › 通用里新增默认关闭的「实验性功能」：录像模式和 92 款新胶片。\nUpstream's newest development engine (the 2.5.0 line), with grain softness, LUTs, finish presets, repair (tap away dust), a sky mask, local adjustments and watermarks on the negative, and a print resolution; default papers and grain strength as the Mac app's; a new Experimental features switch in Settings › General (off by default): video mode and 92 more films."
         },
         {
           "version": "2.2.3",

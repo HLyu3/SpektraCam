@@ -171,6 +171,9 @@ struct PhotoRecipe: Codable, Equatable, Sendable {
             delta["lens_aberrations_active"] = .bool(false)
         }
         let params = normalizedParams
+        // 颗粒 1 is the film's own grain, as on the Mac (Tri-X renders 1.7× the engine's 1, Acros 0.64×).
+        let own = StockCatalog.ownGrain[filmStock] ?? 1
+        delta[FilmParam.grainAmount.key] = .number(min(max((params[FilmParam.grainAmount.key] ?? 1) * own, 0), 2))
         // The couplers' switch follows their amount, so 0 is a structural bypass.
         delta["dir_couplers_active"] = .bool((params[FilmParam.couplersAmount.key] ?? 1) > 0)
 

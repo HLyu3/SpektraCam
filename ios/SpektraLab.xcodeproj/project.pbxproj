@@ -467,6 +467,7 @@
 		A683AE0D4A98D46E5E2E89C5 /* blur.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = blur.cpp; path = ../engine/src/pipeline/blur.cpp; sourceTree = SOURCE_ROOT; };
 		685390771F481086AF4D1A8C /* contrast_mask.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = contrast_mask.cpp; path = ../engine/src/pipeline/contrast_mask.cpp; sourceTree = SOURCE_ROOT; };
 		58A4A792674AB153A01ED38E /* disk_checkpoint.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = disk_checkpoint.cpp; path = ../engine/src/pipeline/disk_checkpoint.cpp; sourceTree = SOURCE_ROOT; };
+		6D0D259710FD5769486E8ADD /* edge_raster.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = edge_raster.cpp; path = ../engine/src/pipeline/edge_raster.cpp; sourceTree = SOURCE_ROOT; };
 		9E027A774C64685E49E698E3 /* engine.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = engine.cpp; path = ../engine/src/pipeline/engine.cpp; sourceTree = SOURCE_ROOT; };
 		BC3FD4918AD26DFCF5B3D4C8 /* lens.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = lens.cpp; path = ../engine/src/pipeline/lens.cpp; sourceTree = SOURCE_ROOT; };
 		53191FE53439828D563A49E1 /* overscan.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = overscan.cpp; path = ../engine/src/pipeline/overscan.cpp; sourceTree = SOURCE_ROOT; };
@@ -580,6 +581,7 @@
 				A683AE0D4A98D46E5E2E89C5 /* blur.cpp */,
 				685390771F481086AF4D1A8C /* contrast_mask.cpp */,
 				58A4A792674AB153A01ED38E /* disk_checkpoint.cpp */,
+				6D0D259710FD5769486E8ADD /* edge_raster.cpp */,
 				9E027A774C64685E49E698E3 /* engine.cpp */,
 				BC3FD4918AD26DFCF5B3D4C8 /* lens.cpp */,
 				53191FE53439828D563A49E1 /* overscan.cpp */,
@@ -878,6 +880,7 @@
 		4D2A8D6A08B917555D62172A /* blur.cpp */ = {isa = PBXBuildFile; fileRef = A683AE0D4A98D46E5E2E89C5 /* blur.cpp */; };
 		BF36D089BE0385BC3BFD7D59 /* contrast_mask.cpp */ = {isa = PBXBuildFile; fileRef = 685390771F481086AF4D1A8C /* contrast_mask.cpp */; };
 		06073C0772A407CA9C0F7BDB /* disk_checkpoint.cpp */ = {isa = PBXBuildFile; fileRef = 58A4A792674AB153A01ED38E /* disk_checkpoint.cpp */; };
+		81BA5176BD5D4A66D00CE11C /* edge_raster.cpp */ = {isa = PBXBuildFile; fileRef = 6D0D259710FD5769486E8ADD /* edge_raster.cpp */; };
 		365D0941D6889615D22D4B7A /* engine.cpp */ = {isa = PBXBuildFile; fileRef = 9E027A774C64685E49E698E3 /* engine.cpp */; };
 		4848732C38F61BA844E8735C /* lens.cpp */ = {isa = PBXBuildFile; fileRef = BC3FD4918AD26DFCF5B3D4C8 /* lens.cpp */; };
 		BC81EA2C9F6F95BEBD718484 /* overscan.cpp */ = {isa = PBXBuildFile; fileRef = 53191FE53439828D563A49E1 /* overscan.cpp */; };
@@ -1136,6 +1139,7 @@
 				4D2A8D6A08B917555D62172A /* blur.cpp */,
 				BF36D089BE0385BC3BFD7D59 /* contrast_mask.cpp */,
 				06073C0772A407CA9C0F7BDB /* disk_checkpoint.cpp */,
+				81BA5176BD5D4A66D00CE11C /* edge_raster.cpp */,
 				365D0941D6889615D22D4B7A /* engine.cpp */,
 				4848732C38F61BA844E8735C /* lens.cpp */,
 				BC81EA2C9F6F95BEBD718484 /* overscan.cpp */,
@@ -1308,7 +1312,7 @@
 				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_DEBUG_DYLIB = NO;
@@ -1342,7 +1346,7 @@
 				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
@@ -1441,7 +1445,7 @@
 				CODE_SIGN_ENTITLEMENTS = SpektraLab/SpektraLab.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_BITCODE = NO;
@@ -1501,7 +1505,7 @@
 				CODE_SIGN_ENTITLEMENTS = SpektraLab/SpektraLab.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_BITCODE = NO;

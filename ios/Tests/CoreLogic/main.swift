@@ -155,6 +155,19 @@ func wireTests() {
     expect(a["leak_kind"] == .string("off"), "no leak is sent as off")
     let pe = a["print_exposure"]?.doubleValue ?? .nan
     expect(pe.isFinite && pe > 0, "print_exposure is a positive number")
+
+    // 颗粒 1 is the film's own grain (the Mac's), clamped to the wire's 0…2.
+    var trix = old; trix.filmStock = "kodak_tri_x_400"; trix.params[FilmParam.grainAmount.key] = nil
+    let tg = trix.engineDelta(filmName: "Tri-X", imageAspect: 1.5, stamp: stamp, shootingData: "")["grain_amount"]?.doubleValue ?? .nan
+    expect(abs(tg - 1.7) < 1e-9, "Tri-X at 颗粒 1 sends its own 1.7 (got \(tg))")
+    trix.params[FilmParam.grainAmount.key] = 2
+    let tg2 = trix.engineDelta(filmName: "Tri-X", imageAspect: 1.5, stamp: stamp, shootingData: "")["grain_amount"]?.doubleValue ?? .nan
+    expect(tg2 == 2, "grain_amount is clamped to 2 (got \(tg2))")
+    let papers = ["kodak_gold_200": "kodak_supra_endura", "kodak_ektar_100": "kodak_supra_endura",
+                  "kodak_ultramax_400": "kodak_ultra_endura", "kodak_portra_400": "kodak_portra_endura"]
+    for (film, paper) in papers {
+        expect(StockCatalog.recommendedPapers(for: film).first == paper, "\(film) prints on \(paper) first, as on the Mac")
+    }
 }
 
 // MARK: - curves

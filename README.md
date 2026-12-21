@@ -6,7 +6,7 @@
 
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
 
-<p align="center"><b>当前版本：</b>2.2.4（Build 23） · <b>系统要求：</b>iOS 18+</p>
+<p align="center"><b>当前版本：</b>2.2.4（Build 24） · <b>系统要求：</b>iOS 18+</p>
 
 <p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/%E5%BC%95%E6%93%8E-SpektraLab%202.5.0%20dev-8e44ad?style=flat-square" alt="引擎 SpektraLab 2.5.0 dev"> <img src="https://img.shields.io/badge/Version-2.2.4-555555?style=flat-square" alt="Version 2.2.4"> <img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0-2e7d32?style=flat-square" alt="许可 GPL-3.0"></p>
 
@@ -17,7 +17,7 @@
 
 ## 当前进展
 
-- 当前版本 **2.2.4（Build 23）**，以 GitHub Release 中的未签名 IPA 分发，用 SideStore 等自签方式安装；也可以添加[软件源](#5-添加-spektra-cam-软件源)，以后在 SideStore 里直接更新。
+- 当前版本 **2.2.4（Build 24）**，以 GitHub Release 中的未签名 IPA 分发，用 SideStore 等自签方式安装；也可以添加[软件源](#5-添加-spektra-cam-软件源)，以后在 SideStore 里直接更新。
 - 每个版本更新了什么，见 [更新记录](CHANGELOG.md)。
 - 胶片引擎是上游 SpektraLab 最新开发版（**2.5.0 开发线**，上游还没正式发布）。2.4.3 时逐张对比过，同一张 RAW 在 Mac 版和 Spektra Cam 里冲出来的颜色一致；开发版还没重新对比。
 - 已完成：相机（ProRAW / 单帧 RAW / HEIF、iPhone 17 方形前置）、按光路排的暗房编辑、30 款胶片与 7 种相纸、片边与电影画幅、HDR、观片台、配方库、批量导出，中英双语界面。

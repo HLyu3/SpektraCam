@@ -3,7 +3,7 @@
 每个版本更新了什么。安装和下载见 [README](README.md) 与 [Releases](../../releases)。
 What changed in each version. See the [README](README.en.md) and [Releases](../../releases) to install.
 
-## 2.2.4（Build 23）· 2026-12-21
+## 2.2.4（Build 24）· 2026-12-21
 
 这一版换上了上游最新的开发版引擎，加了一批后期工具，还有一个默认关闭的「实验性功能」开关。
 - **引擎更新**：用上游 SpektraLab 最新开发版引擎（2.5.0 开发线，上游还没正式发布）。新增「颗粒柔化」（调整 › 效果），导出全尺寸时看得出来。
@@ -14,6 +14,7 @@ What changed in each version. See the [README](README.en.md) and [Releases](../.
 - **水印**：新增「冲印：底片」，水印在曝光前印进画面，带上颗粒、光晕和胶片的颜色。
 - **导出**：可以写入打印分辨率（150 / 240 / 300 / 360 ppi）；HDR 增益图改成原图一半大小，更细。
 - **实验性功能**（设置 › 通用，默认关闭）：打开后相机多出「照片 · 视频」切换，可选 4K / 1080p、24–60 fps、防抖、HEVC / H.264，录像带胶卷的颜色和曝光（没有颗粒），第一次录像会要麦克风权限；并显示新引擎新加的 92 款胶片。还没做完，可能不稳定。
+- **和 Mac 版对齐**：新选胶片时的默认相纸改成和 Mac 版一样（Gold 200、Ektar 100 → Supra Endura，UltraMax 400 → Ultra Endura，富士电影卷 → Kodak 2383；原来的相纸仍在推荐里）；「颗粒 1」按每款胶片自己的颗粒强度（黑白片最明显：Tri-X 更粗，Acros 更细）。
 - 修复：编辑页点照片放大再收回后照片被拉扁；挑胶片时卡顿；相机的胶卷架每次打开都从收起开始；单帧 RAW 切焦段时不再闪出错位的画面。
 
 This release moves to upstream's newest development engine, adds a set of finishing tools, and an Experimental features switch that is off by default.
@@ -25,6 +26,7 @@ This release moves to upstream's newest development engine, adds a set of finish
 - **Watermarks**: new **Print: negative** — the mark is exposed into the picture, so it takes the grain, halation and the film's colour.
 - **Export**: a print resolution tag (150 / 240 / 300 / 360 ppi); the HDR gain map at half the picture's size, finer than before.
 - **Experimental features** (Settings › General, off by default): adds a Photo · Video switch to the camera (4K / 1080p, 24–60 fps, stabilisation, HEVC / H.264; video takes the roll's colours and exposure, no grain; asks for the microphone the first time) and shows the 92 films the new engine added. Unfinished and may be unstable.
+- **Matched to the Mac app**: a newly picked film's default paper is the Mac's (Gold 200 and Ektar 100 on Supra Endura, UltraMax 400 on Ultra Endura, Fuji cine films on Kodak 2383; the old paper stays among the recommended); Grain 1 is each film's own grain strength (most visible on B&W: Tri-X coarser, Acros finer).
 - Fixes: the picture squeezed after tapping to enlarge it in the editor; the film picker stuttering; the camera's roll shelf now starts closed on each visit; single-frame RAW no longer flashes a misplaced frame when changing stops.
 
 ## 2.2.3（Build 22）· 2026-12-11
