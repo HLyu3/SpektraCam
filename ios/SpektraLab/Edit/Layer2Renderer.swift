@@ -38,6 +38,9 @@ final class Layer2Renderer: @unchecked Sendable {
     let device: MTLDevice
     private let queue: MTLCommandQueue
     private let pass: MTLComputePipelineState
+    /// `spkLayer2` from the LUT's variant of the kernels (`#define L2_LUT`), made the first time a LUT draws.
+    private var lutPass: MTLComputePipelineState?
+    private let lutLock = NSLock()
     private let identityCurves: MTLBuffer
 
     init(device: MTLDevice? = MTLCreateSystemDefaultDevice()) throws {
@@ -98,15 +101,56 @@ final class Layer2Renderer: @unchecked Sendable {
     /// The pass into `out`. `midGrey` is 18 % grey encoded in the picture's space.
     func apply(_ source: Layer2Source, _ a: Adjustments, locals: [LocalAdjustment] = [],
                midGrey: Float = Layer2Uniforms.displayMidGrey, into out: MTLBuffer) throws {
-        try applyWhole(source, a, midGrey: midGrey, into: out)
+        var plain = a
+        plain.lut = nil
+        try applyWhole(source, plain, midGrey: midGrey, into: out)
         // 局部调整: each layer's own pass, blended over the whole through its mask (`LocalAdjust.swift`).
         let acting = locals.filter { !$0.isNeutral }
-        guard !acting.isEmpty, let blend = LocalBlend.shared else { return }
-        let layer = try makeBuffer(width: source.width, height: source.height)
-        for l in acting {
-            try applyWhole(source, a.adding(l), midGrey: midGrey, into: layer)
-            try blend.blend(layer, into: out, source: source, l)
+        if !acting.isEmpty, let blend = LocalBlend.shared {
+            let layer = try makeBuffer(width: source.width, height: source.height)
+            for l in acting {
+                try applyWhole(source, plain.adding(l), midGrey: midGrey, into: layer)
+                try blend.blend(layer, into: out, source: source, l)
+            }
         }
+        // The LUT last, over the whole finished picture (upstream 2.5.0: after the local pass), in place.
+        if let lut = Layer2LUTPass.resolve(a, device: device) {
+            try applyLUT(lut, to: Layer2Source(buffer: out, width: source.width, height: source.height))
+        }
+    }
+
+    /// Whether `a` has a LUT that draws (its table is in the library).
+    static func drawsLUT(_ a: Adjustments) -> Bool { a.enabled && (a.lut?.draws ?? false) && LUTRegistry.shared.entry(a.lut!.id) != nil }
+
+    /// The LUT's step alone over `picture` (Display P3 values), in place: the kernel's own pass with nothing else moved.
+    private func applyLUT(_ lut: Layer2LUTPass, to picture: Layer2Source) throws {
+        lutLock.lock()
+        if lutPass == nil {
+            let library = try Layer2Kernel.library(device, lut: true)
+            guard let f = library.makeFunction(name: "spkLayer2") else { lutLock.unlock(); throw Layer2Kernel.Failure.compile("spkLayer2 (LUT) is missing") }
+            lutPass = try device.makeComputePipelineState(function: f)
+        }
+        let pipeline = lutPass!
+        lutLock.unlock()
+        guard let commands = queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else {
+            throw Failure.gpu("the LUT pass could not be encoded")
+        }
+        var u = Adjustments().uniforms()
+        var size = Size(width: UInt32(picture.width), height: UInt32(picture.height), stride: 1, applies: 1)
+        encoder.setComputePipelineState(pipeline)
+        encoder.setBuffer(picture.buffer, offset: 0, index: 0)
+        encoder.setBuffer(picture.buffer, offset: 0, index: 1)
+        encoder.setBytes(&u, length: MemoryLayout<Layer2Uniforms>.stride, index: 2)
+        encoder.setBuffer(identityCurves, offset: 0, index: 3)
+        encoder.setBytes(&size, length: MemoryLayout<Size>.stride, index: 4)
+        lut.bind(encoder, at: 14)
+        let tw = pipeline.threadExecutionWidth, th = max(1, pipeline.maxTotalThreadsPerThreadgroup / tw)
+        encoder.dispatchThreadgroups(MTLSize(width: (picture.width + tw - 1) / tw, height: (picture.height + th - 1) / th, depth: 1),
+                                     threadsPerThreadgroup: MTLSize(width: tw, height: th, depth: 1))
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        if let error = commands.error { throw Failure.gpu("the LUT pass failed: \(error.localizedDescription)") }
     }
 
     private func applyWhole(_ source: Layer2Source, _ a: Adjustments, midGrey: Float, into out: MTLBuffer) throws {
@@ -152,7 +196,23 @@ final class Layer2Renderer: @unchecked Sendable {
     func image(_ source: Layer2Source, _ a: Adjustments, locals: [LocalAdjustment] = [], space: CGColorSpace,
                midGrey: Float = Layer2Uniforms.displayMidGrey) throws -> CGImage {
         let out = try makeBuffer(width: source.width, height: source.height)
-        try apply(source, a, locals: locals, midGrey: midGrey, into: out)
+        // A LUT reads Display P3 values (upstream's Layer 2 space): a picture in another space (an export in sRGB,
+        // Adobe RGB, ProPhoto) is drawn into P3 for the LUT's step and back. shortcut: one extra full-size buffer.
+        guard Self.drawsLUT(a), space.name != CGColorSpace.displayP3, let lut = Layer2LUTPass.resolve(a, device: device) else {
+            try apply(source, a, locals: locals, midGrey: midGrey, into: out)
+            return try Self.image(of: Layer2Source(buffer: out, width: source.width, height: source.height), space: space)
+        }
+        var plain = a
+        plain.lut = nil
+        try apply(source, plain, locals: locals, midGrey: midGrey, into: out)
+        let p3 = try self.source(try Self.image(of: Layer2Source(buffer: out, width: source.width, height: source.height), space: space),
+                                 space: Layer2Renderer.previewSpace)
+        try applyLUT(lut, to: p3)
+        guard let back = Self.context(out.contents(), width: source.width, height: source.height, space: space) else {
+            throw Failure.picture("the LUT's picture could not be drawn back")
+        }
+        back.interpolationQuality = .none
+        back.draw(try Self.image(of: p3, space: Layer2Renderer.previewSpace), in: CGRect(x: 0, y: 0, width: source.width, height: source.height))
         return try Self.image(of: Layer2Source(buffer: out, width: source.width, height: source.height), space: space)
     }
 

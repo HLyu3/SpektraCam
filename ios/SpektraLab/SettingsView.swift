@@ -7,6 +7,7 @@ struct SettingsView: View {
     var model: ViewModel
     @ObservedObject private var updates = UpdateCheck.shared
     @AppStorage(UpdateCheck.enabledKey) private var checkUpdates = true
+    @AppStorage(Experimental.key) private var experimental = false
     @Environment(\.dismiss) private var dismiss
     @AppStorage("SpektraLab.cameraFormat") private var format = CameraController.Format.proRAW.rawValue
     @AppStorage("SpektraLab.cameraSizeMP") private var sizeMP = 12   // ProRAW 12 MP by default (48 MP files are ~75 MB and slow to develop)
@@ -304,6 +305,13 @@ struct SettingsView: View {
     @ViewBuilder private var generalPage: some View {
         Section(String(localized: "反馈")) {
             Toggle(String(localized: "触感反馈"), isOn: $haptics)
+        }
+        Section {
+            Toggle(String(localized: "实验性功能"), isOn: $experimental)
+        } header: {
+            Text(String(localized: "实验性功能"))
+        } footer: {
+            Text(String(localized: "打开后多出两样还没做完的东西：相机里的「照片 · 视频」切换（录像带胶卷的颜色，没有颗粒，第一次会要麦克风权限），和新引擎新加的 92 款胶片。可能不稳定，用着不顺随时关掉。"))
         }
         Section(String(localized: "关于")) {
             LabeledContent("Spektra Cam",

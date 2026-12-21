@@ -98,17 +98,17 @@ extension ViewModel {
                     let sourceGeneration = self.sourceGeneration
                     let hint = self.originalTypeHint
                     let crop = self.crop
-                    let gains = self.recipe.sceneBalance
+                    let gains = self.recipe.sceneBalance, repairs = self.recipe.repairs
                     let cache = self.editingPhotoID.map(self.previewFrameURL)       // a crop or turn: no new decode
                     let decoded = try await Task.detached(priority: .userInitiated) {
-                        try Self.previewFrame(data: data, typeHint: hint, cache: cache).applying(crop).balanced(gains)
+                        try Self.previewFrame(data: data, typeHint: hint, cache: cache).healed(repairs).applying(crop).balanced(gains)
                     }.value
                     guard sourceGeneration == self.sourceGeneration else { continue }
                     self.naturalAspect = CGFloat(decoded.width) / CGFloat(max(decoded.height, 1))
                     self.recipe = self.normalized(self.recipe)
-                    let framed = self.filmBorderEnabled
+                    let framed = (self.filmBorderEnabled
                         ? decoded.centerCropped(toTargetAspect: self.filmCropAspect)
-                        : decoded
+                        : decoded).burned(Watermark.film(self.watermarkShelf.resolved(self.recipe.watermarks))).exposedLocally(self.recipe.filmLocals)
                     try await self.loadFrame(framed)
                 } catch {
                     self.state = .failed(error.localizedDescription)
@@ -291,7 +291,18 @@ extension ViewModel {
                         return try engine.renderBitmap(tier: "live", reprint: false).cgImage
                     }
                     self.filmGrid[id] = UIImage(cgImage: image)
+                    #if DEBUG
+                    var px = [UInt8](repeating: 0, count: 4)
+                    if let c = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                         space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) {
+                        c.interpolationQuality = .medium
+                        c.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                    }
+                    NSLog("SpektraLab film grid: %@ %.0f ms mean %d %d %d", id, Date().timeIntervalSince(started) * 1000,
+                          Int(px[0]), Int(px[1]), Int(px[2]))
+                    #else
                     NSLog("SpektraLab film grid: %@ %.0f ms", id, Date().timeIntervalSince(started) * 1000)
+                    #endif
                 } catch {
                     NSLog("SpektraLab film grid: %@ FAILED %@", id, error.localizedDescription)
                 }

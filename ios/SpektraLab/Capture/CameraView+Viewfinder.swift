@@ -38,12 +38,12 @@ extension CameraView {
             aeLocked = true
             showFocus(at: layerPoint)
         }, pinch: { scale in
-            // Pinch to zoom, as in Camera (the owner, 2026-12-12; Bayer RAW cannot zoom). Lens changes go on the way.
+            // Pinch to zoom, as in Camera (the owner, 2026-12-12), within the stop's own range (`handZoom`).
             guard let scale, !front else { dialFrom = nil; return }
             let start = dialFrom ?? focal
             dialFrom = start
             handZoom(start * Double(scale))
-        }, blocked: Array(finderControls.values))
+        }, blocked: Array(finderControls.values), fit: videoMode)
         .scaleEffect(finderZoom)      // only the picture: the level, grid and focus box keep their size
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewfinderSize = $0 }
         // As Camera: the box dims after a moment, and goes a while later unless a drag holds it or AE/AF is locked
@@ -356,8 +356,8 @@ extension CameraView {
                              label: { zoomText($0) })
                         .frame(width: g.size.width, height: h)
                         .allowsHitTesting(false)          // it lay over the stops for 1.2 s after a drag and ate their taps
-                        // down to the box's foot: 8 pt under this row, or under the shutter while the card is open
-                        .offset(y: g.size.height - h + 8 + (cardOpen && pro ? 100 : 0))
+                        // down to the box's foot: 8 pt under this row, or the shutter's lift under it while a panel is open
+                        .offset(y: g.size.height - h + 8 + (cardOpen ? Self.shutterLift : 0))
                 }
                 .transition(.opacity.combined(with: .offset(y: 30)))
             }

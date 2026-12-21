@@ -47,12 +47,17 @@ struct ParamSlider: View {
 
 /// A measured profile, shown on the user's own photo. The tint is only a
 /// navigation cue: the picture itself is always rendered by the engine.
-struct StockTile: View {
+struct StockTile: View, Equatable {
     let stock: Stock
     let selected: Bool
     /// A paper that is a classic pair for the photo's film (`StockCatalog.recommendedPapers`).
     var recommended = false
     let action: () -> Void
+
+    /// Only what it shows: a tap elsewhere in the strip then redraws two tiles, not all 130.
+    nonisolated static func == (a: StockTile, b: StockTile) -> Bool {
+        a.stock.id == b.stock.id && a.selected == b.selected && a.recommended == b.recommended
+    }
 
     var body: some View {
         Button(action: action) {

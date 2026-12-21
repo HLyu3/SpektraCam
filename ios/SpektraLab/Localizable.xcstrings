@@ -618,6 +618,7 @@
       }
     },
     "%lldMM": {},
+    "%lld³": {},
     "%lld×": {
       "localizations": {
         "zh-Hans": {
@@ -1097,6 +1098,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ISO %lld"
+          }
+        }
+      }
+    },
+    "LUT 库 · 点一下用在这张照片上，长按删除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LUT library · tap to use on this photo, long-press to delete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LUT 库 · 点一下用在这张照片上，长按删除"
+          }
+        }
+      }
+    },
+    "LUT 是后期的最后一步：在光线、色彩、曲线和局部调整之后套用在整张成片上。大多数网上下载的 .cube 是 sRGB（Rec. 709 视频 LUT 选 Rec. 709）。开了 HDR 时增益按套了 LUT 的画面算。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A LUT is the last step of Finish: applied to the whole print after Light, Colour, Curve and local adjustments. Most .cube files online are sRGB (choose Rec. 709 for video LUTs). With HDR on, the gain is worked out from the picture with the LUT."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LUT 是后期的最后一步：在光线、色彩、曲线和局部调整之后套用在整张成片上。大多数网上下载的 .cube 是 sRGB（Rec. 709 视频 LUT 选 Rec. 709）。开了 HDR 时增益按套了 LUT 的画面算。"
           }
         }
       }
@@ -1731,6 +1764,22 @@
         }
       }
     },
+    "不写": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不写"
+          }
+        }
+      }
+    },
     "不冲洗 · 原始文件直接存进“照片”": {
       "localizations": {
         "en": {
@@ -1759,6 +1808,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "不印放，直接看冲出来的底片（负片会是橙色的反相）"
+          }
+        }
+      }
+    },
+    "不是 3D LUT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a 3D LUT"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不是 3D LUT"
           }
         }
       }
@@ -2031,6 +2096,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "今天"
+          }
+        }
+      }
+    },
+    "从 LUT 库删除「%@」？用过它的照片会显示它不见了，重新导入同一个文件就恢复。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete “%@” from the LUT library? Photos that use it will show it as missing; importing the same file again brings it back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 LUT 库删除「%@」？用过它的照片会显示它不见了，重新导入同一个文件就恢复。"
           }
         }
       }
@@ -2324,6 +2405,22 @@
         }
       }
     },
+    "作用在": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作用在"
+          }
+        }
+      }
+    },
     "作用在曝光到胶片之前：横轴是场景亮度（中灰上下各 4 档），颗粒、光晕和相纸会照常跟着变。": {
       "localizations": {
         "en": {
@@ -2516,6 +2613,38 @@
         }
       }
     },
+    "修复": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repair"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修复"
+          }
+        }
+      }
+    },
+    "修复点大小": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spot size"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修复点大小"
+          }
+        }
+      }
+    },
     "倍率": {
       "localizations": {
         "en": {
@@ -2596,6 +2725,22 @@
         }
       }
     },
+    "停止录像": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop recording"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止录像"
+          }
+        }
+      }
+    },
     "储存空间": {
       "localizations": {
         "en": {
@@ -2608,6 +2753,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "储存空间"
+          }
+        }
+      }
+    },
+    "像拍摄时遮挡或加光：只用曝光，在胶片曝光前作用到场景上，颗粒、宽容度和高光滚降都由胶片来冲。主体、人物选区在这里不起作用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Like dodging and burning while shooting: exposure only, applied to the scene before the film, so the film develops the grain, latitude and highlight roll-off. Subject and person selections have no effect here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "像拍摄时遮挡或加光：只用曝光，在胶片曝光前作用到场景上，颗粒、宽容度和高光滚降都由胶片来冲。主体、人物选区在这里不起作用。"
           }
         }
       }
@@ -2948,6 +3109,22 @@
         }
       }
     },
+    "全部清除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear all"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部清除"
+          }
+        }
+      }
+    },
     "全部照片": {
       "localizations": {
         "en": {
@@ -2976,6 +3153,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "全部胶卷"
+          }
+        }
+      }
+    },
+    "共 %lld 处": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld spots"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %lld 处"
           }
         }
       }
@@ -3140,6 +3333,38 @@
         }
       }
     },
+    "写进文件里，冲印店和排版软件按它算打印尺寸；不改变像素。300 是照片冲印常用的。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Written into the file so print labs and layout apps know the print size; the pixels do not change. 300 is the usual value for photo prints."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写进文件里，冲印店和排版软件按它算打印尺寸；不改变像素。300 是照片冲印常用的。"
+          }
+        }
+      }
+    },
+    "冲印": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stage"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冲印"
+          }
+        }
+      }
+    },
     "冲洗": {
       "localizations": {
         "en": {
@@ -3248,6 +3473,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "冷"
+          }
+        }
+      }
+    },
+    "分辨率": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolution"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分辨率"
           }
         }
       }
@@ -3600,6 +3841,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "加入时间"
+          }
+        }
+      }
+    },
+    "动作流畅，可以做慢放；暗处噪点多": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smooth motion, good for slow motion; noisier in the dark"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动作流畅，可以做慢放；暗处噪点多"
           }
         }
       }
@@ -4564,6 +4821,38 @@
         }
       }
     },
+    "含有不是数字的值": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contains a value that is not a number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "含有不是数字的值"
+          }
+        }
+      }
+    },
+    "启用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用"
+          }
+        }
+      }
+    },
     "启用 HDR": {
       "localizations": {
         "en": {
@@ -4864,6 +5153,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "在编辑页的 ⋯ 里“存为配方”，这里就会出现。"
+          }
+        }
+      }
+    },
+    "在胶片曝光之前把污点、灰尘补掉：从旁边相似的地方取一块，按边缘的明暗融进去，再让胶片的颗粒盖在上面，看不出补过。修复点记在原图上，以后改裁剪也还在原处。复制配方时不会带上。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heals dust and specks before the film: a nearby matching patch is blended in by the edge’s light, then the film’s grain covers it, so the repair does not show. Spots are kept on the original, so they stay put if you change the crop later. Copying a recipe leaves them out."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在胶片曝光之前把污点、灰尘补掉：从旁边相似的地方取一块，按边缘的明暗融进去，再让胶片的颗粒盖在上面，看不出补过。修复点记在原图上，以后改裁剪也还在原处。复制配方时不会带上。"
           }
         }
       }
@@ -5188,6 +5493,22 @@
         }
       }
     },
+    "大于 65 × 65 × 65": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Larger than 65 × 65 × 65"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大于 65 × 65 × 65"
+          }
+        }
+      }
+    },
     "大小": {
       "localizations": {
         "en": {
@@ -5200,6 +5521,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "大小"
+          }
+        }
+      }
+    },
+    "天空": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sky"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "天空"
           }
         }
       }
@@ -5477,6 +5814,22 @@
         }
       }
     },
+    "实验性功能": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimental features"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实验性功能"
+          }
+        }
+      }
+    },
     "实验：像 CineStill 那样去掉片基的防光晕层，亮处的红色光晕会明显变强": {
       "localizations": {
         "en": {
@@ -5569,6 +5922,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "导入"
+          }
+        }
+      }
+    },
+    "导入 LUT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import LUT"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入 LUT"
           }
         }
       }
@@ -5893,6 +6262,22 @@
         }
       }
     },
+    "小于 2 × 2 × 2": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller than 2 × 2 × 2"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小于 2 × 2 × 2"
+          }
+        }
+      }
+    },
     "就绪 · %lld 款胶片 · %lld 款相纸": {
       "localizations": {
         "en": {
@@ -6085,6 +6470,22 @@
         }
       }
     },
+    "已修复 %lld 处": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld spots repaired"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已修复 %lld 处"
+          }
+        }
+      }
+    },
     "已冲洗，%@": {
       "localizations": {
         "en": {
@@ -6197,6 +6598,22 @@
         }
       }
     },
+    "已套用「%@」": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applied “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已套用「%@」"
+          }
+        }
+      }
+    },
     "已存为配方「%@」": {
       "localizations": {
         "en": {
@@ -6225,6 +6642,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已存到“照片”"
+          }
+        }
+      }
+    },
+    "已存好": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存好"
           }
         }
       }
@@ -6549,6 +6982,38 @@
         }
       }
     },
+    "已经到 %lld 个修复点了。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have reached %lld repair spots."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已经到 %lld 个修复点了。"
+          }
+        }
+      }
+    },
+    "已经导入过，名字是“%@”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already imported, as “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已经导入过，名字是“%@”"
+          }
+        }
+      }
+    },
     "已经导出过，之后又改过，新成片会和旧的不一样。": {
       "localizations": {
         "en": {
@@ -6725,6 +7190,22 @@
         }
       }
     },
+    "帧率": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame rate"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帧率"
+          }
+        }
+      }
+    },
     "幻灯": {
       "localizations": {
         "en": {
@@ -6821,6 +7302,22 @@
         }
       }
     },
+    "底片水印在胶片曝光前就印进画面，会带上这卷胶片的颗粒、光晕和颜色，像拍进去的一样。白色按比中灰亮 2.5 档曝光。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Negative watermark is exposed into the picture before the film, so it takes the film’s grain, halation and colour, as if photographed. White is exposed 2.5 stops over mid grey."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "底片水印在胶片曝光前就印进画面，会带上这卷胶片的颗粒、光晕和颜色，像拍进去的一样。白色按比中灰亮 2.5 档曝光。"
+          }
+        }
+      }
+    },
     "底片越大，颗粒和光晕相对画面越细。": {
       "localizations": {
         "en": {
@@ -6833,6 +7330,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "底片越大，颗粒和光晕相对画面越细。"
+          }
+        }
+      }
+    },
+    "底片（曝光前）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negative (before exposure)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "底片（曝光前）"
           }
         }
       }
@@ -6885,6 +7398,38 @@
         }
       }
     },
+    "开始修复：点照片上的污点": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start: tap specks on the photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始修复：点照片上的污点"
+          }
+        }
+      }
+    },
+    "开始录像": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start recording"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始录像"
+          }
+        }
+      }
+    },
     "开灯": {
       "localizations": {
         "en": {
@@ -6897,6 +7442,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "开灯"
+          }
+        }
+      }
+    },
+    "开着片边时不能用：先关掉片边，修好后再打开。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available with the film edge on: turn it off, repair, then turn it back on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开着片边时不能用：先关掉片边，修好后再打开。"
           }
         }
       }
@@ -7285,6 +7846,38 @@
         }
       }
     },
+    "成片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Print"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成片"
+          }
+        }
+      }
+    },
+    "成片（后期）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Print (Finish)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成片（后期）"
+          }
+        }
+      }
+    },
     "成色剂": {
       "localizations": {
         "en": {
@@ -7462,6 +8055,38 @@
         }
       }
     },
+    "打印分辨率": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Print resolution"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打印分辨率"
+          }
+        }
+      }
+    },
+    "打印分辨率（PPI）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Print resolution (PPI)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打印分辨率（PPI）"
+          }
+        }
+      }
+    },
     "打开 App": {
       "localizations": {
         "en": {
@@ -7522,6 +8147,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开后可以用原文件名、胶片、相纸、日期组合文件名。"
+          }
+        }
+      }
+    },
+    "打开后多出两样还没做完的东西：相机里的「照片 · 视频」切换（录像带胶卷的颜色，没有颗粒，第一次会要麦克风权限），和新引擎新加的 92 款胶片。可能不稳定，用着不顺随时关掉。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns on two unfinished things: the camera's Photo · Video switch (video takes the roll's colours, no grain; asks for the microphone the first time) and the 92 films the new engine added. They may be unstable — turn them off any time."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开后多出两样还没做完的东西：相机里的「照片 · 视频」切换（录像带胶卷的颜色，没有颗粒，第一次会要麦克风权限），和新引擎新加的 92 款胶片。可能不稳定，用着不顺随时关掉。"
           }
         }
       }
@@ -7650,6 +8291,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "把一组照片带进来"
+          }
+        }
+      }
+    },
+    "把现在的后期存为预设…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save current Finish as a preset…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把现在的后期存为预设…"
           }
         }
       }
@@ -7959,6 +8616,22 @@
         }
       }
     },
+    "按 %lld PPI 打印：%@ × %@ 厘米。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At %lld PPI this prints %@ × %@ cm."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 %lld PPI 打印：%@ × %@ 厘米。"
+          }
+        }
+      }
+    },
     "按上面的尺寸完整重新渲染。选择「文件 / 分享」可以存到「文件」App、AirDrop 到 Mac，或发给其他 App。": {
       "localizations": {
         "en": {
@@ -8263,6 +8936,22 @@
         }
       }
     },
+    "推荐 · 文件小一半": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended · half the file size"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐 · 文件小一半"
+          }
+        }
+      }
+    },
     "推荐相纸里选的那张会记住，下次拍这卷还用它；推荐以外的只在这次拍摄有效。": {
       "localizations": {
         "en": {
@@ -8307,6 +8996,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "推荐（%@）"
+          }
+        }
+      }
+    },
+    "撤掉最后一个": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo last"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤掉最后一个"
           }
         }
       }
@@ -8728,6 +9433,38 @@
         }
       }
     },
+    "文件太大，不像是 LUT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File too large to be a LUT"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件太大，不像是 LUT"
+          }
+        }
+      }
+    },
+    "文件小，最稳当": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller files, the safe choice"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件小，最稳当"
+          }
+        }
+      }
+    },
     "文件是空的": {
       "localizations": {
         "en": {
@@ -8740,6 +9477,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件是空的"
+          }
+        }
+      }
+    },
+    "文件读不了": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file cannot be read"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件读不了"
           }
         }
       }
@@ -9061,6 +9814,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "日常（推荐）"
+          }
+        }
+      }
+    },
+    "日常，和原相机一样": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyday, as the Camera app"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日常，和原相机一样"
           }
         }
       }
@@ -10057,6 +10826,22 @@
         }
       }
     },
+    "欧洲 / 中国电视的帧率": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The European / Chinese TV rate"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "欧洲 / 中国电视的帧率"
+          }
+        }
+      }
+    },
     "正在从相册读取…": {
       "localizations": {
         "en": {
@@ -10825,6 +11610,22 @@
         }
       }
     },
+    "没装胶卷（或开着实景预览）：录的是相机原本的画面。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No roll loaded (or the live preview on): the camera's own picture is recorded."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没装胶卷（或开着实景预览）：录的是相机原本的画面。"
+          }
+        }
+      }
+    },
     "没读到版本信息": {
       "localizations": {
         "en": {
@@ -11289,6 +12090,22 @@
         }
       }
     },
+    "点照片上的灰尘或污点…（再点这里结束）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap dust or specks on the photo… (tap here to finish)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点照片上的灰尘或污点…（再点这里结束）"
+          }
+        }
+      }
+    },
     "点照片标记要保留的；长按可以放大看": {
       "localizations": {
         "en": {
@@ -11365,6 +12182,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "焦段（13 · 24 · 48 · 100 mm）"
+          }
+        }
+      }
+    },
+    "照片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片"
           }
         }
       }
@@ -11865,6 +12698,38 @@
         }
       }
     },
+    "电影的帧率，动作有拖影": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The cinema rate, motion blurs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电影的帧率，动作有拖影"
+          }
+        }
+      }
+    },
+    "电影级": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cinematic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电影级"
+          }
+        }
+      }
+    },
     "电影负片": {
       "localizations": {
         "en": {
@@ -11941,6 +12806,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面内"
+          }
+        }
+      }
+    },
+    "画面最大，手持会抖": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widest picture, shakes when handheld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面最大，手持会抖"
+          }
+        }
+      }
+    },
+    "画面略裁切，走路拍也稳": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slightly cropped, steady while walking"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面略裁切，走路拍也稳"
           }
         }
       }
@@ -12617,6 +13514,22 @@
         }
       }
     },
+    "第 %lld 行不是三个数字": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Line %lld is not three numbers"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %lld 行不是三个数字"
+          }
+        }
+      }
+    },
     "粘贴哪些内容": {
       "localizations": {
         "en": {
@@ -12777,6 +13690,22 @@
         }
       }
     },
+    "约 %@ 一分钟。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About %@ a minute."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "约 %@ 一分钟。"
+          }
+        }
+      }
+    },
     "纸张": {
       "localizations": {
         "en": {
@@ -12789,6 +13718,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "纸张"
+          }
+        }
+      }
+    },
+    "细节最多，文件大": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Most detail, large files"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "细节最多，文件大"
           }
         }
       }
@@ -12837,6 +13782,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "缓存保留"
+          }
+        }
+      }
+    },
+    "编码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codec"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编码"
           }
         }
       }
@@ -13013,6 +13974,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "翻转上层"
+          }
+        }
+      }
+    },
+    "老设备和网页都能播": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plays on old devices and the web"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "老设备和网页都能播"
           }
         }
       }
@@ -13238,6 +14215,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "自动 · %@"
+          }
+        }
+      }
+    },
+    "自动找出从照片顶边连过来的亮而不偏暖的区域：蓝天、阴天的白天空。夕阳染红的天、只从树叶缝里露出的天找不全，可以再「相加」一个渐变或画笔补上。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finds bright, not-warm areas connected to the top edge: blue sky and white overcast. A sunset-red sky or sky seen through leaves may be missed; add a gradient or brush to fill it in."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动找出从照片顶边连过来的亮而不偏暖的区域：蓝天、阴天的白天空。夕阳染红的天、只从树叶缝里露出的天找不全，可以再「相加」一个渐变或画笔补上。"
           }
         }
       }
@@ -13546,6 +14539,70 @@
         }
       }
     },
+    "表格不完整：%lld / %lld 行": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Table incomplete: %lld / %lld lines"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表格不完整：%lld / %lld 行"
+          }
+        }
+      }
+    },
+    "表格的取值范围为空": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The table’s domain is empty"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表格的取值范围为空"
+          }
+        }
+      }
+    },
+    "表格行数比尺寸多：%lld 行，应为 %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More lines than the size: %lld lines, expected %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表格行数比尺寸多：%lld 行，应为 %lld"
+          }
+        }
+      }
+    },
+    "裁切更多，最稳，取景器有一点延迟": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cropped more, steadiest, the viewfinder lags a little"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裁切更多，最稳，取景器有一点延迟"
+          }
+        }
+      }
+    },
     "裁剪": {
       "localizations": {
         "en": {
@@ -13654,6 +14711,102 @@
           "stringUnit": {
             "state": "translated",
             "value": "观片台导出失败"
+          }
+        }
+      }
+    },
+    "视频": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频"
+          }
+        }
+      }
+    },
+    "视频已存到“照片”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video saved to Photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频已存到“照片”"
+          }
+        }
+      }
+    },
+    "视频带这卷胶片的颜色和曝光，没有颗粒和光晕。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video takes this roll's colours and exposure, without grain or halation."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频带这卷胶片的颜色和曝光，没有颗粒和光晕。"
+          }
+        }
+      }
+    },
+    "视频格式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video format"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频格式"
+          }
+        }
+      }
+    },
+    "视频格式 %@，点按更改": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video format %@, tap to change"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频格式 %@，点按更改"
+          }
+        }
+      }
+    },
+    "视频没有录下来": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video wasn't recorded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频没有录下来"
           }
         }
       }
@@ -14106,6 +15259,22 @@
         }
       }
     },
+    "输入": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入"
+          }
+        }
+      }
+    },
     "输出": {
       "localizations": {
         "en": {
@@ -14378,6 +15547,22 @@
         }
       }
     },
+    "这个文件用不了": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file cannot be used"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个文件用不了"
+          }
+        }
+      }
+    },
     "这些是用 Spektra Cam 相机拍的原片，成片已经导出到“照片”。删除后不能再重新冲洗，成片不受影响。": {
       "localizations": {
         "en": {
@@ -14582,6 +15767,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "这张照片没有显示出来"
+          }
+        }
+      }
+    },
+    "这张照片用的 LUT「%@」已经不在库里了，重新导入同一个文件就会回来。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The LUT “%@” this photo uses is no longer in the library; importing the same file again brings it back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张照片用的 LUT「%@」已经不在库里了，重新导入同一个文件就会回来。"
           }
         }
       }
@@ -15083,6 +16284,22 @@
         }
       }
     },
+    "重命名预设": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename Preset"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重命名预设"
+          }
+        }
+      }
+    },
     "重新打开时": {
       "localizations": {
         "en": {
@@ -15323,6 +16540,22 @@
         }
       }
     },
+    "防抖": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stabilisation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "防抖"
+          }
+        }
+      }
+    },
     "阴影": {
       "localizations": {
         "en": {
@@ -15547,6 +16780,70 @@
         }
       }
     },
+    "预设": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presets"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预设"
+          }
+        }
+      }
+    },
+    "预设 %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preset %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预设 %lld"
+          }
+        }
+      }
+    },
+    "预设只保存后期里选中的部分（光线、曲线、色彩、LUT），套用时只替换这些，胶片、裁剪、局部和修复都不动。长按预设可以重命名或删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A preset keeps only the chosen parts of Finish (Light, Curve, Colour, LUT); applying it replaces just those, leaving film, crop, local adjustments and repairs alone. Long-press a preset to rename or delete it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预设只保存后期里选中的部分（光线、曲线、色彩、LUT），套用时只替换这些，胶片、裁剪、局部和修复都不动。长按预设可以重命名或删除。"
+          }
+        }
+      }
+    },
+    "预设名称": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preset name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预设名称"
+          }
+        }
+      }
+    },
     "预闪": {
       "localizations": {
         "en": {
@@ -15575,6 +16872,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "颗粒"
+          }
+        }
+      }
+    },
+    "颗粒本身的模糊（胶片上的微米），0 是这款胶片自己的颗粒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blur of the grain itself (µm on the film); 0 is the film’s own grain"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "颗粒本身的模糊（胶片上的微米），0 是这款胶片自己的颗粒"
+          }
+        }
+      }
+    },
+    "颗粒柔化": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grain softness"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "颗粒柔化"
           }
         }
       }
@@ -15912,6 +17241,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "（等效 %lld mm）"
+          }
+        }
+      }
+    },
+    "（附近没找到相似的地方，用周围的颜色填平）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " (no matching area nearby, filled from the surrounding colour)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（附近没找到相似的地方，用周围的颜色填平）"
           }
         }
       }

@@ -30,7 +30,8 @@ extension ViewModel {
 
     /// The cheapest work that brings the canvas to the new look.
     func respond(from a: PhotoRecipe, to b: PhotoRecipe) {
-        if a.noFilm != b.noFilm || a.sceneBalance != b.sceneBalance {
+        if a.noFilm != b.noFilm || a.sceneBalance != b.sceneBalance || a.repairs != b.repairs
+            || (b.noFilm != true && a.filmLocals != b.filmLocals) {
             reloadPreviewForFilmEffect()     // the film edge may have gone with it: decode the frame again
             return
         }
@@ -46,7 +47,12 @@ extension ViewModel {
         }
         var onlyMarks = a
         onlyMarks.watermarks = b.watermarks
-        if onlyMarks == b { return }            // drawn over the canvas (`WatermarkOverlay`); the print is the same
+        if onlyMarks == b {
+            // 成片 marks are drawn over the canvas (`WatermarkOverlay`); 底片 ones are in the scene: develop it again.
+            let film = { (r: PhotoRecipe) in (r.watermarks ?? []).filter(\.onFilm) }
+            if film(a) != film(b), b.noFilm != true { reloadPreviewForFilmEffect() }
+            return
+        }
         var onlyHDR = a
         onlyHDR.hdr = b.hdr
         if onlyHDR == b {
@@ -104,6 +110,7 @@ extension ViewModel {
         if (r.leakEdge ?? 0) <= 0 { r.leakEdge = nil }
         if r.leakSeed == 0 { r.leakSeed = nil }
         if r.watermarks?.isEmpty == true { r.watermarks = nil }
+        if r.repairs?.isEmpty == true { r.repairs = nil }
         if r.localAdjustments?.isEmpty == true { r.localAdjustments = nil }
         if let g = r.sceneBalance, g.count != 3 || g.allSatisfy({ abs($0 - 1) < 1e-6 }) { r.sceneBalance = nil }
         if r.diffusionFamily?.isEmpty == true { r.diffusionFamily = nil }
@@ -319,7 +326,8 @@ extension ViewModel {
     /// to the app's own clipboard (and the system pasteboard as JSON), so it
     /// survives a relaunch without reading the user's pasteboard unasked.
     func copyRecipe(from id: UUID) {
-        guard let photo = library.first(where: { $0.id == id }) else { return }
+        guard var photo = library.first(where: { $0.id == id }) else { return }
+        photo.recipe.repairs = nil         // the photo's own specks, not part of the look
         clipboardRecipe = photo.recipe
         recipeSourcePhotoID = id
         saveClipboardRecipe(photo.recipe)

@@ -1,19 +1,28 @@
 //  HDRExport.swift — the gain map an Enable HDR export carries (this app's; upstream makes it on the GPU at
-//  full size, `HDRRendition.codes`). Here: the exported SDR picture drawn at most `maxEdge` px long in linear
+//  full size, `HDRRendition.codes`). Here: the exported SDR picture drawn at half its size (`subsample`) in linear
 //  Display P3, its log2 Y, the grain-aware gain of upstream's kernels (`HDRGrainGain.log2Gains`) with the
 //  session's tables, coded against H (`HDRGainMap.code`). The file's SDR pixels are untouched.
-//  shortcut: the map is ≤ 2048 px, so each map pixel spans several print pixels and the grain's own gain
-//  (the κ term) is averaged away; port upstream's full-size GPU kernels if highlights look smooth-edged.
+//  The map is half the print's size (2048 px at least; smaller only when memory is short, `subsample`), so the
+//  grain's own gain (the κ term) survives; upstream makes it at full size on the GPU.
 
 import CoreGraphics
 import Foundation
+import os
 
 enum HDRExport {
-    static let maxEdge = 2048
+    static let minEdge = 2048
+
+    /// The map's scale-down: half the print's size (as the camera's own HDR photos are; the grain's gain needs the
+    /// detail), never under `minEdge`, and never more than a quarter of the free memory (24 B a map pixel while made).
+    nonisolated static func subsample(width: Int, height: Int, freeBytes: Int) -> Int {
+        let long = max(width, height)
+        var s = max(1, min(2, long / minEdge))
+        while s < 64, (width / s) * (height / s) * 24 > freeBytes / 4 { s += 1 }
+        return s
+    }
 
     nonisolated static func attachment(for image: CGImage, curve: HDRSessionCurve) -> HDRGainMap.Attachment? {
-        let long = max(image.width, image.height)
-        let s = max(1, Int((Double(long) / Double(maxEdge)).rounded(.up)))
+        let s = subsample(width: image.width, height: image.height, freeBytes: Int(os_proc_available_memory()))
         let w = max(1, image.width / s), h = max(1, image.height / s)
         guard let space = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3) else { return nil }
         var px = [Float](repeating: 0, count: w * h * 4)

@@ -148,7 +148,9 @@ extension CameraView {
     /// the old view and zooms out. Bayer RAW cannot zoom at all, so there (and under Reduce Motion) it cuts.
     func glide(to mm: Double) {
         let lenses = camera.lenses
-        guard !reduceMotion, let widest = lenses.first, let current = lenses.first(where: { $0.id == lens }) else {
+        // Single-frame RAW cuts: the sensor cannot zoom, and the enlarged picture (`finderZoom`) would show the new
+        // stop's crop of the old lens while it glided.
+        guard !reduceMotion, chosen != .raw, let widest = lenses.first, let current = lenses.first(where: { $0.id == lens }) else {
             baseStop = Int(mm); aim(mm); return
         }
         let target = min(max(mm, Double(widest.millimetres)), Double(lenses.last!.millimetres) * 4)

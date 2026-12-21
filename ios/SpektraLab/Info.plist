@@ -63,6 +63,8 @@
 	<false/>
 	<key>MinimumOSVersion</key>
 	<string>18.0</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>打开实验性功能后，在视频模式录像时，Spektra Cam 用麦克风录下声音。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Spektra Cam 用相机拍照，拍下的照片会放进你的图库，按装好的胶卷冲洗。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

@@ -84,6 +84,8 @@ struct ExportSheet: View {
 
                 ExportSizeAndNameSections(options: $model.exportOptions, fullSize: model.exportFullOutputSize,
                                           context: model.exportNamingContext() ?? .example)
+                PrintDPISection(dpi: $model.exportOptions.printDPI,
+                                pixels: model.exportEstimate.map { ($0.width, $0.height) })
 
                 Section {
                     Toggle(String(localized: "保留相机 EXIF 与定位"), isOn: $model.exportOptions.keepMetadata)
@@ -263,6 +265,7 @@ struct ExportSettingsSheet: View {
                     } header: { Text(String(localized: "质量")) } footer: { Text(String(localized: "推荐 90：和 100 肉眼看不出差别，文件小一半左右。")) }
                 }
                 ExportSizeAndNameSections(options: $model.exportOptions, fullSize: nil, context: .example)
+                PrintDPISection(dpi: $model.exportOptions.printDPI, pixels: nil)
                 Section {
                     Toggle(String(localized: "保留相机 EXIF 与定位"), isOn: $model.exportOptions.keepMetadata)
                 } footer: {
@@ -458,5 +461,29 @@ struct ExportSizePage: View {
         let k = s?.scale(width: full.width, height: full.height) ?? 1
         let w = Int((Double(full.width) * k).rounded()), h = Int((Double(full.height) * k).rounded())
         return "\(w) × \(h) · \(String(format: "%.1f", Double(w * h) / 1_000_000)) MP" + (k >= 1 && s != nil ? String(localized: "（原图尺寸）") : "")
+    }
+}
+
+/// 打印分辨率: the PPI written into the file, and what it prints at.
+struct PrintDPISection: View {
+    @Binding var dpi: Int?
+    let pixels: (Int, Int)?
+
+    var body: some View {
+        Section {
+            Picker(String(localized: "打印分辨率"), selection: $dpi) {
+                Text(String(localized: "不写")).tag(Int?.none)
+                ForEach([150, 240, 300, 360], id: \.self) { Text("\($0)").tag(Int?.some($0)) }
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text(String(localized: "打印分辨率（PPI）"))
+        } footer: {
+            if let dpi, let (w, h) = pixels {
+                Text(String(localized: "按 \(dpi) PPI 打印：\(String(format: "%.1f", Double(w) / Double(dpi) * 2.54)) × \(String(format: "%.1f", Double(h) / Double(dpi) * 2.54)) 厘米。"))
+            } else {
+                Text(String(localized: "写进文件里，冲印店和排版软件按它算打印尺寸；不改变像素。300 是照片冲印常用的。"))
+            }
+        }
     }
 }

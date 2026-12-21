@@ -175,10 +175,10 @@ extension ViewModel {
     /// white balance applied (linear ProPhoto). Nil when it cannot be read.
     func doubleSourceFrame(_ id: UUID, longEdge: Int) async -> DecodedFrame? {
         guard let photo = library.first(where: { $0.id == id }), let data = try? await originalData(for: photo) else { return nil }
-        let crop = photo.crop, gains = photo.recipe.sceneBalance, type = photo.typeIdentifier
+        let crop = photo.crop, gains = photo.recipe.sceneBalance, repairs = photo.recipe.repairs, type = photo.typeIdentifier
         return try? await Task.detached(priority: .userInitiated) {
             try ImageDecoder.decode(data: data, maxLongEdge: longEdge, typeHint: type.flatMap(UTType.init))
-                .applying(crop).balanced(gains)
+                .healed(repairs).applying(crop).balanced(gains)
         }.value
     }
 

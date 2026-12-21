@@ -25,9 +25,9 @@ extension ViewModel {
 
     /// The stocks, in the order the scrolling strip shows them.
     /// Films and papers by maker, then by name (upstream 2.4.1's `brandOrder`): every picker reads these.
-    var films: [Stock] { Stock.ordered(catalog.films + catalog.slides) }
+    var films: [Stock] { Stock.ordered(StockCatalog.shown(catalog.films + catalog.slides)) }
 
-    var papers: [Stock] { Stock.ordered(catalog.papers) }
+    var papers: [Stock] { Stock.ordered(StockCatalog.shown(catalog.papers)) }
 
     /// The editor's name for the look: "无胶片" or the film.
     var currentLookName: String { recipe.noFilm == true ? String(localized: "无胶片") : currentFilmName }
@@ -349,18 +349,18 @@ extension ViewModel {
         originalTexture = nil
         originalTypeHint = typeHint
         // Off the main thread: decoding a 48 MP original here froze the page (the viewer's 编辑 spinner came late).
-        let crop = self.crop, gains = recipe.sceneBalance
+        let crop = self.crop, gains = recipe.sceneBalance, repairs = recipe.repairs
         let t0 = CACurrentMediaTime()
         let cache = cacheID.map(previewFrameURL)
         let decoded = try await Task.detached(priority: .userInitiated) {
-            try Self.previewFrame(data: data, typeHint: typeHint, cache: cache).applying(crop).balanced(gains)
+            try Self.previewFrame(data: data, typeHint: typeHint, cache: cache).healed(repairs).applying(crop).balanced(gains)
         }.value
         NSLog("SpektraLab timing: decode %dx%d in %.0f ms", decoded.width, decoded.height, (CACurrentMediaTime() - t0) * 1000)
         naturalAspect = CGFloat(decoded.width) / CGFloat(max(decoded.height, 1))
         recipe = normalized(recipe)
-        let framed = filmBorderEnabled
+        let framed = (filmBorderEnabled
             ? decoded.centerCropped(toTargetAspect: filmCropAspect)
-            : decoded
+            : decoded).burned(Watermark.film(watermarkShelf.resolved(recipe.watermarks))).exposedLocally(recipe.filmLocals)
         try await loadFrame(framed)
         statusText = String(localized: "已载入 \(name) · \(decoded.width)×\(decoded.height) · \(String(format: "%.1f", decoded.megapixels)) MP")
     }

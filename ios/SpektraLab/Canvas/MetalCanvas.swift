@@ -46,7 +46,8 @@ struct MetalCanvas: UIViewRepresentable {
     final class Coordinator: NSObject, MTKViewDelegate {
         weak var renderer: CanvasRenderer?
         init(renderer: CanvasRenderer?) { self.renderer = renderer }
-        func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+        // The area changed (deck shown / hidden): draw again at the new shape, or the old frame stays stretched.
+        func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { view.setNeedsDisplay() }
         func draw(in view: MTKView) { MainActor.assumeIsolated { renderer?.draw(in: view) } }
     }
 }

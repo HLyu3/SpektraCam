@@ -168,6 +168,9 @@ struct ExportOptions: Codable, Equatable, Sendable {
     var size: ExportSize? = nil
     /// The file's name; nil = "SpektraCam_<date>".
     var naming: ExportNaming? = nil
+    /// 打印分辨率: pixels an inch written into the file (TIFF XResolution, JPEG JFIF, Exif), so a print shop or a layout
+    /// app reads the intended print size. nil = not written (72, the formats' default). Upstream 2.5.0's PPI.
+    var printDPI: Int? = nil
 
     private static let defaultsKey = "SpektraLab.exportOptions"
 

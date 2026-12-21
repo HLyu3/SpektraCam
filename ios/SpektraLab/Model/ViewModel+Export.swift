@@ -32,6 +32,9 @@ extension ViewModel {
     /// `striped` false (a film edge: the engine's overscan cannot render in bands) costs more a pixel. Measured
     /// 2026-11-27 on the 17 Pro Max: a 20.8 MP frame with the film edge used 2718 MB at its lowest — 137 bytes a source
     /// pixel (the rebate adds ~50 % of picture); 165 keeps ~20 % in hand for gates with a wider rebate.
+    /// DEBUG (`_EDGE_STRIPED=1`): render a film-edge export striped, to measure its memory on the phone.
+    nonisolated(unsafe) static var edgeStriped = false
+
     static func exportLongEdgeCap(for data: Data, striped: Bool = true) -> Int? {
         guard let size = ExportWriter.pixelSize(of: data) else { return nil }
         let pixels = Double(size.width) * Double(size.height)
@@ -100,7 +103,7 @@ extension ViewModel {
         defer {
             let low = watch.stop()
             NSLog("SpektraLab export: memory start %d MB, lowest %d MB, used %d MB, %@", startFree, low, startFree - low,
-                  filmBorderEnabled ? "unstriped (film edge)" : "striped")
+                  filmBorderEnabled && !Self.edgeStriped ? "unstriped (film edge)" : (filmBorderEnabled ? "striped (film edge)" : "striped"))
         }
         var shareURL: URL?
         var reopened = false
@@ -110,7 +113,7 @@ extension ViewModel {
             let hint = originalTypeHint
             let cropAspect = filmBorderEnabled ? filmCropAspect : nil
             let frameCrop = crop
-            let gains = recipe.sceneBalance
+            let gains = recipe.sceneBalance, repairs = recipe.repairs
             let memoryCap = Self.exportLongEdgeCap(for: data, striped: !filmBorderEnabled)
             if let memoryCap { NSLog("SpektraLab export: memory caps the long edge at %d px", memoryCap) }
             // The chosen size (导出尺寸) and the memory's, whichever is smaller; "shrunk" is said only for the memory's.
@@ -119,7 +122,7 @@ extension ViewModel {
             let cap = [memoryCap, sizeCap].compactMap { $0 }.min()
             let noFilm = recipe.noFilm == true
             var decoded: DecodedFrame? = noFilm ? nil : try await Task.detached(priority: .userInitiated) {
-                if frameCrop.isIdentity {
+                if frameCrop.isIdentity && repairs == nil {
                     return try ImageDecoder.decode(data: data,
                                                    maxLongEdge: cap,
                                                    typeHint: hint,
@@ -127,9 +130,10 @@ extension ViewModel {
                 }
                 // The user's crop first, then the gate's: two full-size frames live for a moment.
                 let cut = try ImageDecoder.decode(data: data, maxLongEdge: cap,
-                                                  typeHint: hint).applying(frameCrop).balanced(gains)
+                                                  typeHint: hint).healed(repairs).applying(frameCrop).balanced(gains)
                 return cropAspect.map { cut.centerCropped(toTargetAspect: $0) } ?? cut
             }.value
+            decoded = decoded?.burned(Watermark.film(watermarkShelf.resolved(recipe.watermarks))).exposedLocally(recipe.filmLocals)
             if let decoded { stage(String(localized: "全尺寸渲染 \(decoded.width)×\(decoded.height)")) }
 
             var exportDelta = currentOpenDelta()
@@ -138,7 +142,9 @@ extension ViewModel {
             // Engine 2.x: the striped executor renders the full-size frame band by band (bit-identical,
             // RFC-020 §6) and skips the disk checkpoint; unstriped, a 25 MP export was jetsam-killed mid-render.
             // The film edge (overscan) is not rendered in bands yet (engine error -5): whole, with a smaller cap.
-            exportDelta["striped"] = .bool(!filmBorderEnabled)
+            // The engine can now band the film edge too (iOS patch, bit-identical on the Mac); whether that is lighter
+            // on the phone is not measured yet: DEBUG hook `_EDGE_STRIPED=1` tries it, the memory line says.
+            exportDelta["striped"] = .bool(!filmBorderEnabled || Self.edgeStriped)
             let openDelta = exportDelta
             let space = options.colorSpace
 
@@ -214,7 +220,8 @@ extension ViewModel {
                 }
                 copy = nil
             }
-            let marks = watermarkShelf.resolved(recipe.watermarks)
+            let allMarks = watermarkShelf.resolved(recipe.watermarks)
+            let marks = noFilm ? allMarks : Watermark.finished(allMarks)
             if !marks.isEmpty {
                 stage(String(localized: "水印"))
                 let picture = cgImage

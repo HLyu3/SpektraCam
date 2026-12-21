@@ -162,14 +162,14 @@ final class LocalBlend: @unchecked Sendable {
             if q.usesTexture {
                 let t: MTLTexture = q.kind == .brush
                     ? brushes.texture(q.strokes, width: source.width, height: source.height) ?? masks.empty
-                    : masks.mask(source, person: q.kind == .person) ?? masks.empty
+                    : masks.mask(source, kind: q.kind) ?? masks.empty
                 slot = Int32(textures.count)
                 textures.append(t)
             }
             let kind: Int32 = switch q.kind {
             case .linear: 0
             case .radial: 1
-            case .subject, .person, .brush: 2
+            case .subject, .person, .brush, .sky: 2
             case .luminance: 3
             }
             let combine: Int32 = switch q.combine { case .add: 0; case .subtract: 1; case .intersect: 2 }
@@ -218,12 +218,12 @@ final class SubjectMasks: @unchecked Sendable {
         empty = Self.texture(device, [0], width: 1, height: 1)!
     }
 
-    func mask(_ source: Layer2Source, person: Bool) -> MTLTexture? {
-        let key = Self.key(source, person: person)
+    func mask(_ source: Layer2Source, kind: LocalAdjustment.Kind) -> MTLTexture? {
+        let key = Self.key(source, kind: kind)
         lock.lock()
         if let hit = cache.first(where: { $0.key == key }) { lock.unlock(); return hit.texture }
         lock.unlock()
-        let found = Self.find(source, person: person, device: device) ?? empty
+        let found = Self.find(source, kind: kind, device: device) ?? empty
         lock.lock()
         cache.append((key, found))
         if cache.count > 6 { cache.removeFirst() }
@@ -231,9 +231,9 @@ final class SubjectMasks: @unchecked Sendable {
         return found
     }
 
-    private static func key(_ source: Layer2Source, person: Bool) -> Int {
+    private static func key(_ source: Layer2Source, kind: LocalAdjustment.Kind) -> Int {
         var h = Hasher()
-        h.combine(source.width); h.combine(source.height); h.combine(person)
+        h.combine(source.width); h.combine(source.height); h.combine(kind)
         let px = source.buffer.contents().assumingMemoryBound(to: UInt64.self), n = source.width * source.height
         for i in 0..<256 { h.combine(px[(i &* 7_919 &+ i * n / 256) % n]) }
         return h.finalize()
@@ -241,8 +241,9 @@ final class SubjectMasks: @unchecked Sendable {
 
     /// Vision on an 8-bit copy at ≤ 1024 px (its models run smaller anyway; a 25 MP 16-bit hand-over would cost memory
     /// the export has not got).
-    private static func find(_ source: Layer2Source, person: Bool, device: MTLDevice) -> MTLTexture? {
-        let scale = min(1, 1024 / Double(max(source.width, source.height)))
+    private static func find(_ source: Layer2Source, kind: LocalAdjustment.Kind, device: MTLDevice) -> MTLTexture? {
+        let person = kind == .person
+        let scale = min(1, (kind == .sky ? 512 : 1024) / Double(max(source.width, source.height)))
         let w = max(1, Int(Double(source.width) * scale)), h = max(1, Int(Double(source.height) * scale))
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         guard let provider = CGDataProvider(dataInfo: nil, data: source.buffer.contents(), size: source.bytes,
@@ -256,6 +257,15 @@ final class SubjectMasks: @unchecked Sendable {
                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         ctx.interpolationQuality = .medium
         ctx.draw(full, in: CGRect(x: 0, y: 0, width: w, height: h))
+        if kind == .sky, let data = ctx.data {
+            // RGBA rows padded to `bytesPerRow`: packed for the finder.
+            let row = ctx.bytesPerRow, p = data.assumingMemoryBound(to: UInt8.self)
+            var rgba = [UInt8](repeating: 0, count: w * h * 4)
+            for yy in 0..<h { for x in 0..<w * 4 { rgba[yy * w * 4 + x] = p[yy * row + x] } }
+            let m = SkyMask.find(rgba: rgba, width: w, height: h)
+            NSLog("SpektraLab mask sky %dx%d, %.0f%% sky", w, h, m.reduce(0, +) / Float(max(m.count, 1)) * 100)
+            return texture(device, m, width: w, height: h)
+        }
         guard let small = ctx.makeImage() else { return nil }
         let handler = VNImageRequestHandler(cgImage: small)
         let started = Date()

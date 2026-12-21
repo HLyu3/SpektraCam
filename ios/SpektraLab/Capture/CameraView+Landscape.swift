@@ -122,6 +122,7 @@ extension CameraView {
             .frame(maxHeight: .infinity)
             shutterButton
             VStack(spacing: 12) {
+                modeSwitch(vertical: true)
                 lastShotButton
                 shelfHandle(compact: true)
                 Spacer(minLength: 0)
@@ -193,6 +194,7 @@ extension CameraView {
             Spacer(minLength: 0)
             flipButton
             shutterButton.padding(.vertical, 16)
+            modeSwitch(vertical: true).padding(.bottom, experimental ? 12 : 0)
             shelfHandle(compact: true)
             Spacer(minLength: 0)
             lastShotButton
@@ -269,6 +271,8 @@ extension CameraView {
         // Sizes and spacing measured against Camera on the 17 Pro Max (2026-12-12): 48 pt side buttons and bottom row,
         // their centres 58 pt in from the edges, 96 pt between the shutter's centre and the bottom row's.
         VStack(spacing: 32) {
+            VStack(spacing: 6) {
+            modeSwitch().sinking(cardOpen)
             HStack(spacing: 0) {
                 previewToggle.sinking(cardOpen)
                 Spacer(minLength: 0)
@@ -281,6 +285,7 @@ extension CameraView {
                     .sinking(cardOpen)
             }
             .padding(.horizontal, 34)
+            }
             HStack(spacing: 8) {
                 HStack { lastShotButton; Spacer(minLength: 0) }.frame(maxWidth: .infinity)
                 shelfHandle().layoutPriority(1)

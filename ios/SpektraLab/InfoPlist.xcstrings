@@ -48,6 +48,23 @@
           }
         }
       }
+    },
+    "NSMicrophoneUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With Experimental features on, Spektra Cam records sound with the microphone while filming in Video mode."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开实验性功能后，在视频模式录像时，Spektra Cam 用麦克风录下声音。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

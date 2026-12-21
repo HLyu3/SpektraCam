@@ -74,6 +74,10 @@ extension EditTool {
 
     @MainActor static let all: [EditTool] = [
         // 取景
+        EditTool(id: "repair", title: String(localized: "修复"), stage: .frame,
+                 modified: { $0.recipe.repairs != nil },
+                 reset: { m in m.edit { $0.repairs = nil }; m.repairNote = nil; m.pickingRepair = false },
+                 panel: { m, _ in AnyView(RepairPanel(model: m)) }),
         EditTool(id: "crop", title: String(localized: "裁剪"), stage: .frame,
                  modified: { !$0.crop.isIdentity },
                  reset: { $0.setCrop(FrameCrop()) },
@@ -303,6 +307,14 @@ extension EditTool {
                  modified: { !$0.adjustments.channelMixer.isNeutral },
                  reset: { m in var a = m.adjustments; a.channelMixer = ChannelMixer(); m.setAdjustments(a) },
                  panel: { m, _ in AnyView(FinishPanel(model: m, fixedTool: .mixer)) }),
+        EditTool(id: "presets", title: String(localized: "预设"), stage: .finish,
+                 modified: { _ in false },
+                 reset: { _ in },
+                 panel: { m, _ in AnyView(EditPresetPanel(model: m, shelf: m.editPresets)) }),
+        EditTool(id: "lut", title: "LUT", stage: .finish,
+                 modified: { $0.adjustments.lut != nil },
+                 reset: { m in var a = m.adjustments; a.lut = nil; m.setAdjustments(a) },
+                 panel: { m, _ in AnyView(LUTPanel(model: m, shelf: m.lutShelf)) }),
         EditTool(id: "watermark", title: String(localized: "水印"), stage: .finish,
                  modified: { $0.recipe.watermarks != nil },
                  reset: { m in m.edit { $0.watermarks = nil } },

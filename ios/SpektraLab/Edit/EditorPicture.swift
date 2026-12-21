@@ -29,15 +29,15 @@ extension EditorView {
                         .clipped()
                         .overlay {
                             // 白平衡's eyedropper: the tap's place on the picture (aspect-fit, unzoomed while picking).
-                            if model.pickingNeutral, let t = model.editor.pictureSize {
+                            if model.pickingNeutral || model.pickingRepair, let t = model.editor.pictureSize {
                                 Color.white.opacity(0.001)
                                     .contentShape(Rectangle())
                                     .onTapGesture(coordinateSpace: .local) { p in
                                         let area = proxy.size
                                         let k = min(area.width / CGFloat(t.width), area.height / CGFloat(t.height))
                                         let w = CGFloat(t.width) * k, h = CGFloat(t.height) * k
-                                        model.pickNeutral(at: CGPoint(x: (p.x - (area.width - w) / 2) / w,
-                                                                      y: (p.y - (area.height - h) / 2) / h))
+                                        let at = CGPoint(x: (p.x - (area.width - w) / 2) / w, y: (p.y - (area.height - h) / 2) / h)
+                                        if model.pickingRepair { model.addRepair(at: at) } else { model.pickNeutral(at: at) }
                                     }
                                     .overlay(alignment: .top) {
                                         Label(String(localized: "点一块应该是灰色或白色的地方"), systemImage: "eyedropper")
@@ -52,7 +52,9 @@ extension EditorView {
                         .overlay {
                             if let marks = model.editor.watermarks, zoom <= 1, !model.showingOriginal,
                                let t = model.editor.pictureSize {
-                                WatermarkOverlay(placements: marks, shelf: model.watermarkShelf,
+                                // 底片 marks are in the developed picture itself; drawn here only while being moved.
+                                WatermarkOverlay(placements: editingMarks || model.editor.noFilm ? marks : marks.filter { !$0.onFilm },
+                                                 shelf: model.watermarkShelf,
                                                  picture: CGSize(width: t.width, height: t.height), area: proxy.size,
                                                  edit: editingMarks ? { p in
                                                      model.edit { r in
@@ -76,7 +78,7 @@ extension EditorView {
                             if !on { compareEndedAt = Date() }
                             model.setShowingOriginal(on)
                         }
-                        .onChange(of: model.pickingNeutral) { _, on in
+                        .onChange(of: model.pickingNeutral || model.pickingRepair) { _, on in
                             if on { zoom = 1; savedZoom = 1; pan = .zero; savedPan = .zero }
                         }
                 }

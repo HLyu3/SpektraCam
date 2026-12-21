@@ -122,12 +122,13 @@ struct StockPanel: View {
             NoFilmTile(title: String(localized: "无胶片"), detail: String(localized: "原图，不经过胶片"), on: selected.isEmpty) { model.chooseNoFilm() }
                 .id("")
         }
+        let recommended = papers ? StockCatalog.recommendedPapers(for: model.filmStock) : []
         ForEach(stocks) { stock in
             let usable = !papers || model.canPrint(on: stock.id)
-            StockTile(stock: stock, selected: stock.id == selected,
-                      recommended: papers && StockCatalog.recommendedPapers(for: model.filmStock).contains(stock.id)) {
+            StockTile(stock: stock, selected: stock.id == selected, recommended: recommended.contains(stock.id)) {
                 if papers { model.paperChanged(stock.id) } else { model.filmChanged(stock.id) }
             }
+            .equatable()
             .disabled(!usable)
             .opacity(usable ? 1 : 0.32)
             .id(stock.id)

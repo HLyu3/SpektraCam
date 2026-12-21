@@ -13,7 +13,7 @@ private let layer2Chinese: [String: String] = [
     "Purple": String(localized: "紫"), "Magenta": String(localized: "洋红"), "Hue": String(localized: "色相"), "Luminance": String(localized: "明度"),
     "Master": String(localized: "全局"), "Midtones": String(localized: "中间调"), "Lights": String(localized: "亮部"), "Darks": String(localized: "暗部"),
     "Luma": String(localized: "亮度"), "Light": String(localized: "光线"), "Curve": String(localized: "曲线"), "Colour": String(localized: "色彩"), "Channels": String(localized: "通道"),
-    "None": String(localized: "无"),
+    "None": String(localized: "无"), "Off": String(localized: "关"),
 ]
 
 /// From upstream `Sources/Model/Format.swift`.

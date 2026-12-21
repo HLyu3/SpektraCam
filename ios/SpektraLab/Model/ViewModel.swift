@@ -54,6 +54,8 @@ final class ViewModel {
     var editingBaseCrop: FrameCrop { get { editor.editingBaseCrop } _modify { yield &editor.editingBaseCrop } }
     var openingPreview: UIImage? { get { editor.openingPreview } _modify { yield &editor.openingPreview } }
     var pickingNeutral: Bool { get { editor.pickingNeutral } _modify { yield &editor.pickingNeutral } }
+    var pickingRepair: Bool { get { editor.pickingRepair } _modify { yield &editor.pickingRepair } }
+    var repairNote: String? { get { editor.repairNote } _modify { yield &editor.repairNote } }
     var neutralNote: String? { get { editor.neutralNote } _modify { yield &editor.neutralNote } }
     var filmGrid: [String: UIImage] { get { editor.filmGrid } _modify { yield &editor.filmGrid } }
     var filmGridRunning: Bool { get { editor.filmGridRunning } _modify { yield &editor.filmGridRunning } }
@@ -232,6 +234,8 @@ final class ViewModel {
 
     /// 水印's marks on disk.
     @ObservationIgnored lazy var watermarkShelf = WatermarkShelf(root: libraryRoot)
+    @ObservationIgnored lazy var lutShelf = LUTShelf(root: libraryRoot)
+    @ObservationIgnored lazy var editPresets = EditPresetShelf(root: libraryRoot)
 
 
 
@@ -337,7 +341,8 @@ enum ExportWriter {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(name ?? "SpektraCam_\(fileStamp())").\(format.fileExtension)")
         try? FileManager.default.removeItem(at: url)
-        let metadata = sourceData.flatMap(metadata(from:)) ?? [:]
+        var metadata = sourceData.flatMap(metadata(from:)) ?? [:]
+        if let dpi = options.printDPI { metadata[kCGImagePropertyDPIWidth] = dpi; metadata[kCGImagePropertyDPIHeight] = dpi }
 
         // A 10-bit HEIF goes through Core Image, unless it carries a gain map: only ImageIO writes one beside the picture.
         let gain = format == .heif || format == .jpeg ? gainMap : nil

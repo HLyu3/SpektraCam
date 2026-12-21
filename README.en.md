@@ -6,9 +6,9 @@
 
 <p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
 
-<p align="center"><b>Current version:</b> 2.2.3 (Build 22) · <b>Requires:</b> iOS 18+</p>
+<p align="center"><b>Current version:</b> 2.2.4 (Build 23) · <b>Requires:</b> iOS 18+</p>
 
-<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/Engine-SpektraLab%202.4.3-8e44ad?style=flat-square" alt="Engine SpektraLab 2.4.3"> <img src="https://img.shields.io/badge/Version-2.2.3-555555?style=flat-square" alt="Version 2.2.3"> <img src="https://img.shields.io/badge/License-GPL--3.0-2e7d32?style=flat-square" alt="License GPL-3.0"></p>
+<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/Engine-SpektraLab%202.5.0%20dev-8e44ad?style=flat-square" alt="Engine SpektraLab 2.5.0 dev"> <img src="https://img.shields.io/badge/Version-2.2.4-555555?style=flat-square" alt="Version 2.2.4"> <img src="https://img.shields.io/badge/License-GPL--3.0-2e7d32?style=flat-square" alt="License GPL-3.0"></p>
 
 <p align="center"><a href="../../releases/latest">Download</a> · <a href="#supported-devices">Devices</a> · <a href="#installation">Install guide</a> · <a href="#5-add-the-spektra-cam-source">Source</a> · <a href="#building-from-source">Build from source</a></p>
 
@@ -17,9 +17,9 @@ If the project helps you, a **Star** is welcome; found a problem or have an idea
 
 ## Status
 
-- Current version **2.2.3 (Build 22)**, distributed as an unsigned IPA in GitHub Releases and installed by self-signing with SideStore; or add the [source](#5-add-the-spektra-cam-source) and update from inside SideStore.
+- Current version **2.2.4 (Build 23)**, distributed as an unsigned IPA in GitHub Releases and installed by self-signing with SideStore; or add the [source](#5-add-the-spektra-cam-source) and update from inside SideStore.
 - What changed in each version: see the [changelog](CHANGELOG.md).
-- The film engine is upstream SpektraLab **2.4.3**: the same RAW develops to the same colour in the Mac app and in Spektra Cam (compared photo by photo).
+- The film engine is upstream SpektraLab's newest development line (**2.5.0**, not released upstream yet). On 2.4.3 the same RAW developed to the same colour in the Mac app and in Spektra Cam (compared photo by photo); the development line has not been compared again.
 - Done: camera (ProRAW / single-frame RAW / HEIF, the iPhone 17 square front camera), a darkroom editor in the order light travels, 30 films and 7 papers, film edges and cine gauges, HDR, light table, recipe library, batch export, Chinese and English.
 - Tested on iPhone 17 Pro Max (iOS 27) and iPhone 14 Pro (iOS 26.5); other models install fine, but focal lengths, capture sizes, export sizes and HDR brightness are unverified there.
 - What changed in each version: see [Releases](../../releases).
@@ -39,13 +39,13 @@ Screenshots of 2.1.7 on an iPhone 17 Pro Max (taken 2026-11-27, Chinese interfac
 - **Camera**: ProRAW, single-frame RAW (no multi-frame merging or noise reduction), HEIF; focal lengths per lens (13 / 24 / 48 / 100 / 200 mm on an iPhone 17 Pro Max); the film's colour live in the viewfinder; manual shutter, ISO, exposure compensation and colour temperature; tap to focus, drag for exposure, long-press to lock; level, grid, histogram; the Camera Control and volume buttons as shutter.
 - **Front camera**: the iPhone 17's square front sensor — portrait or landscape without turning the phone, 0.6× and 1×, ProRAW.
 - **Rolls**: load a film, a recipe or “No film” (the original straight to Photos); the paper follows the roll and the recommended paper you pick is remembered; shots develop in the background without blocking you.
-- **Editor**: tools in the order light travels — Frame · Lens · Exposure · Film · Paper · Finish; crop, straighten, rotate, flip; **perspective correction** (vertical, horizontal) and **Auto**, which squares the picture to its own straight lines; white-balance eyedropper; decode curve; global undo / redo; hold to see the original; with No Film only the tools that apply remain.
+- **Editor**: tools in the order light travels — Frame · Lens · Exposure · Film · Paper · Finish; crop, straighten, rotate, flip; **perspective correction** (vertical, horizontal) and **Auto**, which squares the picture to its own straight lines; white-balance eyedropper; **repair** (tap away dust and specks); decode curve; global undo / redo; hold to see the original; with No Film only the tools that apply remain.
 - **Films and papers**: 30 films (colour negative, slide, cine negative, B&W negative) and 7 papers, by type or by brand; B&W films on Multigrade paper grades 00–5; slides scanned directly; a film comparison grid shows every film at once.
 - **Effects**: film edge, sprockets and date back, cine gauges (Super 8 / 16, 35 mm, 65 mm, IMAX); light leaks and edge burn, diffusion filters, lens character (swirl, Petzval, vintage, toy), anti-halation removal.
-- **Finish**: light, colour, HSL, curves, colour balance with four wheels, channel mixer, watermarks (dragged, pinched and turned right on the photo); **local adjustments** (linear, radial, automatic subject and people masks, a brush and a luminance range, with selections combined by add, subtract and intersect); **HDR**: brighter than white on HDR screens, exports carry a gain map.
+- **Finish**: light, colour, HSL, curves, colour balance with four wheels, channel mixer, watermarks (dragged, pinched and turned right on the photo); **local adjustments** (linear, radial, automatic subject, people and sky masks, a brush and a luminance range, with selections combined by add, subtract and intersect; they can also act on the negative, before the exposure); **LUTs** (.cube import) and **finish presets**; **HDR**: brighter than white on HDR screens, exports carry a gain map.
 - **Negatives (library)**: develop straight from the system library (no copy) or import into the app; RAW from every maker (LibRaw fallback), a card's whole DCIM folder, sharing from Photos; grouped by day, pinch to zoom, filters and sorting; slide-to-select, copy and paste recipes, side-by-side compare; **half-frame pairs** (editable again, with a “Half-frame Pair” film edge printing both on one 135 strip); **double exposure** (two photos added as light, the top one moved, zoomed, turned or flipped); a photo info page; **auto backup** to a folder you pick (iCloud Drive, say); a default film for new photos; cull and batch export.
 - **Light Table**: photos laid on a light box at their negative's real size in millimetres; EDR backlight, lamp, loupe (hold to lean in to 8×), full-screen slideshow; the whole table **exports as one picture** to share, or as a sheet with a ruler or a poster.
-- **Export**: JPEG / 10-bit HEIF / 16-bit TIFF / PNG in sRGB / Display P3 / Adobe RGB / ProPhoto, three presets; choose the export size (megapixels, long or short edge) and name files your way; size capped by memory — 48 MP exports at full size (about 31 MP with the film edge on).
+- **Export**: JPEG / 10-bit HEIF / 16-bit TIFF / PNG in sRGB / Display P3 / Adobe RGB / ProPhoto, three presets; choose the export size (megapixels, long or short edge), a print resolution and name files your way; size capped by memory — 48 MP exports at full size (about 31 MP with the film edge on).
 
 ## Supported devices
 
@@ -85,7 +85,7 @@ Film and paper data come from the measured profiles of [spektrafilm](https://git
 | | Spektra Cam | SpektraLab (Mac) |
 |---|---|---|
 | Device | iPhone | Mac |
-| Developing engine | The same engine (2.4.3), same colour | The original |
+| Developing engine | The same engine (upstream 2.5.0 development line) | The original |
 | Shooting | Built-in film camera with a live film viewfinder | Develops existing photos |
 | Light table | Yes, with EDR backlight and loupe | Yes |
 | Full-size film-edge export | Limited by the phone's memory, about 31 MP | Full size |
@@ -203,11 +203,11 @@ With the source added, SideStore shows an Update in **My Apps** whenever a new v
 3. Wait for SideStore to sign and install it; keep SideStore open and stay on Wi-Fi and LocalDevVPN.
 4. Check that the Spektra Cam icon is on the Home Screen.
 
-**Without the source**: download `SpektraCam-2.2.3-unsigned.ipa` from [Releases](../../releases/latest), save it to the Files app first, then in SideStore's **My Apps** tap **＋** and pick it from Files. Don't install by pasting the IPA's download link; some SideStore versions then fail with a Bundle ID mismatch.
+**Without the source**: download `SpektraCam-2.2.4-unsigned.ipa` from [Releases](../../releases/latest), save it to the Files app first, then in SideStore's **My Apps** tap **＋** and pick it from Files. Don't install by pasting the IPA's download link; some SideStore versions then fail with a Bundle ID mismatch.
 
 ## First launch
 
-- Allow the camera and Photos: the camera to shoot; Photos to save prints and to develop photos from your library. With “Limited” access you can change it any time under Settings › Photo Access in the app.
+- Allow the camera and Photos: the camera to shoot; Photos to save prints and to develop photos from your library. With “Limited” access you can change it any time under Settings › Photo Access in the app. The microphone is asked for only when you record video with Experimental features on.
 - The first launch prepares the engine's resources for a few seconds; no internet needed.
 - The shutter button at the bottom opens the camera and the button at the top right the light table; tap a photo to view it and “Edit” to open the darkroom.
 - The app follows your iPhone's language (Chinese or English); to change it for this app only, go to Settings › Spektra Cam › Language.
@@ -249,8 +249,9 @@ Needs an Apple silicon Mac, Xcode 27.2+, the iOS 27 SDK and Python 3.10+.
 git clone https://github.com/HLyu3/SpektraCam.git
 cd SpektraCam
 
-# Engine: upstream SpektraLab 2.4.3
-git clone --depth 1 --branch spektralab-v2.4.3 https://github.com/JamesQiu2005/SpektraLab.git /tmp/SpektraLab
+# Engine: upstream SpektraLab development line (2.5.0, commit 8c8a880)
+git clone https://github.com/JamesQiu2005/SpektraLab.git /tmp/SpektraLab
+git -C /tmp/SpektraLab checkout 8c8a8802ad4a09e55e679a3f1262ceec449f8ba2
 cp -R /tmp/SpektraLab/engine .
 python3 tools/apply-ios-patch.py engine      # once, on a freshly fetched engine
 

@@ -278,18 +278,103 @@ extension CameraView {
         .accessibilityLabel(model.developPending > 0 ? String(localized: "回到照片墙，冲洗中 \(model.developPending) 张") : String(localized: "回到照片墙"))
     }
 
+    /// Tap = a photo; in 视频模式 (实验性功能) tap = start / stop recording (a red disc, a red square while recording).
     var shutterButton: some View {
-        Button(action: shoot) {
+        Button(action: pressShutter) {
             ZStack {
                 Circle().stroke(Color.labCream, lineWidth: 4).frame(width: 76, height: 76)
-                Circle().fill(Color.labCream).frame(width: 62, height: 62)
-                Circle().fill(Color.labRed).frame(width: 10, height: 10).opacity(noFilm ? 0 : 1)
-                    .scaleEffect(blink ? 0.85 : 1)
+                if recordingSince != nil {
+                    RoundedRectangle(cornerRadius: 8).fill(Color.red).frame(width: 30, height: 30)
+                } else if videoMode {
+                    Circle().fill(Color.red).frame(width: 62, height: 62)
+                } else {
+                    Circle().fill(Color.labCream).frame(width: 62, height: 62)
+                    Circle().fill(Color.labRed).frame(width: 10, height: 10).opacity(noFilm ? 0 : 1)
+                        .scaleEffect(blink ? 0.85 : 1)
+                }
             }
         }
         .buttonStyle(.plain)
         .disabled(!ready)
-        .accessibilityLabel(String(localized: "拍摄"))
+        .overlay(alignment: .top) {
+            if let since = recordingSince {
+                TimelineView(.periodic(from: since, by: 1)) { t in
+                    let s = Int(t.date.timeIntervalSince(since))
+                    Text(String(format: "%d:%02d", s / 60, s % 60))
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color.red, in: Capsule())
+                }
+                .fixedSize()
+                .offset(y: -30)
+            } else if let videoNote {
+                Text(videoNote)
+                    .font(.caption.weight(.semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .fixedSize()
+                    .offset(y: -30)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: videoMode)
+        .animation(.easeOut(duration: 0.2), value: recordingSince)
+        .accessibilityLabel(videoMode ? (recordingSince == nil ? String(localized: "开始录像") : String(localized: "停止录像")) : String(localized: "拍摄"))
+    }
+
+    func pressShutter() {
+        guard ready else { return }
+        if !videoMode { shoot() } else if recordingSince == nil { startVideo() } else { stopVideo() }
+    }
+
+    /// 照片 · 视频, as Camera's mode row (only with 实验性功能 on); locked while recording.
+    @ViewBuilder func modeSwitch(vertical: Bool = false) -> some View {
+        if experimental {
+            let items = [(false, String(localized: "照片")), (true, String(localized: "视频"))]
+            let layout = vertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 22))
+            layout {
+                ForEach(items, id: \.0) { video, title in
+                    Button {
+                        guard videoMode != video else { return }
+                        if haptics { UISelectionFeedbackGenerator().selectionChanged() }
+                        withAnimation(.snappy) { videoMode = video }
+                    } label: {
+                        Text(title)
+                            .font(.system(.footnote, weight: .semibold))
+                            .foregroundStyle(videoMode == video ? Color.labRed : Color.labCream.opacity(0.7))
+                            .frame(minWidth: 44, minHeight: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(videoMode == video ? .isSelected : [])
+                }
+            }
+            .disabled(recordingSince != nil)
+            .opacity(recordingSince != nil ? 0.35 : 1)
+        }
+    }
+
+    func startVideo() {
+        recordingSince = Date()
+        if haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+        // The film's colours only when the viewfinder shows them (a roll loaded and 胶片预览 on).
+        let look = filmLook && !noFilm ? finder.recordingLook() : nil
+        let settings = videoSettings
+        Task {
+            let turn = await camera.recordingTurn()
+            Self.recorder.start(look: look, settings: settings, turn: turn)
+        }
+    }
+
+    func stopVideo() {
+        recordingSince = nil
+        Task {
+            let saved = await Self.recorder.finish()
+            withAnimation { videoNote = saved ? String(localized: "视频已存到“照片”") : String(localized: "视频没有录下来") }
+            try? await Task.sleep(for: .seconds(2.5))
+            withAnimation { videoNote = nil }
+        }
     }
 
     var flipButton: some View {

@@ -1,8 +1,8 @@
 //  Watermark.swift — 水印: marks (PNG logos, or a line of text made into one) laid over the finished picture.
 //  Trimmed from upstream's `Model/Watermark.swift` (2.4.1): the same placement — measured from the nearest corner
 //  in fractions of the picture's SHORT side, so a corner logo sits the same on a portrait and a landscape frame —
-//  and the same drawing order (first = bottom). Not ported: the 底片 stage (a mark the film develops), canvas
-//  gestures (here: corner, margin, size, turn and opacity controls; centre-line guides and snapping, 2026-12-06).
+//  and the same drawing order (first = bottom). 底片 marks (2026-12-20, upstream designed but
+//  had not built it) are burnt into the decoded scene before the engine (`DecodedFrame.burned`), white at +2.5 EV.
 //
 //  The marks live in `<library>/watermarks/<uuid>.png`; a photo's placements are in its recipe (so paste and saved
 //  recipes carry them) and never reach the engine.
@@ -52,6 +52,10 @@ enum Watermark {
         return ctx.makeImage() ?? image
     }
 
+    /// The 成片 marks (over the print) and the 底片 ones (burnt into the scene).
+    nonisolated static func finished(_ marks: [(WatermarkPlacement, CGImage)]) -> [(WatermarkPlacement, CGImage)] { marks.filter { !$0.0.onFilm } }
+    nonisolated static func film(_ marks: [(WatermarkPlacement, CGImage)]) -> [(WatermarkPlacement, CGImage)] { marks.filter { $0.0.onFilm } }
+
     /// A line of text as a white PNG on clear (the mark a phone user can make without a logo file).
     static func textMark(_ text: String) -> Data? {
         let font = UIFont.systemFont(ofSize: 160, weight: .semibold)
@@ -62,6 +66,63 @@ enum Watermark {
         let image = UIGraphicsImageRenderer(size: CGSize(width: ceil(size.width) + 20, height: ceil(size.height) + 20), format: format)
             .image { _ in (text as NSString).draw(at: CGPoint(x: 10, y: 10), withAttributes: attrs) }
         return image.pngData()
+    }
+}
+
+extension DecodedFrame {
+    /// 底片: the marks blended into the scene-linear frame (in place, as `balanced`: the caller owns the decode), each
+    /// drawn only over its own box. The mark's white lands at +2.5 EV over 18 % grey, as upstream's design has it.
+    nonisolated func burned(_ marks: [(WatermarkPlacement, CGImage)]) -> DecodedFrame {
+        guard !marks.isEmpty, width > 0, height > 0 else { return self }
+        let (w, h) = (width, height)
+        let white = Float(0.18 * pow(2, 2.5))
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        pixels.withUnsafeBufferPointer { buf in
+            guard let base = buf.baseAddress else { return }
+            let p = UnsafeMutablePointer(mutating: base)
+            for (m, mark) in marks {
+                let aspect = Double(mark.width) / Double(max(mark.height, 1))
+                let f = m.frame(canvas: CGSize(width: w, height: h), aspect: aspect)
+                let r = max(f.size.width, f.size.height) * 0.75   // covers the box at any turn (√2 / 2 ≈ 0.71)
+                let x0 = max(0, Int(f.center.x - r)), x1 = min(w, Int(f.center.x + r) + 1)
+                let y0 = max(0, Int(f.center.y - r)), y1 = min(h, Int(f.center.y + r) + 1)
+                let bw = x1 - x0, bh = y1 - y0
+                guard bw > 0, bh > 0,
+                      let ctx = CGContext(data: nil, width: bw, height: bh, bitsPerComponent: 8, bytesPerRow: bw * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                      let data = ctx.data else { continue }
+                ctx.interpolationQuality = .high
+                // y down from the box's top-left, as the placement measures.
+                ctx.translateBy(x: 0, y: CGFloat(bh)); ctx.scaleBy(x: 1, y: -1)
+                ctx.setAlpha(CGFloat(min(max(m.opacity, 0), 1)))
+                ctx.translateBy(x: f.center.x - CGFloat(x0), y: f.center.y - CGFloat(y0))
+                ctx.rotate(by: CGFloat(m.rotation * .pi / 180))
+                ctx.scaleBy(x: 1, y: -1)
+                let box = CGRect(x: -f.size.width / 2, y: -f.size.height / 2, width: f.size.width, height: f.size.height)
+                if let fill = m.fill {
+                    ctx.clip(to: box, mask: mark)
+                    ctx.setFillColor(fill == "black" ? CGColor(gray: 0, alpha: 1) : CGColor(gray: 1, alpha: 1))
+                    ctx.fill(box)
+                } else {
+                    ctx.draw(mark, in: box)
+                }
+                let q = data.assumingMemoryBound(to: UInt8.self)
+                func lin(_ v: Float) -> Float { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+                for y in 0..<bh {
+                    for x in 0..<bw {
+                        let k = (y * bw + x) * 4
+                        let a = Float(q[k + 3]) / 255
+                        guard a > 0 else { continue }
+                        let o = ((y0 + y) * w + x0 + x) * 3
+                        for c in 0..<3 {
+                            let v = lin(Float(q[k + c]) / 255 / a) * white
+                            p[o + c] = p[o + c] * (1 - a) + v * a
+                        }
+                    }
+                }
+            }
+        }
+        return self
     }
 }
 
@@ -356,6 +417,11 @@ struct WatermarkPanel: View {
                      range: 0.05...1, rest: 1, text: { String(format: "%.0f%%", $0 * 100) })
         FinishSlider(title: String(localized: "旋转"), value: Binding(get: { p.rotation }, set: { v in var q = p; q.rotation = v.rounded(); update(q) }),
                      range: -180...180, rest: 0, text: { String(format: "%.0f°", $0) })
+        ChipRow(title: String(localized: "冲印"), options: [("", String(localized: "成片")), ("film", String(localized: "底片"))],
+                selected: p.stage ?? "") { st in var q = p; q.stage = st.isEmpty ? nil : st; update(q) }
+        if p.onFilm {
+            Note(String(localized: "底片水印在胶片曝光前就印进画面，会带上这卷胶片的颗粒、光晕和颜色，像拍进去的一样。白色按比中灰亮 2.5 档曝光。"))
+        }
         ChipRow(title: String(localized: "颜色"), options: [("", String(localized: "原样")), ("white", String(localized: "白色")), ("black", String(localized: "黑色"))], selected: p.fill ?? "") { f in
             var q = p; q.fill = f.isEmpty ? nil : f; update(q)
         }

@@ -21,6 +21,8 @@ struct CameraPreview: UIViewRepresentable {
     /// Where controls float over the picture (its own coordinates): no focus, exposure drag or lock starts there, or
     /// the recognizers took the taps meant for the lens stops (2026-12-07).
     var blocked: [CGRect] = []
+    /// 视频: the whole frame inside the box, not cropped to it.
+    var fit = false
 
     final class PreviewView: UIView, UIGestureRecognizerDelegate {
         var blocked: [CGRect] = []
@@ -97,6 +99,7 @@ struct CameraPreview: UIViewRepresentable {
         view.hold = hold
         view.pinch = pinch
         view.blocked = blocked
+        view.preview.videoGravity = fit ? .resizeAspect : .resizeAspectFill
     }
 }
 

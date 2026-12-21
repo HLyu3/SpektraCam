@@ -35,6 +35,44 @@ extension ViewModel {
         neutralNote = String(localized: "已校正：") + SceneBalance.describe(next)
     }
 
+    // MARK: - 修复 (取景 › 修复, `Edit/Repair.swift`)
+
+    /// The spot size for the next tap, a fraction of the shown picture's long edge.
+    static let repairSizeKey = "SpektraLab.repairSize"
+    var repairSize: Double {
+        get { UserDefaults.standard.object(forKey: Self.repairSizeKey) as? Double ?? 0.015 }
+        set { UserDefaults.standard.set(newValue, forKey: Self.repairSizeKey) }
+    }
+
+    var repairRefusal: String? {
+        if recipe.noFilm == true { return String(localized: "无胶片时不能用：先选一款胶片。") }
+        if filmBorderEnabled { return String(localized: "开着片边时不能用：先关掉片边，修好后再打开。") }
+        if originalData == nil { return String(localized: "照片还在载入。") }
+        if (recipe.repairs?.count ?? 0) >= Repairs.maxSpots { return String(localized: "已经到 \(Repairs.maxSpots) 个修复点了。") }
+        return nil
+    }
+
+    /// A tap at `n` (normalised, top-left) of the picture shown: a spot there, its patch chosen on the whole photograph.
+    func addRepair(at n: CGPoint) {
+        if let why = repairRefusal { repairNote = why; pickingRepair = false; return }
+        guard (0...1).contains(n.x), (0...1).contains(n.y), let data = originalData else { repairNote = String(localized: "请点在照片上。"); return }
+        let hint = originalTypeHint, cache = editingPhotoID.map(previewFrameURL)
+        let crop = self.crop ?? FrameCrop(), size = repairSize, others = recipe.repairs ?? []
+        let generation = sourceGeneration
+        Task {
+            guard let spot = try? await Task.detached(priority: .userInitiated, operation: { () throws -> RepairSpot in
+                let whole = try Self.previewFrame(data: data, typeHint: hint, cache: cache)
+                let source = CGSize(width: whole.width, height: whole.height)
+                let p = crop.sourcePoint(shown: n, source: source)
+                let radius = size * crop.shownLongEdge(source: source) / Double(max(whole.width, whole.height))
+                let spot = RepairSpot(centre: MaskPoint(Double(p.x), Double(p.y)), radius: radius)
+                return Repairs.choosingShift(spot, others: others, on: whole)
+            }).value, generation == sourceGeneration else { return }
+            edit { $0.repairs = ($0.repairs ?? []) + [spot] }
+            repairNote = String(localized: "已修复 \(recipe.repairs?.count ?? 0) 处") + (spot.shift == nil ? String(localized: "（附近没找到相似的地方，用周围的颜色填平）") : "")
+        }
+    }
+
     /// Forget the copied look (the wall's banner ✕ and the photo menus' 清除).
     func clearClipboard() {
         clipboardRecipe = nil
@@ -68,6 +106,7 @@ extension ViewModel {
             libraryBusy = String(localized: "正在粘贴配方 \(offset + 1)/\(targets.count)")
             guard let index = library.firstIndex(where: { $0.id == target.id }) else { continue }
             var look = groups.map { normalized(RecipeGroup.merge(recipe, onto: target.recipe, groups: $0)) } ?? recipe
+            look.repairs = target.recipe.repairs
             // A camera shot keeps its own exposure compensation (the viewfinder drag): it belongs to the shot, not the look.
             if target.captured {
                 let key = FilmParam.exposureCompensation.key
@@ -156,7 +195,7 @@ extension ViewModel {
         let data = try await originalData(for: photo)
         let hintID = photo.typeIdentifier
         let photoCrop = photo.crop
-        let sceneGains = recipe.sceneBalance
+        let sceneGains = recipe.sceneBalance, repairs = recipe.repairs
         if recipe.noFilm == true {
             var image = try await Task.detached(priority: .userInitiated) {
                 try Self.plainPicture(data, maxLongEdge: longEdge, crop: photoCrop, space: Layer2Renderer.previewSpace,
@@ -172,7 +211,7 @@ extension ViewModel {
         let decoded = try await Task.detached(priority: .userInitiated) {
             try ImageDecoder.decode(data: data,
                                     maxLongEdge: max(1400, longEdge * 5 / 4),
-                                    typeHint: hintID.flatMap(UTType.init)).applying(photoCrop).balanced(sceneGains)
+                                    typeHint: hintID.flatMap(UTType.init)).healed(repairs).applying(photoCrop).balanced(sceneGains)
         }.value
         lap("decoded \(decoded.width)x\(decoded.height)")
         let sourceAspect = photoCrop == nil ? CGFloat(photo.sourceAspect)
@@ -180,10 +219,10 @@ extension ViewModel {
         let gate = FilmGateCatalog.resolve(selection: recipe.overscanFormat,
                                            imageAspect: sourceAspect)
         let orientation = FilmStripOrientation(rawValue: recipe.stripOrientation) ?? .automatic
-        let framed = recipe.filmBorderEnabled
+        let framed = (recipe.filmBorderEnabled
             ? decoded.centerCropped(toTargetAspect: orientation.targetAspect(for: gate,
                                                                             sourceAspect: sourceAspect))
-            : decoded
+            : decoded).burned(Watermark.film(watermarkShelf.resolved(recipe.watermarks))).exposedLocally(recipe.filmLocals)
         var cameraEV = photo.cameraEV
         if cameraEV == nil, recipe.exposureMethod == "camera" {
             cameraEV = await Task.detached(priority: .userInitiated) {
@@ -223,7 +262,7 @@ extension ViewModel {
             picture = try layer2.image(try layer2.source(bitmap.cgImage), recipe.adjustments ?? Adjustments(),
                                        locals: recipe.finishLocals, space: Layer2Renderer.previewSpace)
         }
-        picture = Watermark.composite(picture, watermarkShelf.resolved(recipe.watermarks))
+        picture = Watermark.composite(picture, Watermark.finished(watermarkShelf.resolved(recipe.watermarks)))
         return longEdge > 900 ? UIImage(cgImage: picture) : LibraryThumbnail.downscale(picture)
     }
 

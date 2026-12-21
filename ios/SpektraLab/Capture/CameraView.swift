@@ -50,6 +50,20 @@ struct CameraView: View {
     @State var pending = 0
     @State var shot = 0
     @State var blink = false
+    /// 视频模式 (实验性功能; each visit starts on photos, as Camera), and when the recording under way started.
+    @AppStorage(Experimental.key) var experimental = false
+    @State var videoMode = false
+    @State var recordingSince: Date?
+    @State var choosingVideo = false
+    @State var videoNote: String?
+    @AppStorage(VideoSettings.sizeKey) var videoSize = VideoSettings.Size.uhd.rawValue
+    @AppStorage(VideoSettings.fpsKey) var videoFPS = 30
+    @AppStorage(VideoSettings.stabilizationKey) var videoStabilization = VideoSettings.Stabilization.standard.rawValue
+    @AppStorage(VideoSettings.codecKey) var videoCodec = VideoSettings.Codec.hevc.rawValue
+    var videoSettings: VideoSettings {
+        VideoSettings(size: videoSize, fps: videoFPS, stabilization: videoStabilization, codec: videoCodec)
+    }
+    static let recorder = FilmVideoRecorder()
     @State var last: UIImage?
     @State var status = CameraController.Status()
     @State var histogram = HistogramFeed()
@@ -80,7 +94,7 @@ struct CameraView: View {
     /// Single-frame RAW refuses any digital zoom: the sensor stays at 1×, the viewfinder is enlarged instead and the
     /// zoom becomes the shot's crop (`addCapturedShot`) — the stops, drag and pinch work as on the other formats.
     var finderZoom: CGFloat {
-        guard chosen == .raw, !front, let l = lensInUse else { return 1 }
+        guard chosen == .raw, !front, !videoMode, let l = lensInUse else { return 1 }
         return CGFloat(max(1, focal / Double(l.millimetres)))
     }
     @State var front = false
@@ -121,8 +135,9 @@ struct CameraView: View {
     @Namespace var shutterSpace
     /// The four manual controls' row, raised inside the viewfinder by 调节 (Camera's ƒ / ⋯ row); a chip there opens its dial.
     @State var paramRow = false
-    /// The landscape camera's roll shelf (right rail) open; put away it leaves the loaded roll and the shutter column.
-    @AppStorage("SpektraLab.cameraShelfOpen") var shelfOpen = true
+    /// The roll shelf open (the phone's bottom panel, the landscape rails). Not kept: every visit starts closed, and a
+    /// kept "open" showed the shelf on the first visit after launch.
+    @State var shelfOpen = false
     @State var proControl: ProControl = .exposure
     @State var focusPoint: CGPoint?
     /// Camera's box: it lands from a little larger, then dims and waits, then goes.
@@ -279,6 +294,19 @@ struct CameraView: View {
             camera.setMode(chosen, mp: chosenMP)
             if ready && !front { lens = nil; aim(focal) }      // RAW snaps to a lens; the others may zoom
         }
+        // 视频模式: the lens's video format, the mic in, the picture whole in the box; and back.
+        .onChange(of: videoMode ? "\(videoSettings)" : "") { _, _ in
+            camera.setVideo(videoMode ? videoSettings : nil)
+            finder.fit = videoMode
+            let on = videoMode
+            Task { await camera.setMicrophone(on) }
+        }
+        // A rate this lens (or size) lacks: the nearest it has.
+        .onChange(of: "\(status.rates4K)|\(status.rates1080)|\(videoSize)") { _, _ in
+            let rates = videoSettings.size == .uhd ? status.rates4K : status.rates1080
+            if !rates.isEmpty, !rates.contains(videoFPS) { videoFPS = rates.contains(30) ? 30 : rates.last! }
+        }
+        .onChange(of: experimental) { _, on in if !on { videoMode = false } }
         .onGeometryChange(for: Bool.self) { $0.size.width < 420 } action: { narrow = $0 }   // 17 Pro 402, 14 Pro 393, SE 375; Pro Max 440
         .frame(maxWidth: LabLayout.isWide(windowSize.width) ? .infinity : nil)
         .background(Color.black.ignoresSafeArea())
@@ -289,7 +317,11 @@ struct CameraView: View {
         .statusBarHidden(active)      // as Camera: the picture, not the clock (the folded Duo's strip too)
         // Built once and kept (`MainTabs`): the camera runs only while the page is up.
         .task(id: active) {
-            guard active else { camera.stop(); level.stop(); irisOpen = false; return }
+            guard active else {
+                if recordingSince != nil { stopVideo() }
+                videoMode = false
+                camera.stop(); level.stop(); irisOpen = false; return
+            }
             // Every visit starts on the back camera (below), so the page's own front state starts over too: kept from the
             // last visit, it showed the front camera's controls over the back camera.
             front = false
@@ -315,6 +347,9 @@ struct CameraView: View {
             let finder = finder
             camera.onFrame = { finder.push($0) }
             camera.onLevels = { finder.meter($0) }
+            let recorder = Self.recorder
+            camera.onVideoSample = { recorder.append(video: $0) }
+            camera.onAudioSample = { recorder.append(audio: $0) }
             problem = await camera.start()
             ready = problem == nil
             withAnimation(.easeInOut(duration: 0.55)) { irisOpen = true }
@@ -469,10 +504,14 @@ struct CameraView: View {
     /// 拍摄格式: this lens's formats at their sizes, beside the shutter.
     // A sheet, not a system menu: a menu showed the titles only, and these choices need their explanation.
     var formatMenu: some View {
-        Button { choosingFormat = true } label: {
+        Button { if videoMode { choosingVideo = true } else { choosingFormat = true } } label: {
             HStack(spacing: 3) {
-                Text(chosen.title).font(.system(.footnote, weight: .heavy))
-                if status.megapixels > 0, chosen != .raw {
+                if videoMode {
+                    Text(videoSettings.label).font(.system(.footnote, design: .monospaced, weight: .heavy))
+                } else {
+                    Text(chosen.title).font(.system(.footnote, weight: .heavy))
+                }
+                if !videoMode, status.megapixels > 0, chosen != .raw {
                     Text("\(status.megapixels)").font(.system(.caption2, design: .monospaced, weight: .semibold)).opacity(0.75)
                 }
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.6)
@@ -483,7 +522,15 @@ struct CameraView: View {
             .labGlassInteractive(in: Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(String(localized: "拍摄格式 \(chosen.title)，\(status.megapixels) MP，点按更改"))
+        .accessibilityLabel(videoMode ? String(localized: "视频格式 \(videoSettings.label)，点按更改")
+                                      : String(localized: "拍摄格式 \(chosen.title)，\(status.megapixels) MP，点按更改"))
+        .disabled(recordingSince != nil)
+        .anchoredPanel(isPresented: $choosingVideo, anchored: LabLayout.isWide(windowSize.width),
+                       arrowEdge: LabLayout.isWide(windowSize.width) ? .leading : .top) {
+            VideoSheet(size: $videoSize, fps: $videoFPS, stabilization: $videoStabilization, codec: $videoCodec,
+                       rates4K: status.rates4K, rates1080: status.rates1080, film: filmLook && !noFilm)
+                .statusBarHidden(true)
+        }
         .anchoredPanel(isPresented: $choosingFormat, anchored: LabLayout.isWide(windowSize.width),
                        arrowEdge: LabLayout.isWide(windowSize.width) ? .leading : .top) {
             FormatSheet(modes: CaptureMode.available(sizes: status.sizes, proRAW: status.proRAW, bayer: status.bayer),
@@ -501,7 +548,6 @@ struct CameraView: View {
 }
 
 
-/// Camera's settings glass comes and goes from the controls: grown from a little smaller and blurred, at the bottom.
 extension CameraView {
     /// The panel slides up from the bottom edge as one piece, glass and all, and back down (the owner, 2026-12-13: the
     /// glass materializing in place read as a jump, "像瞬移").

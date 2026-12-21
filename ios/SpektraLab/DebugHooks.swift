@@ -12,6 +12,8 @@
 //    _EXPORT=<heif|jpeg|tiff16|png> export the open photo to a file, logging estimate vs real size
 //    _LOCAL_CHECK=1        局部 masks (luminance, brush, joined parts) of the open photo as PNGs in tmp/, coverage logged
 //    _LOCAL_DEMO=1         a brush layer on the open photo with the 局部 tool open for 20 s, then removed again
+//    _EDGE_STRIPED=1       film-edge exports render striped (engine patch), to read their memory in the log
+//    _GRID=1               the film grid over every film, each card's mean RGB in the log (changes nothing)
 //    _FILM=<id>  _PAPER=<id>  _GATE=<id>  _BORDER=1  _DATE=1  _EXPOSURE=<ev>  _HISTORY_TO=<step>  _ZOOM=<x>  _IMMERSIVE=1
 
 #if DEBUG
@@ -48,6 +50,7 @@ extension ContentView {
         if test("IMPORT_ONLY") != "1", model.library.indices.contains(index) {
             await model.openLibraryPhoto(model.library[index].id)
         }
+        if test("EDGE_STRIPED") == "1" { ViewModel.edgeStriped = true }
         let environment = testEnvironment
         // LibRaw vs Core Image on the library's RAW photos: frame and exposure (log-average luminance), in the log.
         if let n = environment["SPEKTRAFILM_UI_TEST_LIBRAW_CHECK"].flatMap(Int.init) {
@@ -198,6 +201,7 @@ extension EditorView {
             NSLog("SpektraLab export note: %@ (estimate %@)", model.statusText,
                   model.exportEstimate?.bytes.map { ExportSheet.format(bytes: $0) } ?? "-")
         }
+        if test("GRID") == "1" { await pause(3); model.startFilmGrid() }   // every film's card, mean RGB logged
         if test("LOCAL_CHECK") == "1" { await localCheck() }   // reads the open photo, changes nothing
         if test("LOCAL_DEMO") == "1" {
             // A brush layer with one stroke, the 局部 tool open on it for 20 s (screenshot), then the photo's own layers back.

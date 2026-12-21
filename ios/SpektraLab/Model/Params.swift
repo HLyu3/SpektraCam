@@ -52,6 +52,8 @@ enum FilmParam: String, CaseIterable, Sendable {
     case autoExposure = "auto_exposure"
     case grainAmount = "grain_amount"
     case grainActive = "grain_active"
+    /// 2.5.0: the grain's own blur in film µm (0 = the film's own grain).
+    case grainSoftness = "grain_softness_um"
     case halationAmount = "halation_amount"
     case halationActive = "halation_active"
     case glareAmount = "glare_amount"
@@ -127,6 +129,8 @@ enum ParamCatalog {
         ParamControl(.shadowRoom, String(localized: "阴影提起"), 0...6, in: .placement),
 
         ParamControl(.grainAmount, String(localized: "颗粒"), 0...2, default: 1),
+        ParamControl(.grainSoftness, String(localized: "颗粒柔化"), 0...16,
+                     note: String(localized: "颗粒本身的模糊（胶片上的微米），0 是这款胶片自己的颗粒")),
         ParamControl(.halationAmount, String(localized: "光晕"), 0...4, default: 1),
         ParamControl(.halationScatter, String(localized: "光晕扩散"), default: 1),
         ParamControl(.glareAmount, String(localized: "眩光"), 0...3, default: 1),

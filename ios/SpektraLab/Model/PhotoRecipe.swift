@@ -55,11 +55,16 @@ struct PhotoRecipe: Codable, Equatable, Sendable {
 
     /// The finish pass has something to do: the whole picture's adjustments, or a layer that moves something.
     var finishActive: Bool {
-        adjustments?.isActive == true || (localAdjustments ?? []).contains { !$0.isNeutral }
+        adjustments?.isActive == true || finishLocals.contains { !$0.isNeutral }
     }
-    var finishLocals: [LocalAdjustment] { localAdjustments ?? [] }
+    var finishLocals: [LocalAdjustment] { (localAdjustments ?? []).filter { !$0.onFilm } }
+    /// The 局部 layers exposed on the negative (`DecodedFrame.exposedLocally`).
+    var filmLocals: [LocalAdjustment] { (localAdjustments ?? []).filter { $0.onFilm && $0.exposure != 0 } }
     /// 白平衡 at the decode (`Edit/SceneBalance.swift`): r, g, b gains on the linear frame before the engine. nil = as shot.
     var sceneBalance: [Double]? = nil
+    /// 修复 (`Edit/Repair.swift`): dust spots healed in the photograph before the film. The photo's own, like its crop:
+    /// copying, pasting and saving a look leave them out. nil = none.
+    var repairs: [RepairSpot]? = nil
     /// 自动置位 (the engine's Scene Latitude fit, solved per photo): nil = off, as the Mac app's default (the owner:
     /// the same look as the Mac, sky and all); true = on. Ignored while the manual 场景置位 is on. Not a wire key: a
     /// solve step (`SpektraEngine.solve(placement:)`).

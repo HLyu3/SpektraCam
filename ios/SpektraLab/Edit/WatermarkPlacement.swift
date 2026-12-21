@@ -19,6 +19,11 @@ struct WatermarkPlacement: Codable, Equatable, Hashable, Sendable, Identifiable 
     var opacity = 1.0
     /// nil = the PNG's own colours; "white" / "black" fills the mark's shape.
     var fill: String? = nil
+    /// nil = 成片 (over the finished print); "film" = 底片: burnt into the scene before the film, so the film's grain,
+    /// halation and colour develop it (upstream's 底片 stage, its white at +2.5 EV).
+    var stage: String? = nil
+
+    var onFilm: Bool { stage == "film" }
 
     var corner: DateBackCorner { DateBackCorner(rawValue: anchor) ?? .br }
     var isRight: Bool { corner == .br || corner == .tr }

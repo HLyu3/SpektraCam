@@ -18,6 +18,7 @@ extension ViewModel {
             }
         }
         seedBuiltInCombinations()
+        _ = lutShelf            // hands the LUT list to the Layer 2 pass before anything is drawn
     }
 
     private static let builtInSeededKey = "SpektraLab.builtInCombinations.v1"
@@ -47,7 +48,9 @@ extension ViewModel {
     @discardableResult
     func saveCurrentRecipe(named name: String) -> SavedRecipe {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
-        let saved = SavedRecipe(name: trimmed.isEmpty ? currentLookName : trimmed, recipe: currentRecipe)
+        var look = currentRecipe
+        look.repairs = nil                 // the photo's own specks, not part of the look
+        let saved = SavedRecipe(name: trimmed.isEmpty ? currentLookName : trimmed, recipe: look)
         savedRecipes.insert(saved, at: 0)
         storeSavedRecipes()
         libraryMessage = String(localized: "已存为配方「\(saved.name)」")
@@ -127,6 +130,6 @@ extension ViewModel {
 
     /// Put a saved look on the photo in the editor (undoable; the crop stays the photo's).
     func applySavedRecipe(_ saved: SavedRecipe) {
-        edit { $0 = saved.recipe }
+        edit { r in let spots = r.repairs; r = saved.recipe; r.repairs = spots }
     }
 }

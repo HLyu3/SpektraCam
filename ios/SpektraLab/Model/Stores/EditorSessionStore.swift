@@ -126,6 +126,9 @@ final class EditorSessionStore {
 
     /// The eyedropper is out: the next tap on the picture is a grey to balance on.
     var pickingNeutral = false
+    /// 修复 is placing spots: each tap on the picture heals a speck there.
+    var pickingRepair = false
+    var repairNote: String?
 
     /// What the last pick did, or why it could not.
     var neutralNote: String?

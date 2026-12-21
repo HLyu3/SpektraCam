@@ -3,6 +3,7 @@
 
 import CoreGraphics
 import Foundation
+import Metal
 
 nonisolated(unsafe) var failures = 0
 nonisolated(unsafe) var checks = 0
@@ -356,5 +357,115 @@ func gateTests() {
     expect(near(Double(FilmStripOrientation.horizontal.targetAspect(for: g, sourceAspect: 0.7)), Double(g.aspect)), "horizontal lies down")
 }
 gateTests()
+
+// 3D LUTs (upstream 2.5.0): a .cube read as hostile input, and the LUT variant of the Layer 2 kernel on this Mac's GPU.
+func lutTests() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("spektra-lut-test", isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    func cube(_ name: String, _ text: String) throws -> URL {
+        let url = dir.appendingPathComponent(name); try text.write(to: url, atomically: true, encoding: .utf8); return url
+    }
+    func rows(_ n: Int, _ f: (Double, Double, Double) -> (Double, Double, Double)) -> String {
+        var s = "TITLE \"t\"\r\n# comment\nLUT_3D_SIZE \(n)\n"
+        for b in 0..<n { for g in 0..<n { for r in 0..<n {
+            let o = f(Double(r) / Double(n - 1), Double(g) / Double(n - 1), Double(b) / Double(n - 1))
+            s += "\(o.0) \(o.1) \(o.2)\n"
+        } } }
+        return s
+    }
+    let identity = try CubeParser.parse(contentsOf: try cube("id.cube", rows(17) { ($0, $1, $2) }))
+    let invert = try CubeParser.parse(contentsOf: try cube("inv.cube", rows(9) { (1 - $0, 1 - $1, 1 - $2) }))
+    expect(identity.size == 17 && invert.size == 9, "cube sizes read")
+    expect(CubeLUT.read(identity.normalisedBytes, expecting: identity.id) == identity, "the managed copy reads back")
+    expect((try? CubeParser.parse(contentsOf: try cube("short.cube", "LUT_3D_SIZE 2\n0 0 0\n"))) == nil, "an incomplete table is refused")
+    expect((try? CubeParser.parse(contentsOf: try cube("1d.cube", "LUT_1D_SIZE 2\n0 0 0\n1 1 1\n"))) == nil, "a 1D table is refused")
+    expect((try? CubeParser.parse(contentsOf: try cube("nan.cube", rows(2) { _, _, _ in (.nan, 0, 0) }))) == nil, "NaN is refused")
+
+    guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { print("lut: no GPU, skipped"); return }
+    let library = try Layer2Kernel.library(device, lut: true)
+    let pipeline = try device.makeComputePipelineState(function: library.makeFunction(name: "spkLayer2")!)
+    let curves = CurveSet().tables()
+    func run(_ table: CubeLUT, _ encoding: LUTEncoding, _ px: [UInt16]) -> [UInt16] {
+        let registry = LUTRegistry()
+        let id = registry.register(table, encoding: encoding)
+        var a = Adjustments(); a.lut = LUTReference(id: id, name: "t")
+        let pass = Layer2LUTPass.resolve(a, device: device, registry: registry, cache: LUTTableCache())!
+        let buf = device.makeBuffer(bytes: px, length: px.count * 2, options: .storageModeShared)!
+        let cb = device.makeBuffer(bytes: curves, length: curves.count * 4, options: .storageModeShared)!
+        var u = Adjustments().uniforms()
+        struct Size { var width: UInt32; var height: UInt32; var stride: UInt32; var applies: UInt32 }
+        var size = Size(width: UInt32(px.count / 4), height: 1, stride: 1, applies: 1)
+        let commands = queue.makeCommandBuffer()!, e = commands.makeComputeCommandEncoder()!
+        e.setComputePipelineState(pipeline)
+        e.setBuffer(buf, offset: 0, index: 0); e.setBuffer(buf, offset: 0, index: 1)
+        e.setBytes(&u, length: MemoryLayout<Layer2Uniforms>.stride, index: 2)
+        e.setBuffer(cb, offset: 0, index: 3)
+        e.setBytes(&size, length: MemoryLayout<Size>.stride, index: 4)
+        pass.bind(e, at: 14)
+        e.dispatchThreads(MTLSize(width: px.count / 4, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
+        e.endEncoding(); commands.commit(); commands.waitUntilCompleted()
+        return Array(UnsafeBufferPointer(start: buf.contents().assumingMemoryBound(to: UInt16.self), count: px.count))
+    }
+    let px: [UInt16] = [0, 0, 0, 0, 65535, 65535, 65535, 0, 30000, 12000, 50000, 0, 65535, 0, 0, 0]
+    for e in LUTEncoding.allCases {
+        let out = run(identity, e, px)
+        let worst = zip(out, px).enumerated().filter { $0.offset % 4 != 3 }.map { abs(Int($0.element.0) - Int($0.element.1)) }.max() ?? 0
+        expect(worst <= 40, "an identity LUT leaves the picture (\(e.rawValue), worst \(worst) of 65535)")
+    }
+    let inv = run(invert, .displayP3, px)
+    expect(inv[0] > 65000 && inv[4] < 500 && abs(Int(inv[8]) - (65535 - 30000)) < 300, "an inverting LUT inverts (Display P3)")
+}
+try lutTests()
+
+// 底片 watermarks: a placement saved before the field reads as 成片; one on the film keeps its stage.
+func watermarkStageTests() throws {
+    let old = try decode(WatermarkPlacement.self, #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","mark":"6F9619FF-8B86-D011-B42D-00C04FC964FE","anchor":"br","dx":0.2,"dy":0.1,"size":0.3,"rotation":0,"opacity":1}"#)
+    expect(old.stage == nil && !old.onFilm, "an old placement is 成片")
+    var film = WatermarkPlacement(mark: UUID()); film.stage = "film"
+    expect(try roundTrip(film).onFilm, "a 底片 placement keeps its stage")
+}
+try watermarkStageTests()
+
+// 局部 › 天空: blue and white sky from the top in, not the grass, not a white wall below the horizon.
+func skyTests() {
+    let w = 200, h = 150
+    var px = [UInt8](repeating: 255, count: w * h * 4)
+    func put(_ x: Int, _ y: Int, _ c: (Double, Double, Double)) {
+        let i = (y * w + x) * 4; px[i] = UInt8(c.0 * 255); px[i + 1] = UInt8(c.1 * 255); px[i + 2] = UInt8(c.2 * 255)
+    }
+    for y in 0..<h { for x in 0..<w {
+        if y < 60 { put(x, y, x < 120 ? (0.45 + Double(y) / 600, 0.65, 0.95) : (0.85, 0.86, 0.88)) }   // blue, then overcast
+        else if y >= 100, x >= 80, x < 140 { put(x, y, (0.92, 0.92, 0.92)) }                          // a white wall
+        else { put(x, y, (0.25, 0.5, 0.15)) }                                                         // grass
+    } }
+    let m = SkyMask.find(rgba: px, width: w, height: h)
+    func mean(_ ys: Range<Int>, _ xs: Range<Int>) -> Float {
+        var s: Float = 0; for y in ys { for x in xs { s += m[y * w + x] } }; return s / Float(ys.count * xs.count)
+    }
+    expect(mean(5..<50, 5..<110) > 0.95, "blue sky is sky (\(mean(5..<50, 5..<110)))")
+    expect(mean(5..<50, 130..<195) > 0.95, "white overcast sky is sky")
+    expect(mean(75..<95, 5..<195) < 0.05, "grass is not sky")
+    expect(mean(110..<145, 90..<130) < 0.05, "a white wall below the horizon is not sky")
+}
+skyTests()
+
+// 修复: a dark speck on a smooth ramp is healed back to the ramp; an old recipe without repairs still reads.
+func repairTests() throws {
+    let w = 120, h = 80
+    var px = [Float](repeating: 0, count: w * h * 3)
+    func ramp(_ x: Int, _ y: Int) -> Float { 0.2 + 0.3 * Float(x) / Float(w) + 0.05 * Float(y) / Float(h) }
+    for y in 0..<h { for x in 0..<w { for c in 0..<3 { px[(y * w + x) * 3 + c] = ramp(x, y) } } }
+    for y in 38...42 { for x in 58...62 { for c in 0..<3 { px[(y * w + x) * 3 + c] = 0.01 } } }   // the speck
+    let spot = RepairSpot(centre: MaskPoint(60.5 / Double(w), 40.5 / Double(h)), radius: 5.0 / Double(w))
+    let ask = Repairs.ask([spot], width: w, height: h)
+    px.withUnsafeMutableBufferPointer { _ = RepairPass.heal(ask, into: $0.baseAddress!, width: w, height: h, channels: 3) }
+    var worst: Float = 0
+    for y in 36...44 { for x in 56...64 { worst = max(worst, abs(px[(y * w + x) * 3] - ramp(x, y)) / ramp(x, y)) } }
+    expect(worst < 0.03, "the speck is healed into the ramp (worst \(worst))")
+    var r = try decode(PhotoRecipe.self, oldRecipeJSON); r.repairs = [spot]
+    expect(try roundTrip(r).repairs == [spot], "repairs survive the recipe JSON")
+    expect(try decode(PhotoRecipe.self, oldRecipeJSON).repairs == nil, "an old recipe has no repairs")
+}
+try repairTests()
 print(failures == 0 ? "core logic: \(checks) checks passed" : "core logic: \(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

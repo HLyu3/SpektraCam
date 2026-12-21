@@ -12,6 +12,7 @@ extension LocalAdjustment.Kind {
         case .person: String(localized: "人物")
         case .brush: String(localized: "画笔")
         case .luminance: String(localized: "亮度")
+        case .sky: String(localized: "天空")
         }
     }
 
@@ -23,6 +24,7 @@ extension LocalAdjustment.Kind {
         case .person: "person.fill"
         case .brush: "paintbrush.pointed"
         case .luminance: "sun.max"
+        case .sky: "cloud.sun"
         }
     }
 
@@ -33,6 +35,7 @@ extension LocalAdjustment.Kind {
         case .subject: String(localized: "自动找出照片里的主体（人、动物、物件）。打开「反向」就是只调背景。")
         case .person: String(localized: "自动找出照片里的人，连头发边缘。打开「反向」就是只调人以外的部分。")
         case .brush: String(localized: "用手指在照片上涂出要调的地方，切到「擦」擦掉。放大时不能涂，先缩回整张。")
+        case .sky: String(localized: "自动找出从照片顶边连过来的亮而不偏暖的区域：蓝天、阴天的白天空。夕阳染红的天、只从树叶缝里露出的天找不全，可以再「相加」一个渐变或画笔补上。")
         case .luminance: String(localized: "选出照片里亮度在这个范围的地方。默认是最亮的部分，常常就是天空；再「交集」一个渐变，就只剩上方的天空。")
         }
     }
@@ -92,7 +95,15 @@ struct LocalPanel: View {
                 let i = min(model.selectedLocalPart, c.mask.count - 1)
                 partsRow(c, selected: i)
                 partControls(c, i)
-                ForEach(Array(LocalAdjustment.controls.enumerated()), id: \.offset) { _, control in
+                Picker(String(localized: "作用在"), selection: Binding(get: { c.onFilm }, set: { v in var q = c; q.stage = v ? "film" : nil; update(q) })) {
+                    Text(String(localized: "成片（后期）")).tag(false)
+                    Text(String(localized: "底片（曝光前）")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                if c.onFilm {
+                    Note(String(localized: "像拍摄时遮挡或加光：只用曝光，在胶片曝光前作用到场景上，颗粒、宽容度和高光滚降都由胶片来冲。主体、人物选区在这里不起作用。"))
+                }
+                ForEach(Array(LocalAdjustment.controls.enumerated()).filter { !c.onFilm || $0.offset == 0 }, id: \.offset) { _, control in
                     let (path, title, range, step) = control
                     FinishSlider(title: title, value: Binding(get: { c[keyPath: path] }, set: { v in
                         var q = c; q[keyPath: path] = (v / step).rounded() * step; update(q)
@@ -294,7 +305,7 @@ struct LocalOverlay: View {
                 case .linear: linear(l, i, shown)
                 case .radial: radial(l, i, shown)
                 case .brush: brush(l, i, shown)
-                case .subject, .person, .luminance: EmptyView()
+                case .subject, .person, .luminance, .sky: EmptyView()
                 }
             }
         }

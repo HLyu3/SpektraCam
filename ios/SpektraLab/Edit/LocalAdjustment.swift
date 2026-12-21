@@ -10,7 +10,7 @@ import Foundation
 struct LocalAdjustment: Codable, Equatable, Hashable, Sendable, Identifiable {
     /// subject / person: a mask Vision finds in the picture itself (`SubjectMasks`); brush: strokes painted on the
     /// picture; luminance: the picture's own brightness between two levels.
-    enum Kind: String, Codable, Sendable, CaseIterable { case linear, radial, subject, person, brush, luminance }
+    enum Kind: String, Codable, Sendable, CaseIterable { case linear, radial, subject, person, brush, luminance, sky }
     /// How a part joins what the parts before it select.
     enum Combine: String, Codable, Sendable, CaseIterable { case add, subtract, intersect }
 
@@ -30,6 +30,10 @@ struct LocalAdjustment: Codable, Equatable, Hashable, Sendable, Identifiable {
     var lumLow: Double? = nil, lumHigh: Double? = nil, lumSoft: Double? = nil
     /// The parts after the layer's own shape.
     var parts: [MaskPart]? = nil
+    /// nil = 成片 (a 后期 layer over the print); "film" = 底片: only its exposure, on the scene before the film — dodging
+    /// and burning in the camera (upstream 2.5.0's scene layers, `Edit/SceneLayers.swift`).
+    var stage: String? = nil
+    var onFilm: Bool { stage == "film" }
 
     static let maxPerPhoto = 4
     static let maxParts = 4
@@ -100,7 +104,7 @@ struct MaskPart: Codable, Equatable, Hashable, Sendable {
     }
 
     /// Parts whose coverage is a texture the blend samples (found by Vision, or painted).
-    var usesTexture: Bool { kind == .subject || kind == .person || kind == .brush }
+    var usesTexture: Bool { kind == .subject || kind == .person || kind == .brush || kind == .sky }
 
     /// Coverage of a part from the product forms, `m` what the parts before it select and `c` this part's own.
     static func join(_ m: Double, _ c: Double, _ combine: LocalAdjustment.Combine) -> Double {

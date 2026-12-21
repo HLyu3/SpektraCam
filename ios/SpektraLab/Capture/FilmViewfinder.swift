@@ -49,7 +49,25 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
             f.setValue(CGColorSpace(name: CGColorSpace.sRGB), forKey: "inputColorSpace")
             filter = f
         }
-        lock.lock(); cube = filter; lock.unlock()
+        lock.lock(); cube = filter; cubeData = data.map { ($0, size) }; lock.unlock()
+    }
+
+    private var cubeData: (Data, Int)?
+
+    /// What a recorded frame goes through (`FilmVideoRecorder`): the roll's cube and the viewfinder's exposure, as the
+    /// film view draws them. Its own filter: it runs on the video queue while `draw` runs on the main one. nil = no film.
+    func recordingLook() -> ((CIImage) -> CIImage)? {
+        guard !plain, let (data, size) = lock.withLock({ cubeData }), let f = CIFilter(name: "CIColorCubeWithColorSpace") else { return nil }
+        f.setValue(size, forKey: "inputCubeDimension")
+        f.setValue(data, forKey: "inputCubeData")
+        f.setValue(CGColorSpace(name: CGColorSpace.sRGB), forKey: "inputColorSpace")
+        nonisolated(unsafe) let filter = f
+        return { [weak self] image in
+            let ev = self?.lock.withLock { self?.shownEV ?? 0 } ?? 0
+            let exposed = abs(ev) > 0.02 ? image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) : image
+            filter.setValue(exposed, forKey: kCIInputImageKey)
+            return filter.outputImage ?? exposed
+        }
     }
 
     /// The meter the roll's develop uses (`PhotoRecipe.exposureMethod`) and the exposure dragged in the viewfinder:
@@ -78,6 +96,8 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
     /// Draw the frames as they are, no film (the front camera's 实景: the system preview layer drew its square
     /// sensor squashed; these frames are right).
     var plain = false
+    /// 视频: the whole 16:9 frame inside the box (black bars), as the preview layer's resizeAspect.
+    var fit = false
 
     func draw(in view: MTKView) {
         lock.lock(); let image = frame; let cube = plain ? nil : cube; let frozen = frozen && !sharpHold; let clearsAt = clearsAt
@@ -90,13 +110,14 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
               let drawable = view.currentDrawable, let commands = queue.makeCommandBuffer() else { return }
         // Fill the view (as the preview layer's resizeAspectFill does), then the film's colours.
         let target = CGSize(width: view.drawableSize.width, height: view.drawableSize.height)
-        let k = max(target.width / image.extent.width, target.height / image.extent.height)
+        let k = (fit ? min : max)(target.width / image.extent.width, target.height / image.extent.height)
         var scaled = image.transformed(by: CGAffineTransform(scaleX: k, y: k))
         scaled = scaled.transformed(by: CGAffineTransform(translationX: (target.width - scaled.extent.width) / 2 - scaled.extent.minX,
                                                           y: (target.height - scaled.extent.height) / 2 - scaled.extent.minY))
         if cube != nil, abs(ev) > 0.02 { scaled = scaled.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) }
         cube?.setValue(scaled, forKey: kCIInputImageKey)
         guard var out = cube.map({ $0.outputImage }) ?? scaled else { return }
+        if fit { out = out.composited(over: CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: target))) }
         if sigma > 0.5 {
             out = out.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: CGRect(origin: .zero, size: target))
         }

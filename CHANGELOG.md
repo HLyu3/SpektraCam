@@ -3,6 +3,30 @@
 每个版本更新了什么。安装和下载见 [README](README.md) 与 [Releases](../../releases)。
 What changed in each version. See the [README](README.en.md) and [Releases](../../releases) to install.
 
+## 2.2.4（Build 23）· 2026-12-21
+
+这一版换上了上游最新的开发版引擎，加了一批后期工具，还有一个默认关闭的「实验性功能」开关。
+- **引擎更新**：用上游 SpektraLab 最新开发版引擎（2.5.0 开发线，上游还没正式发布）。新增「颗粒柔化」（调整 › 效果），导出全尺寸时看得出来。
+- **LUT**（后期 › LUT）：导入 .cube 文件，可以调强度、选输入编码。
+- **后期预设**（后期 › 预设）：把光线、曲线、色彩、LUT 存成预设，套到别的照片时只换这几组。
+- **修复**（取景 › 修复）：点照片上的灰尘、污点，从旁边相似的地方补上，再过胶片；修复点跟着原图，改裁剪也不会跑；复制配方不带修复。开着片边或无胶片时不能用。
+- **局部调整**：新增「天空」选区；每个局部可以选作用在「底片」（曝光前，只调曝光，颗粒照常由胶片冲出来）。
+- **水印**：新增「冲印：底片」，水印在曝光前印进画面，带上颗粒、光晕和胶片的颜色。
+- **导出**：可以写入打印分辨率（150 / 240 / 300 / 360 ppi）；HDR 增益图改成原图一半大小，更细。
+- **实验性功能**（设置 › 通用，默认关闭）：打开后相机多出「照片 · 视频」切换，可选 4K / 1080p、24–60 fps、防抖、HEVC / H.264，录像带胶卷的颜色和曝光（没有颗粒），第一次录像会要麦克风权限；并显示新引擎新加的 92 款胶片。还没做完，可能不稳定。
+- 修复：编辑页点照片放大再收回后照片被拉扁；挑胶片时卡顿；相机的胶卷架每次打开都从收起开始；单帧 RAW 切焦段时不再闪出错位的画面。
+
+This release moves to upstream's newest development engine, adds a set of finishing tools, and an Experimental features switch that is off by default.
+- **Engine**: upstream SpektraLab's newest development engine (the 2.5.0 line, not released upstream yet). New **Grain softness** (Develop › Effects), visible at full export size.
+- **LUTs** (Finish › LUT): import .cube files, with intensity and input encoding.
+- **Finish presets** (Finish › Presets): save light, curves, colour and LUT as a preset; applying one changes only those groups.
+- **Repair** (Frame › Repair): tap dust and specks to heal them from nearby before the film; the spots stay with the original through crops and are left out of copied recipes. Not with the film edge or No film.
+- **Local adjustments**: a new **Sky** mask; any layer can act on the **negative** (before the exposure: exposure only, the film still makes the grain).
+- **Watermarks**: new **Print: negative** — the mark is exposed into the picture, so it takes the grain, halation and the film's colour.
+- **Export**: a print resolution tag (150 / 240 / 300 / 360 ppi); the HDR gain map at half the picture's size, finer than before.
+- **Experimental features** (Settings › General, off by default): adds a Photo · Video switch to the camera (4K / 1080p, 24–60 fps, stabilisation, HEVC / H.264; video takes the roll's colours and exposure, no grain; asks for the microphone the first time) and shows the 92 films the new engine added. Unfinished and may be unstable.
+- Fixes: the picture squeezed after tapping to enlarge it in the editor; the film picker stuttering; the camera's roll shelf now starts closed on each visit; single-frame RAW no longer flashes a misplaced frame when changing stops.
+
 ## 2.2.3（Build 22）· 2026-12-11
 
 这一版是全面检查后的修复，重点是不丢照片、不闪退。

@@ -1,0 +1,141 @@
+diff -ru a/src/pipeline/overscan.cpp b/src/pipeline/overscan.cpp
+--- a/src/pipeline/overscan.cpp	2026-12-18 07:55:19
++++ b/src/pipeline/overscan.cpp	2026-12-20 03:21:15
+@@ -979,10 +979,8 @@
+                 "sets its own holes (overscan_format = '" + o.format + "')";
+         return false;
+     }
+-    if (params_.settings.striped) {
+-        error = "overscan: not supported by the striped executor yet (RFC-032 §27); render with striped = false";
+-        return false;
+-    }
++    // iOS: the striped executor runs the film edge too (whole-frame stage; the two per-pixel edge nodes below take
++    // the band's row offset).
+     // The frame is the gate: its long edge is the format's, and its shape has
+     // to be the gate's, either way up. Any other shape was laid out as if it
+     // were, and the picture was cut by the film's width.
+@@ -3264,13 +3262,15 @@
+ 
+ bool Pipeline::node_overscan_film_present(const Image& in, Image& out, std::string& error) {
+     if (!overscan_wanted()) { out = in; return true; }
+-    if (!overscan_.valid || in.w != overscan_.canvas_w || in.h != overscan_.canvas_h) {
++    const uint32_t plane_h = strip_plane_h_ ? strip_plane_h_ : in.h;    // iOS: a band of the canvas when striped
++    if (!overscan_.valid || in.w != overscan_.canvas_w || plane_h != overscan_.canvas_h || band_row0_ + in.h > plane_h) {
+         error = "overscan: the negative does not match this pipeline's overscan layout";
+         return false;
+     }
+     Timer t(this, "printing.overscan.film_present");
+     std::vector<float> P;
+     overscan_params_block(P);
++    P[P_CV] -= float(double(band_row0_) * overscan_.px);   // iOS: rows from the band's first, not the canvas's
+     gpu::BufferRef pb = gpu_->upload(P.data(), P.size() * sizeof(float), error);
+     if (!pb || !alloc_like(in, out, error)) return false;
+     const uint32_t n[1] = {uint32_t(in.pixels())};
+@@ -3282,13 +3282,15 @@
+ 
+ bool Pipeline::node_overscan_light(const Image& in, Image& out, std::string& error) {
+     if (!overscan_wanted()) { out = in; return true; }
+-    if (!overscan_.valid || in.w != overscan_.canvas_w || in.h != overscan_.canvas_h) {
++    const uint32_t plane_h = strip_plane_h_ ? strip_plane_h_ : in.h;    // iOS: a band of the canvas when striped
++    if (!overscan_.valid || in.w != overscan_.canvas_w || plane_h != overscan_.canvas_h || band_row0_ + in.h > plane_h) {
+         error = "overscan: the print does not match this pipeline's overscan layout";
+         return false;
+     }
+     Timer t(this, "printing.overscan.light");
+     std::vector<float> P;
+     overscan_params_block(P);
++    P[P_CV] -= float(double(band_row0_) * overscan_.px);   // iOS: rows from the band's first, not the canvas's
+     gpu::BufferRef pb = gpu_->upload(P.data(), P.size() * sizeof(float), error);
+     if (!pb || !alloc_like(in, out, error)) return false;
+     const uint32_t n[1] = {uint32_t(in.pixels())};
+diff -ru a/src/pipeline/pipeline.cpp b/src/pipeline/pipeline.cpp
+--- a/src/pipeline/pipeline.cpp	2026-12-18 07:55:19
++++ b/src/pipeline/pipeline.cpp	2026-12-20 03:21:15
+@@ -2609,12 +2609,28 @@
+         halation.scatter_spatial_scale = 1.0;
+         for (int c = 0; c < 3; ++c) halation.halation_strength[c] *= 0.02;
+         Image factory;
+-        if (!node_halation(factory_exposure_, factory, error)) return false;
++        if (strip_plane_h_ == 0) {
++            if (!node_halation(factory_exposure_, factory, error)) return false;
++        } else {
++            // iOS, striped: the lettering's halo over the whole canvas once (its blur crosses bands), then this
++            // band's rows of it. Kept until the striped film run ends (`run_film_striped`).
++            if (!factory_halated_.buf && !node_halation(factory_exposure_, factory_halated_, error)) return false;
++            if (factory_halated_.w != cur.w || band_row0_ + cur.h > factory_halated_.h) {
++                error = "overscan: the edge lettering does not match the band";
++                return false;
++            }
++            factory.w = cur.w; factory.h = cur.h; factory.c = factory_halated_.c;
++            factory.buf = gpu_->alloc(factory.bytes(), error);
++            if (!factory.buf) return false;
++            const size_t row = size_t(factory.w) * factory.c * sizeof(float);
++            if (!gpu_->copy(factory.buf.get(), 0, factory_halated_.buf.get(), size_t(band_row0_) * row,
++                            size_t(cur.h) * row, error)) return false;
++        }
+         const double one[3] = {1, 1, 1};
+         if (!blur_.lincomb(cur, factory, one, one, next, error)) return false;
+         cur = next;
+     }
+-    factory_exposure_ = Image{};
++    if (strip_plane_h_ == 0) factory_exposure_ = Image{};
+ 
+     out = in;
+     out.cur = cur;
+@@ -2917,8 +2933,15 @@
+         report.stages.push_back(std::move(entry));
+     }
+ 
++    // iOS: the film edge (`film_overscan`, a whole-frame stage) grows the plane into the canvas; the band-able
++    // runs after it are planned over the canvas, not the frame the walk began with.
++    std::vector<StripSpan> spans = plan;
+     size_t i = 0;
+     while (i < count) {
++        if (chain.cur.buf && (spans.empty() || spans.back().y0 + spans.back().rows != chain.cur.h)) {
++            spans = strip_plan(chain.cur.h);
++            report.plan = spans;
++        }
+         if (band_able[i]) {
+             size_t j = i;
+             uint32_t halo = 0;
+@@ -2943,7 +2966,7 @@
+             // also the extra plane §4.4's nine-plane table does not know about.
+             const uint32_t frame_h = chain.cur.h;
+             Chain plane_out;
+-            for (const StripSpan& span : plan) {
++            for (const StripSpan& span : spans) {
+                 BandRead read;
+                 Chain band_in;
+                 if (!band_from(chain.cur, span, halo, read, band_in.cur, error)) return false;
+@@ -3087,7 +3110,9 @@
+     Progress::StripRun report;
+     report.stage = "film";
+     report.plan = strip_plan(cur.h);
+-    if (!run_stages_striped(kFilmStages, kFilmStageCount, chain, report.plan, report, error)) {
++    struct Cleanup { Image& a; Image& b; ~Cleanup() { a = Image{}; b = Image{}; } } cleanup{factory_exposure_, factory_halated_};
++    const std::vector<StripSpan> plan = report.plan;
++    if (!run_stages_striped(kFilmStages, kFilmStageCount, chain, plan, report, error)) {
+         return false;
+     }
+     if (progress_) progress_->strips.push_back(std::move(report));
+@@ -3169,7 +3194,8 @@
+     Progress::StripRun report;
+     report.stage = "print";
+     report.plan = strip_plan(cmy.h);
+-    const bool ok = run_stages_striped(kPrintStages, kPrintStageCount, chain, report.plan, report,
++    const std::vector<StripSpan> plan = report.plan;
++    const bool ok = run_stages_striped(kPrintStages, kPrintStageCount, chain, plan, report,
+                                        error);
+     release_contrast_mask();
+     if (!ok) return false;
+diff -ru a/src/pipeline/pipeline.hpp b/src/pipeline/pipeline.hpp
+--- a/src/pipeline/pipeline.hpp	2026-12-18 07:55:19
++++ b/src/pipeline/pipeline.hpp	2026-12-20 03:21:15
+@@ -1022,6 +1022,7 @@
+     // RFC-032 §27: kept across a reprint of the cached negative, which the
+     // print side's no-film mask must match pixel for pixel.
+     Image factory_exposure_; // only alive from mark rasterization through film_blurs
++    Image factory_halated_;  // iOS striped: the lettering's halo over the whole canvas, sliced per band
+     OverscanLayout overscan_;
+     double frame_w_mm_ = 0.0, frame_h_mm_ = 0.0;
+ 

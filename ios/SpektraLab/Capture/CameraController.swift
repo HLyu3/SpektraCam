@@ -69,6 +69,9 @@ final class CameraController: NSObject, @unchecked Sendable {
         /// iPhone Duo open and held upright. Portrait on a phone, the folded Duo and the open Duo held sideways — the
         /// camera sits on one half, held upright then (Camera shows a 3:4 box there).
         var framesLandscape = false
+        /// 视频: the frame rates this lens records at 4K and at 1080p.
+        var rates4K: [Int] = []
+        var rates1080: [Int] = []
     }
 
     let session = AVCaptureSession()
@@ -85,6 +88,12 @@ final class CameraController: NSObject, @unchecked Sendable {
     var onFrame: ((CVPixelBuffer) -> Void)?
     /// The same samples as `onHistogram`, as 256 luma counts (on the video queue): the film viewfinder meters them.
     var onLevels: (([Int]) -> Void)?
+    /// Every video sample (on the video queue) and, while the microphone is on, every audio one: the film video
+    /// recorder takes them (视频模式, an experimental feature).
+    var onVideoSample: ((CMSampleBuffer) -> Void)?
+    var onAudioSample: ((CMSampleBuffer) -> Void)?
+    private let audio = AVCaptureAudioDataOutput()
+    private var micInput: AVCaptureDeviceInput?
     /// The size to shoot, in MP as named (12, 24, 48); 0 or a size the lens lacks takes its largest.
     var preferredMP = 0
 
@@ -178,6 +187,34 @@ final class CameraController: NSObject, @unchecked Sendable {
         queue.async { if self.session.isRunning { self.session.stopRunning() } }
     }
 
+    /// The microphone into the session for 视频模式, and out again after: kept out while shooting stills so the app never
+    /// holds the mic (the orange dot) for nothing. Asks for access the first time; without it the video is silent.
+    func setMicrophone(_ on: Bool) async {
+        if on, AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+            _ = await AVCaptureDevice.requestAccess(for: .audio)
+        }
+        let allowed = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            queue.async {
+                self.session.beginConfiguration()
+                defer { self.session.commitConfiguration(); done.resume() }
+                if on, allowed, self.micInput == nil, let mic = AVCaptureDevice.default(for: .audio),
+                   let input = try? AVCaptureDeviceInput(device: mic), self.session.canAddInput(input) {
+                    self.session.addInput(input)
+                    self.micInput = input
+                    if !self.session.outputs.contains(self.audio), self.session.canAddOutput(self.audio) {
+                        self.audio.setSampleBufferDelegate(self, queue: self.audioQueue)
+                        self.session.addOutput(self.audio)
+                    }
+                } else if !on, let input = self.micInput {
+                    self.session.removeInput(input)
+                    self.micInput = nil
+                }
+            }
+        }
+    }
+    private let audioQueue = DispatchQueue(label: "SpektraLab.camera.audio")
+
     /// `zoom` is the lens's digital zoom (1 = its own field of view), set once the lens is in.
     /// `ready` runs on the main queue once the lens is in (or at once when it has to wait for a shot to land).
     func use(_ device: AVCaptureDevice, zoom: Double = 1, ready: (@MainActor @Sendable () -> Void)? = nil) {
@@ -236,7 +273,7 @@ final class CameraController: NSObject, @unchecked Sendable {
             // Not while another lens waits for a shot to land: that lens's zoom is set when it comes in.
             if self.waitingLens != nil { self.waitingLens?.1 = zoom; return }
             self.askedZoom = zoom
-            guard self.format != .raw || !self.bayerSupported,      // Bayer RAW refuses any zoom (see applyZoom)
+            guard self.format != .raw || !self.bayerSupported || self.videoSettings != nil,   // Bayer RAW refuses any zoom (see applyZoom)
                   let d = self.input?.device, (try? d.lockForConfiguration()) != nil else { return }
             let z = min(max(CGFloat(zoom), d.minAvailableVideoZoomFactor), d.maxAvailableVideoZoomFactor)
             d.ramp(toVideoZoomFactor: z, withRate: rate)   // rate = doublings a second: 3 → 1 → 1.59× in about 0.2 s
@@ -253,13 +290,13 @@ final class CameraController: NSObject, @unchecked Sendable {
 
     /// Bayer RAW refuses any digital zoom (an ObjC exception), and setting 1× just before the shot
     /// caught the sensor still in its 2× read-out: the CFA shifted, the file came out purple. So under
-    /// RAW the lens stays at 1× (the page offers only the lenses' own lengths there).
-    /// The zoom asked for: under Bayer RAW the sensor stays at 1× and this becomes the shot's crop.
+    /// RAW the lens stays at 1×; the page enlarges its picture instead, and the zoom asked for (`askedZoom`)
+    /// becomes the shot's crop.
     private var askedZoom = 1.0
 
     private func applyZoom(_ zoom: Double) {
         askedZoom = zoom
-        let zoom = format == .raw && bayerSupported ? 1 : zoom
+        let zoom = format == .raw && bayerSupported && videoSettings == nil ? 1 : zoom
         guard let d = input?.device, (try? d.lockForConfiguration()) != nil else { return }
         d.videoZoomFactor = min(max(CGFloat(zoom), d.minAvailableVideoZoomFactor), d.maxAvailableVideoZoomFactor)
         d.unlockForConfiguration()
@@ -300,6 +337,7 @@ final class CameraController: NSObject, @unchecked Sendable {
         output.isAppleProRAWEnabled = false
         bayerSupported = output.availableRawPhotoPixelFormatTypes.contains { AVCapturePhotoOutput.isBayerRAWPixelFormat($0) }
         output.isAppleProRAWEnabled = format == .proRAW && output.isAppleProRAWSupported
+        if videoSettings != nil { applyVideo() }
         return nil
     }
 
@@ -310,7 +348,7 @@ final class CameraController: NSObject, @unchecked Sendable {
     func setFormat(_ f: Format) {
         queue.async {
             self.format = f
-            guard self.input != nil else { return }
+            guard self.input != nil, self.videoSettings == nil else { return }
             let wanted = f == .proRAW && self.output.isAppleProRAWSupported
             if self.output.isAppleProRAWEnabled != wanted { self.output.isAppleProRAWEnabled = wanted }
         }
@@ -382,7 +420,8 @@ final class CameraController: NSObject, @unchecked Sendable {
             let t0 = CACurrentMediaTime()
             self.format = f
             self.preferredMP = mp
-            guard let device = self.input?.device else { return }
+            // In 视频 the photo pipeline waits: the format and size are put back when the mode ends (`applyVideo`).
+            guard let device = self.input?.device, self.videoSettings == nil else { return }
             let wanted = f == .proRAW && self.output.isAppleProRAWSupported
             self.session.beginConfiguration()
             if self.output.isAppleProRAWEnabled != wanted { self.output.isAppleProRAWEnabled = wanted }
@@ -391,6 +430,72 @@ final class CameraController: NSObject, @unchecked Sendable {
             // RAW holds the lens at 1× (`applyZoom`); leaving it, the zoom comes back from the page.
             if f == .raw, self.bayerSupported, device.videoZoomFactor != 1 { self.applyZoom(1) }
             NSLog("SpektraLab capture: mode %@ %d MP in %.0f ms", f.rawValue, mp, (CACurrentMediaTime() - t0) * 1000)
+        }
+    }
+
+    // MARK: video (实验性功能)
+
+    /// 视频模式's settings; nil = photos. On the camera queue.
+    private var videoSettings: VideoSettings?
+
+    /// Into 视频 with these settings (again with new ones), or back to photos with nil.
+    func setVideo(_ v: VideoSettings?) {
+        queue.async {
+            guard v != self.videoSettings else { return }
+            self.videoSettings = v
+            self.applyVideo()
+        }
+    }
+
+    /// The lens's format for the video size and rate (or the photo preset back), its stabilisation, and the zoom asked
+    /// for (a new format starts at 1×).
+    private func applyVideo() {
+        guard let d = input?.device else { return }
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        let connection = video.connection(with: .video)
+        if let v = videoSettings {
+            // The rate asked for, else 30, else 1080p at 30.
+            let f = VideoSettings.format(on: d, size: v.size, fps: v.fps).map { ($0, v.fps) }
+                ?? VideoSettings.format(on: d, size: v.size, fps: 30).map { ($0, 30) }
+                ?? VideoSettings.format(on: d, size: .hd, fps: 30).map { ($0, 30) }
+            guard let (format, fps) = f else { NSLog("SpektraLab video: no format for %@", v.label); return }
+            if output.isAppleProRAWEnabled { output.isAppleProRAWEnabled = false }
+            guard (try? d.lockForConfiguration()) != nil else { return }
+            d.activeFormat = format
+            let frame = CMTime(value: 1, timescale: CMTimeScale(fps))
+            d.activeVideoMinFrameDuration = frame
+            d.activeVideoMaxFrameDuration = frame
+            d.unlockForConfiguration()
+            if let largest = format.supportedMaxPhotoDimensions.last { output.maxPhotoDimensions = largest }
+            if let c = connection, c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = v.stabilization.mode }
+            NSLog("SpektraLab video: %@ at %d fps, stabilisation %@", v.size.title, fps, v.stabilization.rawValue)
+        } else {
+            if let c = connection, c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .off }
+            session.sessionPreset = .photo
+            if d.position == .front { useSquareSensor(d) }
+            applySize()
+            output.isAppleProRAWEnabled = format == .proRAW && output.isAppleProRAWSupported
+        }
+        levelFront()
+        applyZoom(askedZoom)
+    }
+
+    /// How far a recording must turn (degrees, clockwise) to stand as the phone is held: its frames come at the
+    /// preview's angle (upright on a phone), the shot's angle is gravity's (the front camera: the coordinator's).
+    func recordingTurn() async -> CGFloat {
+        await withCheckedContinuation { done in
+            queue.async {
+                let preview = self.video.connection(with: .video)?.videoRotationAngle ?? 90
+                guard let d = self.input?.device else { done.resume(returning: 0); return }
+                if d.position == .front {
+                    // Mirrored frames turn the other way.
+                    let capture = self.frontRotation?.videoRotationAngleForHorizonLevelCapture ?? preview
+                    done.resume(returning: preview - capture)
+                } else {
+                    done.resume(returning: Self.heldAngle - preview)
+                }
+            }
         }
     }
 
@@ -411,8 +516,12 @@ final class CameraController: NSObject, @unchecked Sendable {
     /// Manual shutter and ISO; nil for either keeps the current value. `auto` goes back to the meter.
     func setManual(shutter: Double?, iso: Float?) {
         adjust { d in
+            // Throws an ObjC exception (a crash, 2026-12-12) on a camera without custom exposure.
+            guard d.isExposureModeSupported(.custom) else { return }
             let f = d.activeFormat
-            let s = shutter.map { min(max($0, f.minExposureDuration.seconds), f.maxExposureDuration.seconds) }
+            // In 视频 no longer than a frame: a longer exposure would slow the frame rate down.
+            let longest = self.videoSettings.map { min(f.maxExposureDuration.seconds, 1 / Double($0.fps)) } ?? f.maxExposureDuration.seconds
+            let s = shutter.map { min(max($0, f.minExposureDuration.seconds), longest) }
             let i = iso.map { min(max($0, f.minISO), f.maxISO) }
             d.setExposureModeCustom(duration: s.map { CMTime(seconds: $0, preferredTimescale: 1_000_000) }
                                         ?? AVCaptureDevice.currentExposureDuration,
@@ -573,6 +682,10 @@ final class CameraController: NSObject, @unchecked Sendable {
                         .filter { $0.aspectRatio.rawValue.hasSuffix(want) }.map { Double($0.zoomFactor) })).sorted()
                 }
                 s.bayer = self.bayerSupported
+                if let d = self.input?.device {
+                    s.rates4K = VideoSettings.rates(on: d, size: .uhd)
+                    s.rates1080 = VideoSettings.rates(on: d, size: .hd)
+                }
                 if let a = self.rotation?.videoRotationAngleForHorizonLevelPreview { s.framesLandscape = Int(a.rounded()) % 180 == 0 }
                 done.resume(returning: s)
             }
@@ -670,8 +783,10 @@ final class CameraController: NSObject, @unchecked Sendable {
     private static func rotationAngle() -> CGFloat { heldAngle }
 }
 
-extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
+extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        if output === audio { onAudioSample?(sampleBuffer); return }
+        onVideoSample?(sampleBuffer)
         if let onFrame, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) { onFrame(pixels) }
         frameCount += 1
         guard frameCount % 6 == 0, onHistogram != nil || onLevels != nil, let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
