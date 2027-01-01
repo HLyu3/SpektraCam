@@ -8,6 +8,9 @@ import RealityKit
 import SwiftUI
 
 struct SceneView: UIViewRepresentable {
+    /// A page waits this long with building its scene: that takes the main thread, and the page is still fading to black.
+    static let pageUp = Duration.seconds(0.3)
+
     /// Nil until it is built.
     let world: Entity?
     let tick: (Double) -> Void
@@ -28,6 +31,9 @@ struct SceneView: UIViewRepresentable {
             anchor.addChild(world); v.scene.addAnchor(anchor)
             clock = v.scene.subscribe(to: SceneEvents.Update.self) { tick($0.deltaTime) }
             addSubview(v); view = v
+            // Out of the black once its first pictures are drawn. By UIKit, which goes on however busy the main thread is.
+            v.alpha = 0
+            UIView.animate(withDuration: 0.6, delay: 0.1, options: [.curveEaseOut, .allowUserInteraction]) { v.alpha = 1 }
         }
 
         override func didMoveToWindow() {

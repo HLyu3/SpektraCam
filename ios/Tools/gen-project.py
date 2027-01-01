@@ -27,8 +27,8 @@ ENGINE = REPO / "engine"
 LIBRAW = Path(os.environ.get("SPEKTRALAB_LIBRAW_SOURCE", REPO / "build/deps/LibRaw-0.22.2"))
 
 APP = "SpektraLab"
-IOS_MIN = "18.0"
-VERSION, BUILD = "2.2.6", "27"
+IOS_MIN = "17.0"
+VERSION, BUILD = "2.2.7", "28"
 
 BUNDLE_ID = os.environ.get("SPEKTRAFILM_BUNDLE_ID") or "io.github.hlyu3.spektracam"
 TEAM_ID = os.environ.get("SPEKTRAFILM_TEAM_ID", "")
@@ -171,7 +171,7 @@ APP_SETTINGS = {
                            + [rel(LIBRAW)],
     "GCC_PREPROCESSOR_DEFINITIONS": ["$(inherited)", "LIBRAW_NODLL=1", "LIBRAW_NOTHREADS=1"],
     "OTHER_LDFLAGS": "-framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics "
-                     "-framework Accelerate",
+                     "-framework Accelerate -weak_framework LockedCameraCapture",       # iOS 18's: linked hard, iOS 17 would not open the app
     "CLANG_ENABLE_OBJC_ARC": "NO",                      # metal-cpp does its own retain / release
     "SWIFT_OBJC_BRIDGING_HEADER": f"{APP}/Service/{APP}-Bridging-Header.h",
     "LOCALIZATION_PREFERS_STRING_CATALOGS": "YES",
@@ -273,6 +273,8 @@ def build():
     targets, dependencies, embedded = [], [], {"plugins": [], "extensions": []}
     for name, kind, where, suffix, entitled, shared in EXTENSIONS:
         settings = {k: SHARED_SETTINGS[k] for k in SHARED_SETTINGS}
+        if shared:
+            settings["IPHONEOS_DEPLOYMENT_TARGET"] = "18.0"      # Camera Control and the Lock Screen camera start there
         settings.update(PRODUCT_NAME=name, PRODUCT_BUNDLE_IDENTIFIER=f"$(SPEKTRA_APP_ID).{suffix}",
                         INFOPLIST_FILE=f"{name}/Info.plist", SKIP_INSTALL="YES", APPLICATION_EXTENSION_API_ONLY="YES",
                         LD_RUNPATH_SEARCH_PATHS="$(inherited) @executable_path/Frameworks "

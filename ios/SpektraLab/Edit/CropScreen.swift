@@ -248,7 +248,7 @@ struct CropScreen: View {
 
     private func settle() {
         dragStart = nil
-        withAnimation(.easeOut(duration: 0.25)) { frozen = nil }
+        withAnimation(.labChoice) { frozen = nil }
     }
 
     private func pinch(_ mag: CGFloat) {
@@ -483,7 +483,7 @@ struct CropScreen: View {
                 withAnimation { autoNote = nil }
                 return
             }
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(.labChoice) {
                 reshape {
                     $0.angle = fit.angle
                     $0.keystoneV = fit.keystoneV == 0 ? nil : fit.keystoneV

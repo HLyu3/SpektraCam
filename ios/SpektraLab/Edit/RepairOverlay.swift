@@ -36,8 +36,8 @@ struct RepairOverlay: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .gesture(PictureTouch(UITapGestureRecognizer()) { _, at in tapped(at, place, spots) })
-                .gesture(FingerDrag(takes: { fit.rect.contains($0) && (line || holds($0, place, spots) != nil) },
+                .touch(PictureTouch(UITapGestureRecognizer()) { _, at in tapped(at, place, spots) })
+                .touch(FingerDrag(takes: { fit.rect.contains($0) && (line || holds($0, place, spots) != nil) },
                                     began: { began($0, place, spots) }, moved: { moved($0, place) }, ended: { ended($0) }))
                 .accessibilityLabel(String(localized: "修复：点照片上的污点"))
                 if hold == nil, let words = words(spots) {

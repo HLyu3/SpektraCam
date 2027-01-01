@@ -321,7 +321,7 @@ struct LocalOverlay: View {
             .allowsHitTesting(false)
             .overlay {
                 Color.clear.contentShape(Rectangle())
-                    .gesture(FingerDrag(takes: { brush ? place.contains($0) : grip(at: $0, l.mask[i]) != nil },
+                    .touch(FingerDrag(takes: { brush ? place.contains($0) : grip(at: $0, l.mask[i]) != nil },
                                         began: { p in
                                             if brush { live = [fit.point(p)] } else { held = grip(at: p, l.mask[i]).map { ($0, l.mask[i], p) } }
                                         },
@@ -331,7 +331,7 @@ struct LocalOverlay: View {
                                             else if !kept, let held { replace(l, i, held.part) }       // a second finger: the picture's
                                             held = nil
                                         }))
-                    .gesture(PictureTouch(on: brush, UITapGestureRecognizer()) { _, at in
+                    .touch(PictureTouch(on: brush, UITapGestureRecognizer()) { _, at in
                         guard place.contains(at) else { return }
                         live = [fit.point(at)]
                         commit(l, i)
@@ -378,7 +378,7 @@ struct LocalOverlay: View {
 
     private func flash() {
         tintTask?.cancel()
-        withAnimation(.easeOut(duration: 0.15)) { tinted = true }
+        withAnimation(.labChoice) { tinted = true }
         tintTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled else { return }

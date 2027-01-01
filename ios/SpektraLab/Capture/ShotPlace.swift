@@ -3,7 +3,7 @@
 
 import CoreLocation
 import ImageIO
-import Synchronization
+import os
 
 extension CLLocation {
     /// Exif's words for a place: degrees without a sign and the letter beside them, the time in UTC.
@@ -35,7 +35,7 @@ enum ShotPlace {
     /// The app is in the background: nothing comes in there, and the last place may be miles off on the way back.
     static var away = false { didSet { refresh() } }
     private static var watch: Task<Void, Never>?
-    nonisolated private static let last = Mutex<CLLocation?>(nil)
+    nonisolated private static let last = OSAllocatedUnfairLock<CLLocation?>(initialState: nil)
 
     /// Starts or stops looking, by the setting and the two above.
     static func refresh() {
@@ -49,8 +49,9 @@ enum ShotPlace {
 #if DEBUG
             if let place = DebugHooks.place { last.withLock { $0 = place }; return }
 #endif
-            let session = CLServiceSession(authorization: .whenInUse)
-            defer { session.invalidate() }
+            var session: AnyObject?
+            if #available(iOS 18.0, *) { session = CLServiceSession(authorization: .whenInUse) }
+            defer { if #available(iOS 18.0, *) { (session as? CLServiceSession)?.invalidate() } }
             do {
                 // The last one holds while nothing comes: iOS stops sending when the phone lies still.
                 for try await update in CLLocationUpdate.liveUpdates() {
@@ -65,6 +66,7 @@ enum ShotPlace {
 
     /// Asks for the permission where it was never asked; true when shots can have their place.
     static func ask() async -> Bool {
+        guard #available(iOS 18.0, *), !Older.forced else { return await PlaceQuestion().ask() }
         let session = CLServiceSession(authorization: .whenInUse)
         defer { session.invalidate() }
         do {
@@ -77,5 +79,24 @@ enum ShotPlace {
 
     /// For the shot being taken now; nil = not wanted, not allowed, or not known yet.
     nonisolated static var gps: [String: Any]? { last.withLock { $0 }?.gps }
+}
+
+/// iOS 17 asks through a manager, and tells its delegate the answer.
+@MainActor private final class PlaceQuestion: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var answer: CheckedContinuation<Void, Never>?
+
+    func ask() async -> Bool {
+        if manager.authorizationStatus == .notDetermined {
+            await withCheckedContinuation { answer = $0; manager.delegate = self; manager.requestWhenInUseAuthorization() }
+        }
+        return [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus)
+    }
+
+    /// Called at once too, before there is an answer.
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard manager.authorizationStatus != .notDetermined else { return }
+        MainActor.assumeIsolated { answer?.resume(); answer = nil }
+    }
 }
 #endif

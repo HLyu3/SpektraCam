@@ -261,6 +261,8 @@ struct LevelOverlay: View {
 /// viewfinder behind it, and ghosted and flashed while scrolled (worse right after a roll change, as the film preview
 /// reloads), so the list is an opaque sheet.
 struct PaperMenu: View, @MainActor Equatable {
+    /// As a row across the card.
+    var row = false
     struct Item: Equatable, Identifiable { let id: String; let name: String }
     /// The roll it picks for: part of equality, or two films with the same paper line (every Fuji on Crystal
     /// Archive) kept the first one's `pick`, and a paper picked for the second went to the first.
@@ -281,6 +283,7 @@ struct PaperMenu: View, @MainActor Equatable {
 
     var body: some View {
         Button { open = true } label: {
+            if row { CardRow(title: String(localized: "相纸"), value: title, opens: true) } else {
             HStack(spacing: 4) {
                 Text(title)
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
@@ -293,6 +296,7 @@ struct PaperMenu: View, @MainActor Equatable {
             .overlay(Capsule().strokeBorder(Color.white.opacity(bare ? 0 : 0.14), lineWidth: 1))
             .padding(.vertical, 6)                 // a 44 pt target round the 32 pt chip
             .contentShape(Rectangle())
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(String(localized: "\(title)，点按更换"))
@@ -545,6 +549,7 @@ struct TickScrubber: View {
     let tick: Double
     let major: Double
     var spacing: CGFloat = 10
+    var height: CGFloat = 36
     var feedback = true
     @State private var from: Double?
 
@@ -558,7 +563,7 @@ struct TickScrubber: View {
                 if v >= range.lowerBound - 1e-9 && v <= range.upperBound + 1e-9 {
                     let x = mid + CGFloat((v - value) / tick) * spacing
                     let big = abs(v / major - (v / major).rounded()) < 1e-6
-                    let len: CGFloat = big ? 20 : 12
+                    let len = h * (big ? 0.56 : 0.33)
                     var t = Path(); t.move(to: CGPoint(x: x, y: (h - len) / 2)); t.addLine(to: CGPoint(x: x, y: (h + len) / 2))
                     ctx.stroke(t, with: .color(.white.opacity(big ? 0.9 : 0.45)), lineWidth: big ? 1.5 : 1)
                 }
@@ -570,18 +575,165 @@ struct TickScrubber: View {
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2),
                                      .init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
                              startPoint: .leading, endPoint: .trailing))
-        .frame(height: 36)
+        .frame(height: height)
         .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+        .touch(OneWayPan(begins: { abs($0.x) >= abs($0.y) }, moved: { way in
             let start = from ?? value
             from = start
-            let raw = start - Double(g.translation.width / spacing) * tick
+            let raw = start - Double(way.x / spacing) * tick
             value = min(max((raw / tick).rounded() * tick, range.lowerBound), range.upperBound)
-        }.onEnded { _ in from = nil })
+        }, ended: { _ in from = nil }))
         .sensoryFeedback(.selection, trigger: Int((value / tick).rounded())) { _, _ in feedback && from != nil }
         .accessibilityElement()
         .accessibilityAdjustableAction { dir in
             value = min(max(value + (dir == .increment ? tick : -tick), range.lowerBound), range.upperBound)
+        }
+    }
+}
+
+/// A part of the page drawn by itself: what its content reads (`CameraController.Meter`) draws this again, and not the page.
+struct Live<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View { content() }
+}
+
+/// What and which: a row across the camera's card.
+struct CardRow: View {
+    let title: String, value: String
+    var opens = false
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title).foregroundStyle(Color.labDim)
+            Spacer(minLength: 0)
+            Text(value).foregroundStyle(Color.labCream).truncationMode(.middle)
+            if opens { Image(systemName: "chevron.up.chevron.down").font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.labDim) }
+        }
+        .font(.system(.subheadline, weight: .medium))
+        .lineLimit(1)
+        .padding(.horizontal, 14)
+        .frame(height: 40)
+        .background(Color.white.opacity(opens ? 0.1 : 0.05), in: Capsule())
+        .padding(.vertical, 2).contentShape(Rectangle()).padding(.vertical, -2)
+    }
+}
+
+/// A card that comes up from under the screen's edge, goes down with a finger from anywhere on it (its buttons, rolls and ruler too), and
+/// away when let go on its way down. Core Animation moves it, whatever the main thread is at: moved by SwiftUI, the strip of rolls in it was worked
+/// out anew for every frame, and 3–5 of them came 15–25 ms late (17 Pro Max).
+struct RisingCard<Content: View>: UIViewControllerRepresentable {
+    let open: Bool
+    let close: () -> Void
+    let content: Content
+
+    struct Inside: View {
+        let environment: EnvironmentValues
+        let content: Content
+        var body: some View { content.environment(\.self, environment) }
+    }
+
+    final class Host: UIViewController, UIGestureRecognizerDelegate {
+        let inside: UIHostingController<Inside>
+        var close: () -> Void = {}
+        private(set) var open: Bool
+        /// Further than the card's height: its ground goes on behind the home indicator.
+        private let away = CGAffineTransform(translationX: 0, y: 280)
+        private var speed: CGFloat = 0
+
+        init(_ content: Inside, open: Bool) {
+            inside = UIHostingController(rootView: content)
+            self.open = open
+            super.init(nibName: nil, bundle: nil)
+        }
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            inside.view.backgroundColor = .clear
+            inside.safeAreaRegions = []         // it does not change as the card moves
+            addChild(inside)
+            view.addSubview(inside.view)
+            inside.didMove(toParent: self)
+            inside.view.transform = open ? .identity : away
+            view.accessibilityElementsHidden = !open
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(pull))
+            pan.maximumNumberOfTouches = 1
+            pan.delegate = self
+            inside.view.addGestureRecognizer(pan)
+        }
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            inside.view.bounds.size = view.bounds.size          // not its frame: it may be on its way
+            inside.view.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        }
+
+        func show(_ on: Bool) {
+            guard on != open else { return }
+            open = on
+            view.accessibilityElementsHidden = !on
+            settle()
+        }
+        /// `.labRoom`'s own curve, so it goes with the shutter and the stops.
+        private func settle() {
+            let to = open ? .identity : away, left = to.ty - inside.view.transform.ty
+            UIView.animate(springDuration: 0.35, bounce: 0, initialSpringVelocity: left == 0 ? 0 : max(0, speed / left), options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.inside.view.transform = to
+            }
+            speed = 0
+        }
+
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let v = (g as? UIPanGestureRecognizer)?.velocity(in: nil) else { return true }
+            return v.y > abs(v.x)
+        }
+        @objc private func pull(_ pan: UIPanGestureRecognizer) {
+            let way = max(0, pan.translation(in: view).y)
+            switch pan.state {
+            case .began, .changed: inside.view.transform = CGAffineTransform(translationX: 0, y: way)
+            case .ended, .cancelled, .failed:
+                let v = pan.state == .ended ? pan.velocity(in: view).y : 0
+                // Where it would come to rest (a scroll view's `.fast`).
+                if way + v * 0.1 > 60 { speed = v; close() } else { settle() }
+            default: break
+            }
+        }
+    }
+
+    func makeUIViewController(context: Context) -> Host { Host(Inside(environment: context.environment, content: content), open: open) }
+    func updateUIViewController(_ host: Host, context: Context) {
+        host.close = close
+        withTransaction(context.transaction) { host.inside.rootView = Inside(environment: context.environment, content: content) }
+        host.show(open)
+    }
+}
+
+/// One finger's drag that takes only the way it is for (`begins`, by the finger's speed) and leaves the others to what is under or over it: the
+/// card's ruler goes sideways, the card down.
+struct OneWayPan: PageTouch {
+    let begins: (CGPoint) -> Bool
+    let moved: (CGPoint) -> Void
+    /// The finger's speed as it let go; zero when the system took the touch away.
+    let ended: (CGPoint) -> Void
+
+    final class Keeper: TouchKeeper {
+        var begins: (CGPoint) -> Bool = { _ in false }
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            (g as? UIPanGestureRecognizer).map { begins($0.velocity(in: nil)) } ?? false
+        }
+    }
+
+    func keeper() -> Keeper { Keeper() }
+    func recognizer() -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        return pan
+    }
+    func update(_ pan: UIPanGestureRecognizer, _ keeper: Keeper) { keeper.begins = begins }
+    func happened(_ pan: UIPanGestureRecognizer, at: CGPoint, _ keeper: Keeper) {
+        switch pan.state {
+        case .began, .changed: moved(pan.translation(in: nil))
+        case .ended: ended(pan.velocity(in: nil))
+        case .cancelled, .failed: ended(.zero)
+        default: break
         }
     }
 }

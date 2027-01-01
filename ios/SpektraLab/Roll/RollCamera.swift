@@ -7,6 +7,7 @@ import Foundation
 import RealityKit
 import simd
 
+@available(iOS 18.0, *)
 @MainActor
 final class RollCamera {
     nonisolated static let shutters = ["1000", "500", "250", "125", "60", "30", "15", "8", "4", "2", "1", "B"]

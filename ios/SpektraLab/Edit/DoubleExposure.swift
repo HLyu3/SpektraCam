@@ -160,11 +160,17 @@ enum DoubleComposer {
         }
         let sum = lit(laid, g.1).applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: lit(l.bottom, g.0)])
             .cropped(to: frame)
-        let tone = CIFilter.toneMapHeadroom()
-        tone.inputImage = sum.composited(over: CIImage(color: .black).cropped(to: frame))
-        tone.sourceHeadroom = 4
-        tone.targetHeadroom = 1
-        guard let out = tone.outputImage, let p3 = CGColorSpace(name: CGColorSpace.displayP3) else { return nil }
+        var out = sum.composited(over: CIImage(color: .black).cropped(to: frame))
+        // iOS 17: what is brighter than white is white, in this preview alone.
+        if #available(iOS 18.0, *), !Older.forced {
+            let tone = CIFilter.toneMapHeadroom()
+            tone.inputImage = out
+            tone.sourceHeadroom = 4
+            tone.targetHeadroom = 1
+            guard let mapped = tone.outputImage else { return nil }
+            out = mapped
+        }
+        guard let p3 = CGColorSpace(name: CGColorSpace.displayP3) else { return nil }
         return GPUWork.run { previewContext.createCGImage(out, from: frame, format: .RGBA8, colorSpace: p3, deferred: false) }
     }
 

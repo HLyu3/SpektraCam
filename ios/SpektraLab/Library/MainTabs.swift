@@ -6,6 +6,8 @@ import SwiftUI
 
 struct MainTabs: View {
     @Environment(ViewModel.self) private var model
+    /// The editor is open over the pages.
+    let editing: Bool
     enum Place: Hashable { case library, camera, table, roll, shelf, darkroom; var over: Bool { self == .roll || self == .shelf || self == .darkroom } }
     /// 底片 is home. The camera rises over it from the bottom (the floating shutter button) and sinks back; the
     /// light table is pushed in from the right (the header's button) and goes back the same way. 2026-11-17: a tab
@@ -52,7 +54,8 @@ struct MainTabs: View {
             mounted.insert(next); live = next
         }
         DispatchQueue.main.async {
-            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0)) { place = next }
+            // The film camera's pages fade, and quickly: their scene is built behind the black.
+            withAnimation(reduceMotion || place.over || next.over ? .labChoice : .labPage) { place = next }
         }
     }
 
@@ -60,13 +63,36 @@ struct MainTabs: View {
     /// The camera picked for good, or the question which one.
     private func shoot(_ wanted: CameraMode) {
         guard place == .library || place == .table else { return }
-        switch wanted == .ask ? CameraMode(rawValue: mode) ?? .ask : wanted {
+        switch !Older.hasFilmCamera ? .phone : wanted == .ask ? CameraMode(rawValue: mode) ?? .ask : wanted {
         case .phone: go(.camera)
         case .film: go(.roll)
-        case .ask: withAnimation(.easeOut(duration: 0.2)) { choosing = true }
+        case .ask: withAnimation(.labChoice) { choosing = true }
         }
     }
     private func closeCamera() { go(.library) }
+
+    /// Nothing at all on iOS 17, though the header does not say so: read there, it stops the app.
+    private static let fromLockScreen: String = { if #available(iOS 18.0, *) { NSUserActivityTypeLockedCameraCapture } else { "none" } }()
+
+    /// 胶片相机, 胶卷架 and 暗房 (`Older.hasFilmCamera`).
+    @available(iOS 18.0, *)
+    @ViewBuilder private var filmPages: some View {
+        if place == .roll, !changing {
+            RollView(model: model, active: live == .roll, cameraNext: live == .camera, close: { go(.library) }, toCamera: { go(.camera) })
+                .transition(.opacity)
+                .zIndex(3)
+        }
+        if place == .shelf, !changing {
+            ShelfView(model: model, new: putDown, was: darkroom, close: { go(shelfFrom) }, toCamera: { go(.roll) })
+                .transition(.opacity)
+                .zIndex(3)
+        }
+        if place == .darkroom, !changing, let id = darkroom {
+            DarkroomView(model: model, id: id, active: live == .darkroom, close: { go(.library) }, back: { putDown = nil; go(darkroomFrom) })
+                .transition(.opacity)
+                .zIndex(3)
+        }
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -96,7 +122,7 @@ struct MainTabs: View {
                     let up = (place.over ? beneath : place) == .camera
                     ZStack {
                         Color.black.ignoresSafeArea()
-                        CameraView(model: model, close: closeCamera, active: live == .camera, openRoll: { go(.roll) }, rollOpen: place.over)
+                        CameraView(model: model, close: closeCamera, active: live == .camera, openRoll: { go(.roll) }, rollOpen: place.over || live.over)
                     }
                     // The window's width whatever its rows need: a page 400 pt wide at least widened the stack on a
                     // narrower phone, and the wall under it was laid out past the right edge.
@@ -112,27 +138,13 @@ struct MainTabs: View {
                 }
                 if place.over { Color.black.ignoresSafeArea().transition(.opacity).zIndex(2.5) }
                 // Built anew each visit and gone with it: a whole 3D scene, kept only while it is looked at.
-                if place == .roll, !changing {
-                    RollView(model: model, active: live == .roll, cameraNext: live == .camera, close: { go(.library) }, toCamera: { go(.camera) })
-                        .transition(.opacity)
-                        .zIndex(3)
-                }
-                if place == .shelf, !changing {
-                    ShelfView(model: model, new: putDown, was: darkroom, close: { go(shelfFrom) }, toCamera: { go(.roll) })
-                        .transition(.opacity)
-                        .zIndex(3)
-                }
-                if place == .darkroom, !changing, let id = darkroom {
-                    DarkroomView(model: model, id: id, active: live == .darkroom, close: { go(.library) }, back: { putDown = nil; go(darkroomFrom) })
-                        .transition(.opacity)
-                        .zIndex(3)
-                }
+                if #available(iOS 18.0, *) { filmPages }
                 if choosing {
                     CameraChoice(pick: { picked, keep in
                         if keep { mode = picked.rawValue }
                         go(picked == .film ? .roll : .camera)
-                        withAnimation(.easeIn(duration: 0.3)) { choosing = false }
-                    }, cancel: { withAnimation(.easeIn(duration: 0.2)) { choosing = false } })
+                        withAnimation(.labChoice) { choosing = false }
+                    }, cancel: { withAnimation(.labChoice) { choosing = false } })
                         .transition(.opacity)
                         .zIndex(4)
                 }
@@ -141,6 +153,13 @@ struct MainTabs: View {
         .task {
             try? await Task.sleep(for: .seconds(1.5))
             mounted.formUnion([.camera, .table])
+        }
+        // The editor goes back to the wall, whichever page it was opened from: that one stops at once and is gone once it is covered.
+        .task(id: editing) {
+            guard editing, place != .library else { return }
+            live = .library
+            try? await Task.sleep(for: .seconds(0.5))       // at once when the editor has closed already
+            place = .library
         }
         .onChange(of: model.lightTableRequested) { _, wanted in
             if wanted { model.lightTableRequested = false; go(.table) }
@@ -167,8 +186,9 @@ struct MainTabs: View {
             if let wanted { model.shootRequested = nil; shoot(wanted) }
         }
 #if DEBUG
+        .onTour { what in if let to = ["go:camera": Place.camera, "go:library": .library, "go:table": .table, "go:roll": .roll][what] { go(to) } }
         .onAppear { if ProcessInfo.processInfo.environment["SPEKTRAFILM_UI_TEST_ROLL"] != nil { go(.roll) } else if ProcessInfo.processInfo.environment["SPEKTRAFILM_UI_TEST_SHELF"] != nil { go(.shelf) } }
-        .onChange(of: model.capture.rolls.first?.id) { _, id in if DarkroomStage.own != nil, place == .library { model.capture.darkroomRequested = id } }
+        .onChange(of: model.capture.rolls.first?.id) { _, id in if #available(iOS 18.0, *), DarkroomStage.own != nil, place == .library { model.capture.darkroomRequested = id } }
 #endif
         // The camera configured in the background at launch, so the first 拍摄 only has to start it.
         .task {
@@ -178,7 +198,7 @@ struct MainTabs: View {
             CameraController.shared.prepare(format: format, mp: mp)
         }
         // Camera Control pressed while locked: the capture extension asked to unlock and handed over — the camera.
-        .onContinueUserActivity(NSUserActivityTypeLockedCameraCapture) { _ in
+        .onContinueUserActivity(Self.fromLockScreen) { _ in
             if model.editingPhotoID != nil { model.closeEditor() }
             openCamera()
         }
@@ -192,7 +212,7 @@ struct MainTabs: View {
     }
 }
 
-private extension View {
+extension View {
     /// A page VoiceOver passes over. In a container of its own: the plain modifier, false for the page that is up,
     /// takes back every `accessibilityHidden(true)` inside it.
     func unheard(_ on: Bool) -> some View { accessibilityElement(children: .contain).accessibilityHidden(on) }

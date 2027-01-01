@@ -63,9 +63,11 @@ final class ClipPixels: @unchecked Sendable {
     }
     /// The same for a file (`AVVideoColorPropertiesKey`).
     static func properties(p3: Bool) -> [String: String] {
-        [AVVideoColorPrimariesKey: p3 ? AVVideoColorPrimaries_P3_D65 : AVVideoColorPrimaries_ITU_R_709_2,
-         AVVideoTransferFunctionKey: p3 ? AVVideoTransferFunction_IEC_sRGB : AVVideoTransferFunction_ITU_R_709_2,
-         AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]
+        var curve = AVVideoTransferFunction_ITU_R_709_2
+        if #available(iOS 18.0, *), p3 { curve = AVVideoTransferFunction_IEC_sRGB }        // no P3 is offered before
+        return [AVVideoColorPrimariesKey: p3 ? AVVideoColorPrimaries_P3_D65 : AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: curve,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]
     }
 
     private func plane(_ frame: CVPixelBuffer, _ i: Int, _ format: MTLPixelFormat, _ usage: MTLTextureUsage) throws -> MTLTexture {
@@ -87,8 +89,7 @@ final class ClipPixels: @unchecked Sendable {
     }
 
     private static func dispatch(_ e: MTLComputeCommandEncoder, _ p: MTLComputePipelineState, _ w: Int, _ h: Int) {
-        let side = p.threadExecutionWidth
-        e.dispatchThreads(MTLSize(width: w, height: h, depth: 1), threadsPerThreadgroup: MTLSize(width: side, height: max(1, p.maxTotalThreadsPerThreadgroup / side), depth: 1))
+        e.cover(w, h, by: p)
     }
 
     private struct In { var matrix: simd_float3x3; var width: UInt32; var tall: UInt32 }

@@ -6,9 +6,9 @@
 
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
 
-<p align="center"><b>当前版本：</b>2.2.6（Build 27） · <b>系统要求：</b>iOS 18+</p>
+<p align="center"><b>当前版本：</b>2.2.7（Build 28） · <b>系统要求：</b>iOS 17+</p>
 
-<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/%E5%BC%95%E6%93%8E-SpektraLab%202.5.1-8e44ad?style=flat-square" alt="引擎 SpektraLab 2.5.1"> <img src="https://img.shields.io/badge/Version-2.2.6-555555?style=flat-square" alt="Version 2.2.6"> <img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0-2e7d32?style=flat-square" alt="许可 GPL-3.0"></p>
+<p align="center"><img src="https://img.shields.io/badge/iOS-17%2B-1f6feb?style=flat-square" alt="iOS 17+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/%E5%BC%95%E6%93%8E-SpektraLab%202.5.1-8e44ad?style=flat-square" alt="引擎 SpektraLab 2.5.1"> <img src="https://img.shields.io/badge/Version-2.2.7-555555?style=flat-square" alt="Version 2.2.7"> <img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0-2e7d32?style=flat-square" alt="许可 GPL-3.0"></p>
 
 <p align="center"><a href="../../releases/latest">下载最新版</a> · <a href="#支持的设备">支持的设备</a> · <a href="#安装步骤">安装教程</a> · <a href="#5-添加-spektra-cam-软件源">软件源</a> · <a href="#从源码编译">从源码编译</a></p>
 
@@ -17,7 +17,7 @@
 
 ## 当前进展
 
-- 当前版本 **2.2.6（Build 27）**，以 GitHub Release 中的未签名 IPA 分发，用 SideStore 等自签方式安装；也可以添加[软件源](#5-添加-spektra-cam-软件源)，以后在 SideStore 里直接更新。
+- 当前版本 **2.2.7（Build 28）**，以 GitHub Release 中的未签名 IPA 分发，用 SideStore 等自签方式安装；也可以添加[软件源](#5-添加-spektra-cam-软件源)，以后在 SideStore 里直接更新。
 - 每个版本更新了什么，见 [更新记录](CHANGELOG.md)。
 - 胶片引擎是上游 SpektraLab **2.5.1**（正式版，提交 `a65c0ad`）。2.4.3 时逐张对比过，同一张 RAW 在 Mac 版和 Spektra Cam 里冲出来的颜色一致；2.5.1 还没有重新和 Mac 版逐张对比，只在 Mac 上和上一版引擎对比过：同样的照片用 41 款胶片、各种相纸和效果冲出来，看不出差别。
 - 已完成：相机、胶片相机与暗房、按光路排的暗房编辑、41 款胶片与 7 种相纸、片边与日期、局部调整、修复、HDR、图库与星级、观片台、配方库、批量导出，中英双语界面。每一项见[主要功能](#主要功能)。
@@ -66,7 +66,7 @@
 - **取景**：裁剪、拉直、旋转、翻转；垂直、水平透视校正，「自动」按画面里的直线一键扶正。
 - **修复**：自动查找灰尘和划痕，也可以点、涂抹或仿制，取样位置自己选。
 - **曝光**：测光方式、白平衡吸管、解码曲线。
-- **后期**：光线、色彩、HSL、曲线、四个色轮的色彩平衡、通道混合；LUT（导入 .cube）和后期预设；水印（直接在照片上拖动、缩放、旋转）。
+- **后期**：光线、色彩、HSL、曲线、四个色轮的色彩平衡（按住色轮可以放大细调）、通道混合；LUT（导入 .cube）和后期预设；水印（直接在照片上拖动、缩放、旋转）。
 - **局部调整**：渐变、径向、画笔、亮度范围，以及自动识别的主体、人物、天空；选区可以相加、相减、取交集；也可以作用在底片上，曝光前生效。
 - **HDR**：在 HDR 屏幕上亮过白色，导出附增益图。
 - **不怕改错**：全局撤销 / 重做，每张照片都有编辑历史，也能一步全部还原，点一下或按住看原图；原图从不改动。
@@ -96,13 +96,13 @@
 
 ## 支持的设备
 
-Spektra Cam 需要 **iOS 18 或更高版本**（iPad 为 iPadOS 18 或更高）。能升级到 iOS 18 的设备都能安装：
+Spektra Cam 需要 **iOS 17 或更高版本**（iPad 为 iPadOS 17 或更高）。能升级到 iOS 17 的设备都能安装：
 
 | 设备 | 支持的机型 | 说明 |
 |---|---|---|
 | iPhone | iPhone XS、XS Max、XR 及以后，iPhone SE（第 2 代）及以后 | 主力平台，界面按 iPhone 竖屏设计 |
 | 折叠屏 iPhone | 合上和展开都支持 | 合上时全屏取景，按钮浮在画面上；展开后可以横竖旋转，编辑页的工具移到画面旁边 |
-| iPad | 能装 iPadOS 18 的 iPad、iPad mini、iPad Air、iPad Pro | 全屏取景，横竖都能用；分屏、台前调度时按窗口大小自动排版 |
+| iPad | 能装 iPadOS 17 的 iPad、iPad mini、iPad Air、iPad Pro | 全屏取景，横竖都能用；分屏、台前调度时按窗口大小自动排版 |
 
 不同机型能用的功能不一样，App 会按手机实际的硬件自动调整：
 
@@ -112,9 +112,10 @@ Spektra Cam 需要 **iOS 18 或更高版本**（iPad 为 iPadOS 18 或更高）�
 - **快门键**：音量键在所有机型上都能当快门；有相机控制键的机型（iPhone 16 及以后）也能用它拍照。
 - **HDR**：编辑和导出都能用；只有支持 HDR 显示的屏幕才能看到亮过白色的效果。
 - **导出尺寸**：按设备当时的可用内存自动限制，内存较小的老机型导出的最大尺寸会小一些。
-- **界面**：iOS 26 及以后用 Liquid Glass 玻璃质感；iOS 18 用磨砂背景，功能相同。
+- **界面**：iOS 26 及以后用 Liquid Glass 玻璃质感；更早的系统用磨砂背景。
+- **iOS 17 上没有的功能**：胶片相机与暗房、HDR 编辑和导出（都要 iOS 18）；音量键当快门要 iOS 17.2。其余功能相同。
 
-实测过的设备：iPhone 17 Pro Max（iOS 27）、iPhone 14 Pro（iOS 26.5）。iPad 和折叠屏的布局只在模拟器里检查过，还没有真机实拍；其他机型能装，但焦段、拍摄尺寸、导出大小和 HDR 亮度没有逐一验证。用的机型有问题，欢迎提交 [Issue](../../issues)，写上机型和系统版本。
+实测过的设备：iPhone 17 Pro Max（iOS 27）、iPhone 14 Pro（iOS 26.5）。iOS 17 和 18 还没有在真机上跑过。iPad 和折叠屏的布局只在模拟器里检查过，还没有真机实拍；其他机型能装，但焦段、拍摄尺寸、导出大小和 HDR 亮度没有逐一验证。用的机型有问题，欢迎提交 [Issue](../../issues)，写上机型和系统版本。
 
 ## 实现原理
 
@@ -155,7 +156,7 @@ Spektra Cam 的主要优点：
 
 当前限制：
 
-- 最低系统 iOS 18.0；iPad 和折叠屏的布局还没在真机上测过，详见[支持的设备](#支持的设备)。
+- 最低系统 iOS 17.0，其中胶片相机、暗房和 HDR 要 iOS 18；iPad 和折叠屏的布局还没在真机上测过，详见[支持的设备](#支持的设备)。
 - 录像还是默认关闭的实验性功能（设置 › 通用），没有做完。
 - 不支持 Sigma Foveon（X3F）和 GoPro GPR 两种 RAW，导入时会提示。
 - 从分享菜单传来的照片要等打开 App 时才导入（分享扩展不能直接打开 App）。
@@ -168,7 +169,7 @@ Spektra Cam 的主要优点：
 
 你需要：
 
-- 一台运行 iOS 18 或更高版本的 iPhone，并已设置锁屏密码。
+- 一台运行 iOS 17 或更高版本的 iPhone，并已设置锁屏密码。
 - 一台 Mac、Windows 或 Linux 电脑，只在第一次安装 SideStore 时用。
 - 一根可以传输数据的 USB 线。
 - 一个 Apple 账号，免费账号即可。
@@ -248,7 +249,7 @@ https://raw.githubusercontent.com/HLyu3/SpektraCam/main/source.json
 3. 等待 SideStore 完成签名和安装。期间保持 SideStore 打开，不要断开 Wi-Fi 或 LocalDevVPN。
 4. 回到桌面确认 Spektra Cam 图标已经出现。
 
-**不想用软件源**：到 [Releases](../../releases/latest) 下载 `SpektraCam-2.2.6-unsigned.ipa`，先保存到 iPhone 的「文件」App，再在 SideStore 的 **My Apps** 里轻点 **＋** 从「文件」选择它。不要直接粘贴 IPA 的下载链接安装，部分 SideStore 版本会因此报 Bundle ID 不匹配。
+**不想用软件源**：到 [Releases](../../releases/latest) 下载 `SpektraCam-2.2.7-unsigned.ipa`，先保存到 iPhone 的「文件」App，再在 SideStore 的 **My Apps** 里轻点 **＋** 从「文件」选择它。不要直接粘贴 IPA 的下载链接安装，部分 SideStore 版本会因此报 Bundle ID 不匹配。
 
 ## 第一次打开
 

@@ -5,6 +5,7 @@ import CoreMotion
 import RealityKit
 import SwiftUI
 
+@available(iOS 18.0, *)
 @MainActor @Observable
 final class ShelfStage {
     private(set) var ready = false

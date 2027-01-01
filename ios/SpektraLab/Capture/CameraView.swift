@@ -82,6 +82,8 @@ struct CameraView: View {
     static let recorder = FilmVideoRecorder()
     @State var last: UIImage?
     @State var status = CameraController.Status()
+    /// The numbers that change all the time: read only inside a `Live`.
+    @State var meter = CameraController.Meter()
     @State var histogram = HistogramFeed()
     @State var lens: String?
     /// The back camera's focal length, 35 mm equivalent: a lens and its digital zoom (`aim`).
@@ -138,6 +140,7 @@ struct CameraView: View {
     /// The window's right safe inset: the folded iPhone Duo's status bar strip (see `sideStrip`). From the root:
     /// measured here, laying the column out into the strip zeroed it and the page flipped every frame.
     @Environment(\.labTrailingInset) var trailingInset
+    @Environment(\.labHomeStrip) var homeStrip
     var sideStrip: Bool { LabLayout.cameraInStrip(width: windowSize.width, trailing: trailingInset) }
     /// A wide window on its side (the Duo open, an iPad landscape): controls in the black bars beside the box.
     var sideways: Bool { LabLayout.isWide(windowSize.width) && LabLayout.toolsBeside(windowSize) }
@@ -149,8 +152,6 @@ struct CameraView: View {
     /// The viewfinder's shape follows the camera's frames, not the window: 4:3 only when they come landscape.
     var finderLandscape: Bool { front ? frontLandscape : status.framesLandscape }
     @State var pro = false
-    /// The shutter moves between the controls and the picture's foot as the settings card comes and goes.
-    @Namespace var shutterSpace
     /// The four manual controls' row, raised inside the viewfinder by 调节 (Camera's ƒ / ⋯ row); a chip there opens its dial.
     @State var paramRow = false
     /// The roll shelf open (the phone's bottom panel, the landscape rails). Not kept: every visit starts closed, and a
@@ -231,11 +232,9 @@ struct CameraView: View {
                 // Sideways the shelf and the dials open in the black bars beside the box, only the stops stay on it.
                 if inner {
                 VStack(spacing: 0) {
-                    lensDial.padding(.bottom, 8)
-                    if cardOpen {
-                        // The shutter's room: the stops rise by exactly the shutter's lift, so the two move as one.
-                        Color.clear.frame(height: Self.shutterLift)
-                    } else if !sideways && !phoneLayout { finderPanel }
+                    // With a card they rise by exactly the shutter's lift, so the two move as one (`blocked` counts it in).
+                    lensDial.offset(y: cardOpen ? -Self.shutterLift : 0).padding(.bottom, 8)
+                    if !sideways && !phoneLayout { finderPanel }
                 }
                 .finderClear("bottom", $finderControls)
                 }
@@ -269,6 +268,9 @@ struct CameraView: View {
     }
 
     var body: some View {
+        #if DEBUG
+        let _ = (Tour.drawn += 1)
+        #endif
         // As Camera on the iPhone Duo (the owner's screenshots, 2026-12-07): open and held sideways, a 3:4 box between
         // black bars, settings left, shutter right; open and held upright (landscape frames), the phone's layout round a
         // 4:3 box; folded, the picture fills the screen and every control floats on it.
@@ -288,14 +290,12 @@ struct CameraView: View {
                     Spacer(minLength: 20).frame(maxHeight: 20)   // measured against Camera on the 17 Pro Max
                     // The settings card stands where the controls were (they keep the room, so the box never moves).
                     controlRows
-                        .overlay {
-                            // The container stays, so the glass can materialize in and out of it.
-                            LabGlassGroup(spacing: 0) {
-                                if cardOpen {
-                                    adjustCard
-                                        .ignoresSafeArea(edges: .bottom)
-                                        .transition(Self.settingsTransition)
-                                }
+                        .overlay(alignment: .bottom) {
+                            // Both always there, under the screen's edge, and only moved: made as they opened, the first frame came
+                            // 30–70 ms late (41 canisters to draw). Further down than their own height: their ground goes on behind the home indicator.
+                            ZStack(alignment: .bottom) {
+                                card(open: shelfOpen) { rollCard }
+                                card(open: pro || paramRow) { paramCard }
                             }
                         }
                 }
@@ -346,8 +346,12 @@ struct CameraView: View {
                 stopCountdown(); delay = 0
                 if recordingSince != nil { stopVideo() }
                 videoMode = false
+                // The page sinks with its last picture on it. The film camera takes the phone's over: at once then.
+                if !rollOpen { try? await Task.sleep(for: .seconds(0.45)) }
+                guard !Task.isCancelled else { return }         // back already
                 camera.stop(); level.stop(); irisOpen = false; return
             }
+            let came = ContinuousClock.now
             // Every visit starts on the back camera (below), so the page's own front state starts over too: kept from the
             // last visit, it showed the front camera's controls over the back camera.
             front = false
@@ -376,18 +380,26 @@ struct CameraView: View {
             let recorder = Self.recorder
             camera.onVideoSample = { recorder.append(video: $0) }
             camera.onAudioSample = { recorder.append(audio: $0) }
-            problem = await camera.start()
+            let refused = await camera.start()
+            // Until the page is up: drawn anew on its way, it stood still for some frames.
+            try? await Task.sleep(until: came + .seconds(0.45), clock: .continuous)
             guard !Task.isCancelled else { return }      // left again meanwhile: the level would run on off screen
+            problem = refused
             ready = problem == nil
             camera.recentre()
             aeLocked = false
             focusPoint = nil
-            withAnimation(.easeInOut(duration: 0.55)) { irisOpen = true }
             lens = camera.lenses.first { $0.device.deviceType == .builtInWideAngleCamera }?.id
             // The shared camera may still be on the lens (or the front camera) of the last visit: back to the main one.
             if let main = camera.lenses.first(where: { $0.id == lens }) { camera.use(main.device, zoom: 1) }
             focal = Double(camera.lenses.first { $0.id == lens }?.millimetres ?? 24)
             level.start()
+            let first = await camera.status()
+            guard !Task.isCancelled else { return }
+            meter.read(first)
+            status = first
+            await Task.yield()          // the page is drawn with all of it before the blades turn
+            withAnimation(.easeInOut(duration: 0.55)) { irisOpen = true }
             #if DEBUG
             if DebugHooks.timer > 0 { delay = DebugHooks.timer }
             if DebugHooks.papers { shelfOpen = true }
@@ -396,21 +408,24 @@ struct CameraView: View {
             Task { await DebugHooks.film(model, video: { videoMode = $0 }, start: startVideo, stop: stopVideo, close: leave) }
             #endif
             while !Task.isCancelled {
-                let next = await camera.status()
+                var next = await camera.status()
+                meter.read(next)
+                (next.shutter, next.iso, next.bias, next.temperature) = (status.shutter, status.iso, status.bias, status.temperature)
                 if next != status { status = next }
                 finder.setMeter(method: model.rollRecipe(roll, paper: rollPaper)?.exposureMethod ?? "balanced",
-                                bias: next.manual ? 0 : next.bias)
+                                bias: next.manual ? 0 : meter.bias)
                 try? await Task.sleep(nanoseconds: 250_000_000)
             }
         }
         .onDisappear { camera.stop(); level.stop(); irisOpen = false }
         .modifier(CameraInterruptions(session: camera.session, active: active, problem: $problem) { problem = await camera.start() })
         // The Camera Control button (and the volume buttons) is the shutter while this page is up.
-        .onCameraCaptureEvent(isEnabled: active) { event in
-            if event.phase == .ended { pressShutter() }
-        }
+        .shutterButtons(on: active, pressShutter)
+#if DEBUG
+        .onTour { if $0 == "camera:shelf" { shelfOpen.toggle() } else if $0 == "camera:params" { paramRow.toggle() } }
+#endif
         .sheet(isPresented: $showingSettings) { SettingsView(model: model).statusBarHidden(true) }
-        .onReceive(level.$uiTurn) { t in withAnimation(.snappy(duration: 0.3)) { turn = t } }
+        .onReceive(level.$uiTurn) { t in withAnimation(.labChoice) { turn = t } }
         .alert(String(localized: "存为组合"), isPresented: $savingCombo) {
             TextField(String(localized: "名称"), text: $comboName)
             Button(String(localized: "保存")) {
@@ -474,10 +489,10 @@ struct CameraView: View {
 
     /// Shutter, ISO and bias over a faint histogram: the camera's LCD.
     var readout: some View {
-        HStack(spacing: narrow ? 6 : 10) {
-            Text(shutterText(status.shutter))
-            if status.iso > 0 { Text("ISO \(Int(status.iso))") }
-            if abs(status.bias) >= 0.05 { Text(String(format: "%+.1f", status.bias)) }
+        Live { HStack(spacing: narrow ? 6 : 10) {
+            Text(shutterText(meter.shutter))
+            if meter.iso > 0 { Text("ISO \(Int(meter.iso))") }
+            if abs(meter.bias) >= 0.05 { Text(String(format: "%+.1f", meter.bias)) }
         }
         .font(.system(.caption2, design: .monospaced, weight: .semibold))
         .lineLimit(1)
@@ -488,11 +503,12 @@ struct CameraView: View {
             HistogramFeedView(feed: histogram).opacity(0.35).padding(.vertical, 3)
         }
         .contentShape(Rectangle())
+        }
         .onTapGesture { toggleAdjust() }                // as 调节 does
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(String(localized: "点按打开或收起手动调节"))
-        .accessibilityHidden(status.iso <= 0)           // no camera: nothing in it to read
+        .accessibilityHidden(!ready)           // no camera: nothing in it to read
     }
 
     var flashButton: some View {
@@ -586,11 +602,4 @@ struct CameraView: View {
         }
     }
 
-}
-
-
-extension CameraView {
-    /// The panel slides up from the bottom edge as one piece, glass and all, and back down (the owner, 2026-12-13: the
-    /// glass materializing in place read as a jump, "像瞬移").
-    static var settingsTransition: AnyTransition { .move(edge: .bottom) }
 }

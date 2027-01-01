@@ -84,9 +84,9 @@ struct VideoSettings: Sendable, Equatable {
         var capture: AVCaptureColorSpace? {
             switch self {
             case .rec709: return .sRGB
-            case .p3: return .P3_D65
+            case .p3: if #available(iOS 18.0, *) { return .P3_D65 } else { return nil }         // its file says sRGB's curve (`ClipPixels`)
             case .hlg: return .HLG_BT2020
-            case .log: return .appleLog
+            case .log: if #available(iOS 17.2, *) { return .appleLog } else { return nil }
             case .log2: if #available(iOS 26.0, *) { return .appleLog2 } else { return nil }
             }
         }

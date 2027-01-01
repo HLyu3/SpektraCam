@@ -4,6 +4,7 @@
 import AVFoundation
 import SwiftUI
 
+@available(iOS 18.0, *)
 extension RollStage {
     /// What the finder says of the rings as they stand.
     enum Advice: Equatable { case none, over, under, focus, good }

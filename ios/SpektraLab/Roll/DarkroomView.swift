@@ -4,6 +4,7 @@
 import RealityKit
 import SwiftUI
 
+@available(iOS 18.0, *)
 struct DarkroomView: View {
     let model: ViewModel
     let active: Bool
@@ -24,10 +25,8 @@ struct DarkroomView: View {
         SidewaysPage { size, edges, _ in
             ZStack {
                 SceneView(world: stage.ready ? stage.world : nil) { [stage] in stage.tick($0) }
-                    .task { stage.model = model; await stage.build() }
+                    .task { stage.model = model; try? await Task.sleep(for: SceneView.pageUp); await stage.build() }
                 .allowsHitTesting(false)
-                .opacity(stage.ready ? 1 : 0)
-                .animation(.easeOut(duration: 0.6), value: stage.ready)
                 if !stage.ready, stage.failed == nil { Image(systemName: "drop").font(.system(.title)).foregroundStyle(Color.labDim).symbolEffect(.pulse).accessibilityLabel(String(localized: "正在打开")) }
                 touch
                 if hints, stage.ready, !onTable { RollGuide(stage: stage) }
@@ -63,7 +62,7 @@ struct DarkroomView: View {
                     if stage.hand == nil, v.translation == .zero { stage.began(v.startLocation) }
                     stage.moved(v.location)
                 }
-                .onEnded { _ in if choosing { withAnimation(.snappy) { choosing = false } } else { stage.ended() } })
+                .onEnded { _ in if choosing { withAnimation(.labRoom) { choosing = false } } else { stage.ended() } })
             .accessibilityElement()
             .accessibilityLabel(String(localized: "暗房"))
             .accessibilityValue(help)
@@ -94,12 +93,12 @@ struct DarkroomView: View {
                 RollIcon(symbol: hints ? "lightbulb.fill" : "lightbulb.slash", label: hints ? String(localized: "隐藏提示") : String(localized: "显示提示")) { hints.toggle() }
                 RollIcon(symbol: sound ? "speaker.wave.2.fill" : "speaker.slash.fill", label: sound ? String(localized: "关闭机械声") : String(localized: "打开机械声")) { sound.toggle() }
             }
-            .animation(.snappy(duration: 0.2), value: stage.note)
+            .animation(.labChoice, value: stage.note)
             Spacer()
             ZStack(alignment: .bottom) {
                 if choosing { papers.transition(.move(edge: .bottom).combined(with: .opacity)) } else if stage.ready { foot.transition(.opacity) }
             }
-            .animation(.snappy, value: stage.act)
+            .animation(.labRoom, value: stage.act)
         }
     }
 
@@ -124,18 +123,12 @@ struct DarkroomView: View {
             RollFoot(hint: hints ? RollHint(text: help, show: show) : nil) {
                 if inTank { atLab(String(localized: "交给冲印店")) }
             } right: {
-                if stage.act == .table, let roll = stage.roll, !roll.left.isEmpty { atLab(Self.restWord(roll, slide: stage.slide)) }
+                if stage.act == .table, let roll = stage.roll, !roll.left.isEmpty { atLab(roll.restWord(slide: stage.slide)) }
             }
         }
     }
 
     private var show: (() -> Void)? { canShow ? { stage.help() } : nil }
-
-    /// What the lab does with a developed roll.
-    static func restWord(_ r: FilmRoll, slide: Bool) -> String {
-        let n = r.left.count
-        return slide ? String(localized: "其余的都收进底片页") : n == r.shots.count ? String(localized: "\(n) 张一起印") : String(localized: "其余 \(n) 张一起印")
-    }
 
     private var inTank: Bool { switch stage.act { case .load, .lid, .pour, .work, .open, .hang: true; default: false } }
 
@@ -162,7 +155,7 @@ struct DarkroomView: View {
     }
 
     private var paperButton: some View {
-        Button { withAnimation(.snappy) { choosing = true } } label: {
+        Button { withAnimation(.labRoom) { choosing = true } } label: {
             HStack(spacing: 10) {
                 if let s = model.catalog.stock(stage.paper) { StockArtwork(stock: s).frame(width: 26, height: 32) }
                 VStack(alignment: .leading, spacing: 1) {
@@ -182,7 +175,7 @@ struct DarkroomView: View {
             HStack(alignment: .top, spacing: 8) {
                 ForEach(paperChoice) { p in
                     let on = p.id == stage.paper
-                    Button { stage.paper = p.id; withAnimation(.snappy) { choosing = false } } label: {
+                    Button { stage.paper = p.id; withAnimation(.labRoom) { choosing = false } } label: {
                         VStack(spacing: 5) {
                             StockArtwork(stock: p).frame(width: 52, height: 58)
                             Text(p.name).font(.system(.caption2)).foregroundStyle(on ? Color.labRed : Color.labCream).lineLimit(3).multilineTextAlignment(.center).frame(width: 92, height: 42, alignment: .top)
@@ -216,7 +209,7 @@ struct DarkroomView: View {
         }
         .padding(4)
         .labGlassNote(in: Capsule())
-        .animation(.snappy(duration: 0.2), value: stage.mark)
+        .animation(.labChoice, value: stage.mark)
     }
 
     private func step(_ symbol: String, _ label: String, _ by: Int) -> some View {

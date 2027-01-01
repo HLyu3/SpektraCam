@@ -106,8 +106,8 @@ final class EditorSessionStore {
     /// switches to it.
     @ObservationIgnored var openingPhotoID: UUID?
 
-    /// The photograph the editor was last closed on: the wall comes back with it in sight.
-    @ObservationIgnored var closedPhotoID: UUID?
+    /// The photograph the editor was last closed on: the wall brings its tile into sight and takes the picture back there.
+    var closed: ClosedPhoto?
     /// Where in the window the editor has room for the picture; nil while it is not there.
     @ObservationIgnored var room: CGRect?
 

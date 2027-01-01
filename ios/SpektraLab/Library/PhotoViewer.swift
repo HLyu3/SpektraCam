@@ -85,18 +85,18 @@ struct PhotoViewer: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
             .contentShape(Rectangle())
             // SwiftUI's own drag tells nothing until the finger is up: it waits for the picture's recognizers.
-            .gesture(PictureTouch(on: zoom <= 1.01, UIPanGestureRecognizer()) { dragged($0, from: $1, page: w, step: step) })
+            .touch(PictureTouch(on: zoom <= 1.01, UIPanGestureRecognizer()) { dragged($0, from: $1, page: w, step: step) })
             // UIKit's too: as SwiftUI's, the drag took the finger over once it had wandered 10 pt, and the original went while it was held.
-            .gesture(PictureTouch({ let hold = UILongPressGestureRecognizer(); hold.minimumPressDuration = 0.3; return hold }()) { press, _ in
+            .touch(PictureTouch({ let hold = UILongPressGestureRecognizer(); hold.minimumPressDuration = 0.3; return hold }()) { press, _ in
                 if press.state != .changed { holding = press.state == .began }
             })
         }
         .ignoresSafeArea(edges: .vertical)      // zoomed, the picture runs under the bars, not to a line below the clock
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .background(Color.black.opacity(opened.flying ? 0 : 1 - behind).ignoresSafeArea())
-        .overlay(alignment: .top) { if bars { topBar.transition(.opacity) } }
-        .overlay(alignment: .bottom) { if bars { bottomBar.transition(.opacity) } }
-        .animation(.easeOut(duration: 0.15), value: bars)
+        .overlay(alignment: .top) { if bars { topBar.floatsOverPicture().transition(.opacity) } }
+        .overlay(alignment: .bottom) { if bars { bottomBar.floatsOverPicture().transition(.opacity) } }
+        .animation(.labChoice, value: bars)
         .onChange(of: zoom < 0.99) { _, small in if small { opened.lift() } else { opened.settle() } }
         // What the picture is: the wall's small one until the sharp develop lands, and a screen-sized develop when zoomed
         // (the export is full size).
@@ -134,7 +134,7 @@ struct PhotoViewer: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: exporting)
+        .animation(.labChoice, value: exporting)
         .libraryNote(model)
         .statusBarHidden(!chrome)
         .preferredColorScheme(.dark)
@@ -157,6 +157,7 @@ struct PhotoViewer: View {
             pictures.large = pictures.large.filter { near.contains($0.key) && model.keptLargeDevelopURL(for: $0.key) != nil }
             pictures.originals = pictures.originals.filter { $0.key == warm }
             try? await Task.sleep(for: .milliseconds(150))
+            while opened.flying, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(16)) }     // it would take the frames of its way in
             if Task.isCancelled { return }                 // flicked past: nothing is decoded or developed for it
             Task { await model.warmPreviewFrame(warm) }    // so 编辑 finds the decode ready
             for id in near where pictures.large[id] == nil {
@@ -174,6 +175,20 @@ struct PhotoViewer: View {
             let original = await model.originalPreview(for: warm)
             if !Task.isCancelled, let original { pictures.originals[warm] = original }
         }
+#if DEBUG
+        .onTour { what in
+            switch what {
+            case "viewer:close": close()
+            case "viewer:edit": openEditor()
+            case "viewer:chrome": withAnimation(.labChoice) { chrome.toggle() }
+            case "viewer:next":
+                turning = index + 1
+                withAnimation(.easeOut(duration: 0.22)) { dragX = -408 } completion: { arrive() }
+            case "viewer:drag": Task { for i in 0..<60 { dragX = -CGFloat(i < 30 ? i : 60 - i) * 5; try? await Task.sleep(for: .milliseconds(8)) }; dragX = 0 }
+            default: break
+            }
+        }
+#endif
         .sheet(isPresented: Binding(get: { infoFor != nil }, set: { if !$0 { infoFor = nil } })) {
             if let infoFor { InfoSheet(model: model, id: infoFor) }
         }
@@ -202,7 +217,10 @@ struct PhotoViewer: View {
             if swipe < -page / 3, index < ids.count - 1 { next += 1 }
             if swipe > page / 3, index > 0 { next -= 1 }
             if next != index { turning = next }
-            withAnimation(.easeOut(duration: 0.22)) { dragX = CGFloat(index - next) * step } completion: { if turning == next { arrive() } }
+            // On from the finger, as fast as it went.
+            let to = CGFloat(index - next) * step, left = to - dragX
+            let push = abs(left) > 1 ? min(max(speed.x / left, 0), 20) : 0
+            withAnimation(.interpolatingSpring(duration: 0.32, bounce: 0, initialVelocity: push)) { dragX = to } completion: { if turning == next { arrive() } }
         case .ended where drag == .pulls && way.y > 24 && speed.y > -100:       // else it was pushed back up
             close()
         default:
@@ -214,7 +232,7 @@ struct PhotoViewer: View {
     private func letGo() {
         guard drag != nil else { return }
         drag = nil
-        withAnimation(.snappy(duration: 0.25)) { dragX = 0; pull?.by = .zero } completion: {
+        withAnimation(.labChoice) { dragX = 0; pull?.by = .zero } completion: {
             guard drag != .pulls else { return }
             pull = nil
             opened.settle()
@@ -264,7 +282,7 @@ struct PhotoViewer: View {
         if let image {
             if isCurrent {
                 ZoomingImage(image: image, zoom: $zoom, reset: unzoom, opened: opened,
-                             tap: { withAnimation(.easeOut(duration: 0.15)) { chrome.toggle() } }, close: close)
+                             tap: { withAnimation(.labChoice) { chrome.toggle() } }, close: close)
                     .frame(width: size.width, height: size.height)
             } else {
                 Image(uiImage: image).resizable().scaledToFit()
@@ -358,11 +376,11 @@ struct PhotoViewer: View {
                     }
                 }
                 .padding(.horizontal, 12)
-                .animation(.snappy(duration: 0.2), value: current)
+                .animation(.labChoice, value: current)
             }
             .frame(height: edge)
             .onAppear { proxy.scrollTo(current, anchor: .center) }
-            .onChange(of: current) { _, id in withAnimation(.snappy(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) } }
+            .onChange(of: current) { _, id in withAnimation(.labChoice) { proxy.scrollTo(id, anchor: .center) } }
         }
     }
 
@@ -514,7 +532,7 @@ struct PhotoCompare: View {
         .simultaneousGesture(DragGesture()
             .onChanged { offset = held(CGSize(width: baseOffset.width + $0.translation.width, height: baseOffset.height + $0.translation.height)) }
             .onEnded { _ in baseOffset = offset })
-        .onTapGesture(count: 2) { withAnimation(.snappy) { zoom = zoom > 1 ? 1 : 2.5; baseZoom = zoom; offset = .zero; baseOffset = .zero } }
+        .onTapGesture(count: 2) { withAnimation(.labRoom) { zoom = zoom > 1 ? 1 : 2.5; baseZoom = zoom; offset = .zero; baseOffset = .zero } }
         .overlay(alignment: .topLeading) {
             Button { dismiss() } label: {
                 Image(systemName: "xmark").font(.system(.subheadline, weight: .semibold)).frame(width: 38, height: 38)

@@ -290,7 +290,7 @@ extension ViewModel {
             state = .failed(failure)
             statusText = String(localized: "导出失败")
             if !batchExporting {
-                withAnimation(.snappy) { exportNotice = ExportNotice(ok: false, text: String(localized: "导出失败：\(failure)")) }
+                withAnimation(.labRoom) { exportNotice = ExportNotice(ok: false, text: String(localized: "导出失败：\(failure)")) }
             }
         } else if let doneText {
             state = .ready
@@ -298,7 +298,7 @@ extension ViewModel {
             // Said on the page once the modal goes (a share sheet says it itself): without it, the modal simply
             // vanished and an export read as a crash (the owner, 2026-11-27).
             // Not in a batch: that runs headless and says its own count on the wall.
-            if shareURL == nil, !batchExporting { withAnimation(.snappy) { exportNotice = ExportNotice(ok: true, text: doneText) } }
+            if shareURL == nil, !batchExporting { withAnimation(.labRoom) { exportNotice = ExportNotice(ok: true, text: doneText) } }
         }
         // Back to the sRGB preview session, the same way a film change does.
         // Without it the next preview would come from the full-size export

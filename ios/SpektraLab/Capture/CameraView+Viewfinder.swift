@@ -20,17 +20,17 @@ extension CameraView {
     var viewfinder: some View {
         CameraPreview(session: camera.session, tap: { layerPoint, devicePoint in
             camera.focus(at: devicePoint)          // also back to no exposure bias, as Camera does
-            status.bias = 0
+            meter.bias = 0
             aeLocked = false
             showFocus(at: layerPoint)
         }, drag: { points in
             // Up brighter, down darker: 1 EV every 90 points, within ±3 EV (the device's own limits apply too).
             guard let points else { dragFrom = nil; focusShown += 1; return }
-            if focusDim { withAnimation(.easeOut(duration: 0.15)) { focusDim = false } }
-            let from = dragFrom ?? status.bias
+            if focusDim { withAnimation(.labChoice) { focusDim = false } }
+            let from = dragFrom ?? meter.bias
             dragFrom = from
             let ev = Float(min(max(Double(from) + Double(points) / 90, -3), 3))
-            status.bias = ev
+            meter.bias = ev
             camera.setBias(ev)
             if focusPoint == nil { focusPoint = CGPoint(x: viewfinderSize.width / 2, y: viewfinderSize.height / 2) }
         }, hold: { layerPoint, devicePoint in
@@ -43,7 +43,7 @@ extension CameraView {
             let start = dialFrom ?? focal
             dialFrom = start
             handZoom(start * Double(scale))
-        }, blocked: Array(finderControls.values), fit: videoMode)
+        }, blocked: finderControls.map { key, at in key == "bottom" && cardOpen ? at.union(at.offsetBy(dx: 0, dy: -Self.shutterLift)) : at }, fit: videoMode)
         // Another lens: its focus is its own (`CameraController.swap`), no box or 锁定 from the last one.
         .onChange(of: "\(front)|\(lens ?? "")") { _, _ in aeLocked = false; focusPoint = nil }
         .scaleEffect(finderZoom)      // only the picture: the level, grid and focus box keep their size
@@ -81,7 +81,7 @@ extension CameraView {
         .overlay(alignment: .top) { previewNote }
         .task(id: previewNoteTick) {
             guard previewNoteTick > 0 else { return }
-            withAnimation(.easeOut(duration: 0.2)) { previewNoteShown = true }
+            withAnimation(.labChoice) { previewNoteShown = true }
             try? await Task.sleep(for: .milliseconds(2500))
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.4)) { previewNoteShown = false }
@@ -98,8 +98,9 @@ extension CameraView {
                         .scaleEffect(focusPop ? 1.4 : 1)
                     // Camera's exposure track: a line beside the box, the sun on it at the exposure (±3 EV over its
                     // length), the line broken where the sun sits.
+                    Live {
                     let track: CGFloat = 110
-                    let y = -CGFloat(status.bias) / 3 * (track / 2)
+                    let y = -CGFloat(meter.bias) / 3 * (track / 2)
                     ZStack {
                         VStack(spacing: 0) {
                             Rectangle().frame(width: 1, height: max(0, track / 2 + y - 11))
@@ -111,13 +112,14 @@ extension CameraView {
                         Image(systemName: "sun.max.fill").font(.system(.subheadline))
                             .offset(y: y)
                         if dragFrom != nil {
-                            Text(String(format: "%+.1f", status.bias))
+                            Text(String(format: "%+.1f", meter.bias))
                                 .font(.system(.caption2, weight: .semibold).monospacedDigit())
                                 .offset(x: 26, y: y)
                         }
                     }
                     .frame(width: 22, height: track)
                     .foregroundStyle(aeLocked ? Color.labRed : Color.labCream)
+                    }
                 }
                 .offset(x: 14)
                 .opacity(focusDim ? 0.45 : 1)
@@ -303,7 +305,7 @@ extension CameraView {
                     }
                 }
                 .offset(x: Self.stopShift(stops.firstIndex(of: nearestStop ?? -1), of: stops.count))
-                .animation(.snappy(duration: 0.3), value: nearestStop)
+                .animation(.labChoice, value: nearestStop)
                 .opacity(zoomReadoutShown ? 0.001 : 1)        // the dial stands over them; the drag stays on them
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
@@ -322,7 +324,7 @@ extension CameraView {
                     ForEach(status.frontZooms, id: \.self) { z in
                         let on = abs(frontZoom - z) < 0.01
                         Button {
-                            withAnimation(.snappy(duration: 0.25)) { frontZoom = z }
+                            withAnimation(.labChoice) { frontZoom = z }
                             camera.rampZoom(z)
                         } label: {
                             Text(String(format: "%.1f×", z / top).replacingOccurrences(of: ".0×", with: "×"))
@@ -336,7 +338,7 @@ extension CameraView {
                     }
                 }
                 .offset(x: Self.stopShift(status.frontZooms.firstIndex { abs(frontZoom - $0) < 0.01 }, of: status.frontZooms.count))
-                .animation(.snappy(duration: 0.3), value: frontZoom)
+                .animation(.labChoice, value: frontZoom)
             } else {
                 Text(String(localized: "前置")).font(.system(.caption, weight: .semibold)).foregroundStyle(Color.labDim)
             }
@@ -388,13 +390,13 @@ extension CameraView {
                              label: { zoomText($0) })
                         .frame(width: g.size.width, height: h)
                         .allowsHitTesting(false)          // it lay over the stops for 1.2 s after a drag and ate their taps
-                        // down to the box's foot: 8 pt under this row, or the shutter's lift under it while a panel is open
+                        // down to the box's foot, 8 pt under this row, or to the shutter's while a card is open
                         .offset(y: g.size.height - h + 8 + (cardOpen ? Self.shutterLift : 0))
                 }
                 .transition(.opacity.combined(with: .offset(y: 30)))
             }
         }
-        .animation(.easeOut(duration: 0.2), value: zoomReadoutShown)
+        .animation(.labChoice, value: zoomReadoutShown)
         .task(id: dialFrom == nil) {
             // Shown at once while a hand zooms; gone a moment after it lets go.
             if dialFrom != nil { zoomReadoutShown = true; return }
@@ -416,6 +418,6 @@ struct LensStop: ViewModifier {
             .frame(minWidth: 40, minHeight: 40)
             .background(Color.black.opacity(on ? 0.55 : 0), in: Capsule())
             .overlay { Capsule().strokeBorder(Color.labRed.opacity(on ? 0.8 : 0), lineWidth: 1.5) }
-            .animation(.snappy(duration: 0.25), value: on)
+            .animation(.labChoice, value: on)
     }
 }

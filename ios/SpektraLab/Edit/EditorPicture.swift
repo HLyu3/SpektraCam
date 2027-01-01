@@ -102,6 +102,7 @@ extension EditorView {
                         Spacer()
                         if !immersive {
                             OriginalButton(model: model)
+                                .floatsOverPicture()
                                 .transition(.opacity)
                         }
                     }
@@ -127,14 +128,15 @@ extension EditorView {
                         holds: !handlesOnPicture && !model.pickingRepair,
                         drag: { dragged($0, in: area) }, pinch: { pinched($0, at: $1, in: area) },
                         tap: tapped,
-                        twoTaps: { if zoom > 1 { withAnimation(.easeOut(duration: 0.2)) { showWhole() } } else { tapped() } },
+                        twoTaps: { if zoom > 1 { withAnimation(.labChoice) { showWhole() } } else { tapped() } },
                         hold: { model.setShowingOriginal($0) })
     }
 
     /// Full screen and back; with the keyboard up, only the keyboard away.
     private func tapped() {
-        guard ShareController.top?.view.endEditing(true) != true else { return }
-        withAnimation(.snappy(duration: 0.24)) { immersive.toggle() }
+        // Asked first: `endEditing` answers yes with nothing to end too, and the picture never went full screen.
+        if let view = ShareController.top?.view, view.isTyping { view.endEditing(true); return }
+        withAnimation(.labRoom) { immersive.toggle() }
     }
 
     /// The whole picture, unzoomed.
@@ -221,4 +223,9 @@ extension EditorView {
                            center: .center, startRadius: 10, endRadius: 240)
         )
     }
+}
+
+private extension UIView {
+    /// A text field in it has the keyboard.
+    var isTyping: Bool { isFirstResponder && self is UITextInput || subviews.contains(where: \.isTyping) }
 }

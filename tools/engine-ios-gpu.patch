@@ -9,6 +9,8 @@ Changes to the Metal engine for the iOS app (tools/apply-ios-patch.py applies th
     to make are dropped at the next call, so a render done again does not print from a black negative.
  4. A session's source and negative stay in memory while they are small (a preview's) and the app has plenty left: those
     counted writes came to iOS's 1 GB a day report from editing alone.
+ 5. Older GPUs. `spk_film_expose_max` (films without an antihalation layer, a highlight boost) takes its largest by an atomic:
+    an A12 has no `simd_max`, and its pipeline could not be built. On an A10 the threads go out in groups of one size.
 
 diff --git a/src/gpu/gpu.hpp b/src/gpu/gpu.hpp
 index 957ede8..5314331 100644
@@ -26,7 +28,7 @@ index 957ede8..5314331 100644
      // A texture over `b`'s memory, RGBA16Unorm, `width` x `height`, rows
      // `row_stride_px` pixels apart. Zero copy, and returned **+1: the caller
 diff --git a/src/gpu/metal_gpu.cpp b/src/gpu/metal_gpu.cpp
-index ee069b6..82f00ca 100644
+index ee069b6..f551b87 100644
 --- a/src/gpu/metal_gpu.cpp
 +++ b/src/gpu/metal_gpu.cpp
 @@ -18,6 +18,10 @@
@@ -123,7 +125,21 @@ index ee069b6..82f00ca 100644
          Buffer* b = new Buffer{mtl, bytes, 1, false, true, /*file_backed=*/true};
          std::lock_guard<std::mutex> guard(pool_lock_);
          persistent_bytes_ += bytes;
-@@ -691,6 +724,13 @@ public:
+@@ -685,12 +718,25 @@ public:
+             trace(kernel, n_threads * tile_w * tile_h);
+             return true;
+         }
+-        const size_t width = std::min<size_t>(pso->maxTotalThreadsPerThreadgroup(), kThreadgroup);
+-        enc->dispatchThreads(MTL::Size(n_threads, 1, 1), MTL::Size(width, 1, 1));
++        size_t width = std::min<size_t>(pso->maxTotalThreadsPerThreadgroup(), kThreadgroup);
++        // iOS app: an A10's groups are all of one size (Metal stops the app otherwise): there, one the threads divide into.
++        if (device_->supportsFamily(MTL::GPUFamilyApple4) || device_->supportsFamily(MTL::GPUFamilyMac2)) {
++            enc->dispatchThreads(MTL::Size(n_threads, 1, 1), MTL::Size(width, 1, 1));
++        } else {
++            while (n_threads % width) --width;
++            enc->dispatchThreadgroups(MTL::Size(n_threads / width, 1, 1), MTL::Size(width, 1, 1));
++        }
+         trace(kernel, n_threads);
          return true;
      }
  
@@ -137,7 +153,7 @@ index ee069b6..82f00ca 100644
      bool flush(std::string& error) override {
          auto autorelease_pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
          // Anything held only for an encoded-but-unsubmitted dispatch can go
-@@ -721,6 +761,7 @@ public:
+@@ -721,6 +767,7 @@ public:
                                     std::chrono::steady_clock::now() - wait_started).count());
          const MTL::CommandBufferStatus status = command_buffer_->status();
          if (status == MTL::CommandBufferStatusError) {
@@ -145,7 +161,7 @@ index ee069b6..82f00ca 100644
              NS::Error* err = command_buffer_->error();
              error = std::string("GPU command buffer failed: ") +
                      (err && err->localizedDescription() ? err->localizedDescription()->utf8String() : "unknown");
-@@ -737,6 +778,13 @@ public:
+@@ -737,6 +784,13 @@ public:
  
      void* texture(Buffer* b, uint32_t width, uint32_t height,
                    uint32_t row_stride_px, std::string& error) override {
@@ -159,7 +175,7 @@ index ee069b6..82f00ca 100644
          MTL::TextureDescriptor* desc = MTL::TextureDescriptor::alloc()->init();
          desc->setTextureType(MTL::TextureType2D);
          desc->setPixelFormat(MTL::PixelFormatRGBA16Unorm);
-@@ -1274,6 +1322,7 @@ private:
+@@ -1274,6 +1328,7 @@ private:
      MTL::Library* library_ = nullptr;
      MTL::CommandQueue* queue_ = nullptr;
      MTL::CommandBuffer* command_buffer_ = nullptr;
@@ -256,3 +272,38 @@ index 3e91a25..1214871 100644
      return gpu_->dispatch_groups(kernel.c_str(),
                                   {gpu::Arg::buf(in.buf), gpu::Arg::inline_bytes(&P, 1), gpu::Arg::buf(out.buf), gpu::Arg::buf(mean),
                                    gpu::Arg::buf(dev), gpu::Arg::buf(P.wide ? sum.plane.buf : in.buf)},
+diff --git a/src/shaders/film_direct.metal b/src/shaders/film_direct.metal
+index 8d7ba5b..498c680 100644
+--- a/src/shaders/film_direct.metal
++++ b/src/shaders/film_direct.metal
+@@ -178,22 +178,21 @@ kernel void spk_film_expose_max(device const packed_float3* scene [[buffer(0)]],
+                                 device const packed_float3* lut [[buffer(2)]], device packed_float3* out [[buffer(3)]],
+                                 device float* most [[buffer(4)]], uint3 at [[thread_position_in_grid]],
+                                 uint3 gid [[threadgroup_position_in_grid]], uint3 groups [[threadgroups_per_grid]],
+-                                uint ti [[thread_index_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]],
+-                                uint sgs [[simdgroups_per_threadgroup]]) {
+-    threadgroup float part[64];
+-    float m = -INFINITY;
++                                uint ti [[thread_index_in_threadgroup]]) {
++    // iOS app: by an atomic, which every GPU has: `simd_max` wants an A14, and an A12's pipeline could not be built. In bits
++    // the larger of two floats above zero is the larger number, and `film_lift` asks for nothing under zero.
++    threadgroup atomic_uint top;
++    if (ti == 0u) atomic_store_explicit(&top, 0u, memory_order_relaxed);
++    threadgroup_barrier(mem_flags::mem_threadgroup);
+     if (at.x < P.w && at.y < P.h) {
+         const uint i = at.y * P.w + at.x;
+         const float3 v = spk_film_raw(float3(scene[i]), P, lut);
+         out[i] = packed_float3(v);
+-        m = max(v.x, max(v.y, v.z));
++        atomic_fetch_max_explicit(&top, as_type<uint>(max(0.0f, max(v.x, max(v.y, v.z)))), memory_order_relaxed);
+     }
+-    m = simd_max(m);
+-    if (simd_is_first()) part[sg] = m;
+     threadgroup_barrier(mem_flags::mem_threadgroup);
+     if (ti != 0u) return;
+-    for (uint s = 0u; s < sgs; ++s) m = max(m, part[s]);
+-    most[gid.y * groups.x + gid.x] = m;
++    most[gid.y * groups.x + gid.x] = as_type<float>(atomic_load_explicit(&top, memory_order_relaxed));
+ }
+ 
+ // --- halation's scatter: two small Gaussians in the tile, the wide ones' sum from half size --------

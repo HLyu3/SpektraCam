@@ -3,6 +3,22 @@
 每个版本更新了什么。安装和下载见 [README](README.md) 与 [Releases](../../releases)。
 What changed in each version. See the [README](README.en.md) and [Releases](../../releases) to install.
 
+## 2.2.7（Build 28）· 2027-01-01
+
+现在 iOS 17 也能装了，还修好了 iPhone XS、XR 上部分照片冲洗不出来的问题；相机的胶卷和参数面板重新做过，页面切换更顺滑。
+- **iOS 17**：最低系统从 iOS 18 降到 iOS 17。胶片相机、暗房和 HDR 仍然要 iOS 18，在 iOS 17 上不会显示；音量键当快门要 iOS 17.2。iOS 17 还没有在真机上试过，遇到问题欢迎提 Issue。
+- **相机面板**：挑胶卷和调参数时，快门和焦段移到取景画面里，下面整块留给面板；在面板上任何地方往下拉都能收起。
+- **更顺滑**：打开相机、展开面板、进出编辑页和切换页面时，卡顿和掉帧少了很多；从编辑页返回时，照片会缩回它在底片页的位置。
+- **色彩平衡**：按住一个色轮，它会原地放大，方便细调色相、强度和明度。
+- 修复：iPhone XS、XS Max、XR 上，用 CineStill 800T 或打开「移除防光晕层」时，照片冲洗不出来（2.2.6 的问题）；编辑页点一下照片进不了全屏；用 A10 芯片的老 iPad 冲洗不了照片（还没有在真机上确认）。
+
+Runs on iOS 17 now, and fixes photos that could not be developed on iPhone XS and XR; the camera's roll and settings panels are redone, and moving between pages is smoother.
+- **iOS 17**: the minimum drops from iOS 18 to iOS 17. The film camera, the darkroom and HDR still need iOS 18 and are not shown on iOS 17; the volume buttons as a shutter need iOS 17.2. iOS 17 has not been tried on a real device yet, so please open an issue if something is off.
+- **Camera panels**: while you pick a roll or change a setting, the shutter and the lenses move into the picture and the panel has all the room below; pull down anywhere on it to put it away.
+- **Smoother**: far fewer stutters and dropped frames when the camera opens, a panel rises, or you move between pages; leaving the editor, the photo shrinks back into its place in the library.
+- **Colour balance**: hold a wheel and it grows in place, for finer changes to hue, strength and lightness.
+- Fixes: on iPhone XS, XS Max and XR, photos on CineStill 800T, or with Remove anti-halation layer on, could not be developed (a 2.2.6 bug); a tap on the picture in the editor did not go full screen; older iPads with an A10 chip could not develop photos (not yet confirmed on a real device).
+
 ## 2.2.6（Build 27）· 2027-01-01
 
 这一版多了一台要自己动手的胶片相机，拍完可以在暗房里冲胶卷、印照片；引擎换成上游正式版 2.5.1，胶片增加到 41 款；拍照、编辑和图库也改了很多。

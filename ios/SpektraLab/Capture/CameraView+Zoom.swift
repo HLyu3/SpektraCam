@@ -207,9 +207,9 @@ extension CameraView {
         // The exposure dragged in the viewfinder (the sun) is the photographer's: kept in the photo as its exposure
         // compensation, on top of the develop's own meter — which otherwise re-metered it away. Not in manual mode.
         // A recipe's own compensation stays under it: the viewfinder shows the two together.
-        if !status.manual, abs(status.bias) >= 0.05 {
+        if !status.manual, abs(meter.bias) >= 0.05 {
             let key = FilmParam.exposureCompensation.key
-            let ev = (shotLook?.params[key] ?? 0) + Double(status.bias)
+            let ev = (shotLook?.params[key] ?? 0) + Double(meter.bias)
             shotLook?.params[key] = (min(max(ev, -3), 3) * 10).rounded() / 10
         }
 #if DEBUG

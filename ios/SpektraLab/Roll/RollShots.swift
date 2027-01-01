@@ -161,11 +161,20 @@ extension ViewModel {
 
     /// At launch: the rolls waiting to be developed or printed, and one that was taken out as the app was quit.
     func resumeRoll() {
+        guard Older.hasFilmCamera else { return }       // a library from a newer system keeps its rolls for the way back
         if let data = try? Data(contentsOf: rollsList) {
             do { capture.rolls = try JSONDecoder().decode([FilmRoll].self, from: data) } catch { rollsList.keepAside() }
         }
         if !RollState.saved().cassette { takeRollOut() }
         readRoll()
         for r in capture.rolls where r.left.isEmpty { putAway(r.id) }
+    }
+}
+
+extension FilmRoll {
+    /// What the lab does with it once it is developed.
+    func restWord(slide: Bool) -> String {
+        let n = left.count
+        return slide ? String(localized: "其余的都收进底片页") : n == shots.count ? String(localized: "\(n) 张一起印") : String(localized: "其余 \(n) 张一起印")
     }
 }

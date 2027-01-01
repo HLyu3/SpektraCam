@@ -340,7 +340,7 @@ struct ExportSizeAndNameSections: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentTransition(.numericText())
-                .animation(.snappy, value: fileName)
+                .animation(.labRoom, value: fileName)
             Toggle(String(localized: "自定义文件名"), isOn: Binding(get: { options.naming != nil },
                                                                 set: { options.naming = $0 ? ExportNaming() : nil }))
             if let naming = options.naming {

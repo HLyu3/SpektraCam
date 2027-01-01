@@ -73,6 +73,22 @@ final class CameraController: NSObject, @unchecked Sendable {
         var video = VideoSettings.Offer()
     }
 
+    /// What the meter reads, several times a second. In a class, so that only what shows it is drawn again (`Live`): the whole page took
+    /// two frames of whatever moved on it, four times a second and with every step of an exposure drag.
+    @MainActor @Observable final class Meter {
+        var shutter: Double = 0
+        var iso: Float = 0
+        var bias: Float = 0
+        var temperature: Float = 5500
+
+        func read(_ s: Status) {
+            if shutter != s.shutter { shutter = s.shutter }
+            if iso != s.iso { iso = s.iso }
+            if bias != s.bias { bias = s.bias }
+            if temperature != s.temperature { temperature = s.temperature }
+        }
+    }
+
     let session = AVCaptureSession()
     private let output = AVCapturePhotoOutput()
     private let video = AVCaptureVideoDataOutput()
@@ -904,7 +920,7 @@ final class CameraController: NSObject, @unchecked Sendable {
                     settings.maxPhotoDimensions = self.output.maxPhotoDimensions
                     settings.photoQualityPrioritization = one == nil ? .quality : .speed
                 }
-                if exposure != nil, self.output.isShutterSoundSuppressionSupported { settings.isShutterSoundSuppressionEnabled = true }
+                if #available(iOS 18.0, *), exposure != nil, self.output.isShutterSoundSuppressionSupported { settings.isShutterSoundSuppressionEnabled = true }
                 let mode: AVCaptureDevice.FlashMode = flash == .on ? .on : flash == .auto ? .auto : .off
                 if self.output.supportedFlashModes.contains(mode) { settings.flashMode = mode }
                 if let connection = self.output.connection(with: .video) {

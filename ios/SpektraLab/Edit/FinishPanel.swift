@@ -13,6 +13,9 @@ struct FinishPanel: View {
     @State private var hue: HSLHue = .red
     @State private var channel: CurveChannel = .rgb
     @State private var zone: ColorBalance.Zone = .master
+    /// 色彩平衡: the chosen wheel large, its hue, strength and brightness as sliders beside it.
+    @State private var large = false
+    @Environment(\.labDeckSidebar) private var tall
     @State private var output: ChannelMixer.Channel = .red
 
     enum FinishTool: String, CaseIterable, Identifiable {
@@ -112,7 +115,8 @@ struct FinishPanel: View {
 
     private func sliders(_ controls: [Layer2Control]) -> some View {
         ScrollView {
-            VStack(spacing: 7) {
+            // Lazy: a slider takes a few ms to make, and half of these are out of sight as the panel comes up.
+            LazyVStack(spacing: 7) {
                 ForEach(controls) { c in
                     FinishSlider(title: c.title, value: bind(\.[c]), range: c.range, rest: c.rest,
                                  text: c.text)
@@ -198,36 +202,86 @@ struct FinishPanel: View {
 
     private var balancePanel: some View {
         VStack(spacing: 8) {
-            // All four zones at a glance; the one tapped or dragged gets the 明度 slider.
-            HStack(spacing: 6) {
-                ForEach(ColorBalance.Zone.allCases) { z in
+            if large {
+                HStack(spacing: 2) {
+                    ForEach(ColorBalance.Zone.allCases) { z in
+                        Button { withAnimation(.labChoice) { zone = z } } label: {
+                            Text(z.title).font(.system(.caption, weight: z == zone ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                                .foregroundStyle(z == zone ? Color.labCream : Color.labDim)
+                                .frame(maxWidth: .infinity, minHeight: 28)
+                                .background(Color.white.opacity(z == zone ? 0.1 : 0), in: Capsule())
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(z == zone ? .isSelected : [])
+                    }
+                    Button { withAnimation(.labRoom) { large = false } } label: {
+                        Image(systemName: "arrow.down.right.and.arrow.up.left").font(.system(.caption, weight: .semibold))
+                            .frame(width: 40, height: 28).contentShape(Rectangle().inset(by: -6))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "回到四个色轮"))
+                }
+                .transition(.opacity)
+            }
+            // All four zones at a glance; the one tapped or dragged gets the 明度 slider. One is the same wheel large and small, so the
+            // finger that held it until it grew goes on turning it.
+            HStack(alignment: large ? .center : .top, spacing: large ? 16 : 6) {
+                ForEach(large ? [zone] : ColorBalance.Zone.allCases) { z in
                     VStack(spacing: 4) {
-                        ColourWheel(zone: bind(\.colorBalance[z]), selected: z == zone) { zone = z }
-                            .frame(width: 70, height: 70)
-                        Text(z.title).font(.caption2)
-                            .foregroundStyle(z == zone ? Color.labCream : Color.labDim)
+                        ColourWheel(zone: bind(\.colorBalance[z]), selected: z == zone && !large, pick: { zone = z }) {
+                            zone = z
+                            if !large { withAnimation(.labRoom) { large = true } }
+                        }
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(maxWidth: large ? 240 : tall ? 92 : 70, maxHeight: large ? 240 : tall ? 92 : 70)
+                        if !large {
+                            Text(z.title).font(.caption2)
+                                .foregroundStyle(z == zone ? Color.labCream : Color.labDim)
+                                .transition(.opacity)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(z == zone ? .isSelected : [])
+                    .accessibilityAction(named: String(localized: "放大")) { zone = z; large = true }
+                    .transition(.opacity)
+                }
+                if large {
+                    VStack(spacing: 4) {
+                        FinishSlider(title: String(localized: "色相"), value: bind(\.colorBalance[zone].hue), range: 0...360, text: { String(format: "%.0f°", $0) },
+                                     track: LinearGradient(colors: stride(from: 0.0, through: 1, by: 1 / 12).map { Color(hue: $0, saturation: 0.75, brightness: 0.85) },
+                                                           startPoint: .leading, endPoint: .trailing))
+                        FinishSlider(title: String(localized: "强度"), value: bind(\.colorBalance[zone].saturation), range: 0...1, text: { String(format: "%.0f", $0 * 100) })
+                        FinishSlider(title: String(localized: "明度"), value: bind(\.colorBalance[zone].luminance), range: -1...1, text: { Fmt.signed($0 * 100, decimals: 0) })
+                    }
+                    .frame(maxWidth: .infinity)
+                    .transition(.opacity)
                 }
             }
-            FinishSlider(title: String(localized: "\(zone.title) · 明度"), value: bind(\.colorBalance[zone].luminance), range: -1...1, rest: 0,
-                         text: { Fmt.signed($0 * 100, decimals: 0) })
-            HStack(spacing: 10) {
-                Text(String(localized: "拖动色轮里的点调色相和强度，双击色轮复位。"))
-                    .font(.caption2).foregroundStyle(Color.labDim)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                // The colours change places, each zone's 明度 stays.
-                Button(String(localized: "阴影 ⇄ 高光")) { bind(\.colorBalance).wrappedValue.swapTints() }
-                    .buttonStyle(.bordered).tint(Color.labRed).font(.footnote)
-                    .lineLimit(1).fixedSize()
-                    .disabled(!model.adjustments.colorBalance.canSwapTints)
-                    .accessibilityLabel(String(localized: "互换阴影和高光的颜色"))
+            if !large {
+                FinishSlider(title: String(localized: "\(zone.title) · 明度"), value: bind(\.colorBalance[zone].luminance), range: -1...1, rest: 0,
+                             text: { Fmt.signed($0 * 100, decimals: 0) })
+                    .transition(.opacity)
+                HStack(spacing: 10) {
+                    Text(String(localized: "拖动色轮调色相和强度，按住色轮放大细调，双击复位。"))
+                        .font(.caption2).foregroundStyle(Color.labDim)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                    // The colours change places, each zone's 明度 stays.
+                    Button(String(localized: "阴影 ⇄ 高光")) { bind(\.colorBalance).wrappedValue.swapTints() }
+                        .buttonStyle(.bordered).tint(Color.labRed).font(.footnote)
+                        .lineLimit(1).fixedSize()
+                        .disabled(!model.adjustments.colorBalance.canSwapTints)
+                        .accessibilityLabel(String(localized: "互换阴影和高光的颜色"))
+                }
+                .transition(.opacity)
             }
             Spacer(minLength: 0)
         }
+        #if DEBUG
+        .onTour { if $0 == "balance:large" { withAnimation(.labRoom) { large.toggle() } } }
+        #endif
     }
 }
 
@@ -237,7 +291,11 @@ struct ColourWheel: View {
     @Binding var zone: ColorZone
     let selected: Bool
     let pick: () -> Void
-    @State private var start: CGPoint?
+    /// Held still: the wheel is wanted larger.
+    let held: () -> Void
+    /// Where the puck and the finger were as it began to turn the wheel.
+    @State private var start: (puck: CGPoint, finger: CGSize)?
+    @State private var grown = 0
 
     /// The puck in unit coordinates, y up: hue 0° = red on the right, counter-clockwise as on a colour wheel.
     private var puck: CGPoint {
@@ -258,19 +316,24 @@ struct ColourWheel: View {
                                              center: .center, startRadius: 0, endRadius: r))
                 Circle().stroke(selected ? Color.labCream : Color.white.opacity(0.2), lineWidth: selected ? 2 : 1)
                 Circle()
-                    .fill(Color.white)
-                    .overlay(Circle().stroke(Color.black.opacity(0.5), lineWidth: 1))
-                    .frame(width: 12, height: 12)
+                    .fill(Color(hue: zone.hue / 360, saturation: zone.saturation * 0.75, brightness: 1))
+                    .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                    .overlay(Circle().inset(by: -1).stroke(Color.black.opacity(0.5), lineWidth: 1))
+                    .frame(width: max(12, r * 0.26), height: max(12, r * 0.26))
                     .position(x: c.x + puck.x * r, y: c.y - puck.y * r)
             }
             .contentShape(Circle())
-            .gesture(DragGesture(minimumDistance: 0)
+            // The window's points: the wheel grows under the finger.
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                 .onChanged { g in
-                    pick()
-                    if start == nil { start = puck }
+                    // A finger that rests turns nothing.
+                    if start == nil {
+                        pick()
+                        if hypot(g.translation.width, g.translation.height) > 4 { start = (puck, g.translation) }
+                    }
                     guard let s = start else { return }
                     // Half speed: a small wheel under a thumb needs it.
-                    var x = s.x + g.translation.width / r * 0.5, y = s.y - g.translation.height / r * 0.5
+                    var x = s.puck.x + (g.translation.width - s.finger.width) / r * 0.5, y = s.puck.y - (g.translation.height - s.finger.height) / r * 0.5
                     let len = hypot(x, y)
                     if len > 1 { x /= len; y /= len }
                     var next = zone
@@ -282,6 +345,8 @@ struct ColourWheel: View {
                     zone = next
                 }
                 .onEnded { _ in start = nil })
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.35, maximumDistance: 6).onEnded { _ in grown += 1; held() })
+            .sensoryFeedback(.impact(weight: .light), trigger: grown)
             .simultaneousGesture(TapGesture(count: 2).onEnded { var next = zone; next.hue = 0; next.saturation = 0; zone = next })
         }
         .accessibilityElement()
@@ -312,7 +377,7 @@ struct FinishSlider: View {
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { value = rest }
             LabSlider(value: $value, range: range)
-                .tint(Color.labRed)
+                .tint(track != nil && range.lowerBound >= 0 ? Color.clear : Color.labRed)      // a whole circle of hues: no fill over it
                 .background(alignment: .center) {
                     if let track { Capsule().fill(track).frame(height: 3).opacity(0.7) }
                 }

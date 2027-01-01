@@ -89,7 +89,7 @@ extension PhotoLibraryView {
                 if !busy {
                     HStack(spacing: 8) {
                         Button { model.capture.darkroomRequested = r.id } label: { BannerWord(r.developed ? String(localized: "去印照片") : String(localized: "去冲胶卷")) }
-                        Button { Task { await model.lab(r.id) } } label: { BannerWord(r.developed ? DarkroomView.restWord(r, slide: model.isSlide(r)) : String(localized: "送冲印店"), strong: false) }
+                        Button { Task { await model.lab(r.id) } } label: { BannerWord(r.developed ? r.restWord(slide: model.isSlide(r)) : String(localized: "送冲印店"), strong: false) }
                             .disabled(model.capture.atLab != nil).opacity(model.capture.atLab == nil ? 1 : 0.4)
                     }
                 }

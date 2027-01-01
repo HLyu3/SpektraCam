@@ -13,7 +13,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 engine="$root/engine"
 kernels="$engine/build/ios"
-IOS_MIN="18.0"                      # = the app's deployment target
+IOS_MIN="17.0"                      # = the app's deployment target
 SAFE_MATH=(-fmetal-math-mode=safe -fmetal-math-fp32-functions=precise -Werror)
 
 # compile <sdk> <metal target flag> <output name>

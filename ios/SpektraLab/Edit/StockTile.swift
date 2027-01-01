@@ -112,7 +112,7 @@ struct StockTile: View, Equatable {
             }
         }
         .buttonStyle(.plain)
-        .animation(.easeOut(duration: 0.14), value: selected)
+        .animation(.labChoice, value: selected)
         .accessibilityLabel([stock.name, kindLabel, stock.character].compactMap { $0 }.joined(separator: "，"))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

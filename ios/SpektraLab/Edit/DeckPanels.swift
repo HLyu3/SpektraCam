@@ -192,7 +192,7 @@ struct StockPanel: View {
                     .sheet(isPresented: $comparing, onDismiss: { model.stopFilmGrid() }) {
                         FilmGridSheet(model: model) { comparing = false }
                             .presentationDetents([.large])
-                            .presentationSizing(.page)
+                            .pageSized()
                             .labSheetBackground()
                     }
                 }
@@ -229,7 +229,7 @@ struct StockPanel: View {
                 }
                 .onAppear { proxy.scrollTo(selected, anchor: .center) }
                 // Chosen elsewhere (全部, a paste, an undo): brought into view. One tapped here is in view and stays put.
-                .onChange(of: selected) { withAnimation(.snappy) { proxy.scrollTo(selected) } }
+                .onChange(of: selected) { withAnimation(.labRoom) { proxy.scrollTo(selected) } }
             }
         }
         .padding(.top, 6)

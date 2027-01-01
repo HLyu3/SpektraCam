@@ -339,9 +339,9 @@ extension ViewModel {
 
     /// Leave the editor and put the current look back on the wall. The recipe
     /// is saved synchronously; the thumbnail is refreshed right after, so
-    /// returning never waits for a second render.
-    func closeEditor() {
-        guard let id = editingPhotoID else { return }
+    /// returning never waits for a second render. True when the look has changed, and is being developed.
+    @discardableResult func closeEditor() -> Bool {
+        guard let id = editingPhotoID else { return false }
         (editor.edgeAside, editor.edgeLeaving) = (false, false)
         // An edit made in the last 0.6 s before closing becomes its history step now (it was dropped otherwise).
         settleTask?.cancel()
@@ -355,7 +355,6 @@ extension ViewModel {
         }
         saveLibraryManifest()
         cancelRender()
-        editor.closedPhotoID = id
         editingPhotoID = nil
         dropDetail()
         estimateTask?.cancel()
@@ -369,6 +368,7 @@ extension ViewModel {
         // also made its large develop stale). Its thumbnail and large develop together, in the background, through the
         // develop queue — nothing blocks the wall.
         if changed { queueDevelop(id) }
+        return changed
     }
 
     /// Copy one photo's look for the paste action. The recipe is also written

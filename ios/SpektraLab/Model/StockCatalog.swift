@@ -5,7 +5,7 @@
 //  staged into the one folder by `ios/Tools/build-engine.sh`, as the engine looks a stock up there by id.
 
 import Foundation
-import Synchronization
+import os
 
 /// One film or paper.
 struct Stock: Identifiable, Hashable, Sendable {
@@ -260,7 +260,7 @@ extension Stock {
         return out
     }
 
-    private static let orderedCache = Mutex<[String: [Stock]]>([:])
+    private static let orderedCache = OSAllocatedUnfairLock<[String: [Stock]]>(initialState: [:])
 
     private static func sortedForPickers(_ stocks: [Stock], byKind: Bool) -> [Stock] {
         let named = brandOrdered(stocks)

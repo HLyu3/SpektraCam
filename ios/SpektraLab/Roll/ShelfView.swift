@@ -3,6 +3,7 @@
 import RealityKit
 import SwiftUI
 
+@available(iOS 18.0, *)
 struct ShelfView: View {
     let model: ViewModel
     /// The roll that has just come out of the camera.
@@ -20,10 +21,8 @@ struct ShelfView: View {
         SidewaysPage { size, edges, _ in
             ZStack {
                 SceneView(world: stage.ready ? stage.world : nil) { [stage] in stage.tick($0) }
-                    .task { stage.model = model; stage.size = size; await stage.build(new: new, was: was) }
+                    .task { stage.model = model; stage.size = size; try? await Task.sleep(for: SceneView.pageUp); await stage.build(new: new, was: was) }
                 .allowsHitTesting(false)
-                .opacity(stage.ready ? 1 : 0)
-                .animation(.easeOut(duration: 0.6), value: stage.ready)
                 if !stage.ready, stage.failed == nil { Image(systemName: "film").font(.system(.title)).foregroundStyle(Color.labDim).symbolEffect(.pulse).accessibilityLabel(String(localized: "正在打开")) }
                 touch
                 chrome.padding(edges).padding(EdgeInsets(top: 14, leading: 12, bottom: 14, trailing: 12))
@@ -75,7 +74,7 @@ struct ShelfView: View {
                     .transition(.opacity)
                 }
             }
-            .animation(.snappy, value: model.capture.atLab)
+            .animation(.labRoom, value: model.capture.atLab)
             Spacer()
             if stage.ready {
                 RollFoot(hint: RollHint(text: words, show: nil)) {
@@ -87,15 +86,15 @@ struct ShelfView: View {
                     if let r = stage.roll, throwing == r.id {
                         RollCorner(title: String(localized: "扔掉"), symbol: "trash", strong: true) { throwing = nil; stage.sounds.play(.slip); model.putAway(r.id) }
                     } else if let r = stage.roll {
-                        RollCorner(title: r.developed ? DarkroomView.restWord(r, slide: model.isSlide(r)) : String(localized: "送冲印店"), symbol: "storefront") { Task { await model.lab(r.id) } }
+                        RollCorner(title: r.developed ? r.restWord(slide: model.isSlide(r)) : String(localized: "送冲印店"), symbol: "storefront") { Task { await model.lab(r.id) } }
                             .disabled(model.capture.atLab != nil).opacity(model.capture.atLab == nil ? 1 : 0.4)
                         RollCorner(title: r.developed ? String(localized: "去印照片") : r.tank != nil ? String(localized: "接着冲") : String(localized: "去冲胶卷"), symbol: "drop", strong: true, action: open)
                     } else {
                         RollCorner(title: String(localized: "去拍一卷"), symbol: "camera", strong: true, action: toCamera)
                     }
                 }
-                .animation(.snappy, value: stage.chosen)
-                .animation(.snappy, value: throwing)
+                .animation(.labRoom, value: stage.chosen)
+                .animation(.labRoom, value: throwing)
                 .transition(.opacity)
             }
         }

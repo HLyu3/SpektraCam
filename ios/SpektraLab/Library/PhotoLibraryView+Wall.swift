@@ -40,7 +40,7 @@ extension PhotoLibraryView {
                 .contentMargins(.trailing, 32, for: .scrollContent)
                 .padding(.leading, -14)
                 // The chosen one into sight: at the row's soft edge it stayed half hidden.
-                .onChange(of: filter, initial: true) { withAnimation(.snappy) { row.scrollTo(["film", "stars"].first { filter.hasPrefix($0 + ":") } ?? filter, anchor: .center) } }
+                .onChange(of: filter, initial: true) { withAnimation(.labRoom) { row.scrollTo(["film", "stars"].first { filter.hasPrefix($0 + ":") } ?? filter, anchor: .center) } }
                 }
                 // Clipped, with a soft edge: the chips used to run on under the sort button.
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
@@ -84,7 +84,7 @@ extension PhotoLibraryView {
     func chip(_ title: String, _ value: String, symbol: String? = nil) -> some View {
         let on = filter == value
         return Button {
-            withAnimation(.snappy(duration: 0.2)) { filter = value }
+            withAnimation(.labChoice) { filter = value }
         } label: { ChipLabel(title: title, symbol: symbol, on: on) }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -235,7 +235,7 @@ extension PhotoLibraryView {
             header: AnyView(top(photos.count)), photos: .kept(photos), level: level, foot: foot,
             face: { face(photos[$0], $1) }, large: { await large(photos[$0].id) }, words: { words(photos[$0]) },
             section: { section(photos[$0], months: $1) }, heading: { heading(photos[$0], months: $1) }, named: sort == "film",
-            sought: model.editor.closedPhotoID.flatMap { id in photos.firstIndex { $0.id == id } },
+            closed: model.editor.closed,
             going: going.flatMap { g in photos.firstIndex { $0.id == g.id }.map { ($0, g.turn) } },
             tap: { if selected.remove(photos[$0].id) == nil { selected.insert(photos[$0].id) } },
             // 查看 first, as Photos does (the owner, 2026-11-17); 编辑 is in the viewer and the long-press menu.

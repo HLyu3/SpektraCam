@@ -7,6 +7,7 @@ import AVKit
 import RealityKit
 import SwiftUI
 
+@available(iOS 18.0, *)
 struct RollView: View {
     let model: ViewModel
     /// The page is up; `cameraNext`: it is being left for the camera page, which has the phone's camera already.
@@ -47,10 +48,8 @@ struct RollView: View {
     private func page(_ size: CGSize, _ edges: EdgeInsets, _ upright: Bool) -> some View {
         ZStack {
             SceneView(world: stage.ready ? stage.world : nil) { [stage] in stage.tick($0) }
-                .task { stage.model = model; await stage.build(label: label) }
+                .task { stage.model = model; try? await Task.sleep(for: SceneView.pageUp); await stage.build(label: label) }
             .allowsHitTesting(false)
-            .opacity(stage.ready ? 1 : 0)
-            .animation(.easeOut(duration: 0.6), value: stage.ready)
             if !stage.ready, stage.failed == nil { Image(systemName: "film").font(.system(.title)).foregroundStyle(Color.labDim).symbolEffect(.pulse).accessibilityLabel(String(localized: "正在打开")) }
             if hints, stage.ready, !choosing { RollGuide(stage: stage) }
             RollFinder(stage: stage, size: size, edges: edges)
@@ -76,7 +75,7 @@ struct RollView: View {
                     stage.moved(v.location)
                 }
                 .onEnded { _ in
-                    if choosing { withAnimation(.snappy) { choosing = false } } else { stage.ended() }
+                    if choosing { withAnimation(.labRoom) { choosing = false } } else { stage.ended() }
                 })
             .accessibilityElement()
             .accessibilityLabel(String(localized: "胶片相机"))
@@ -110,7 +109,7 @@ struct RollView: View {
                 icon(sound ? "speaker.wave.2.fill" : "speaker.slash.fill", sound ? String(localized: "关闭机械声") : String(localized: "打开机械声")) { sound.toggle() }
                 }
             }
-            .animation(.snappy(duration: 0.2), value: stage.bubble)
+            .animation(.labChoice, value: stage.bubble)
             Spacer()
             ZStack(alignment: .bottom) {
                 if choosing {
@@ -131,7 +130,7 @@ struct RollView: View {
                     }
                 }
             }
-            .animation(.snappy, value: stage.cassetteIn)
+            .animation(.labRoom, value: stage.cassetteIn)
         }
     }
 
@@ -196,7 +195,7 @@ struct RollView: View {
     }
 
     private var filmButton: some View {
-        Button { withAnimation(.snappy) { choosing = true } } label: {
+        Button { withAnimation(.labRoom) { choosing = true } } label: {
             HStack(spacing: 10) {
                 if let s = model.catalog.stock(stage.film) { StockArtwork(stock: s).frame(width: 26, height: 32) }
                 VStack(alignment: .leading, spacing: 1) {

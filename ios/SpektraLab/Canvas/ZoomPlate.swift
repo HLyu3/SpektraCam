@@ -92,9 +92,7 @@ final class ZoomPlate: @unchecked Sendable {
         encoder.setBuffer(rows, offset: 0, index: 0)
         encoder.setBuffer(out, offset: 0, index: 1)
         encoder.setBytes(&part, length: MemoryLayout<Part>.stride, index: 2)
-        let w = pipeline.threadExecutionWidth
-        encoder.dispatchThreads(MTLSize(width: box.width, height: box.height, depth: 1),
-                                threadsPerThreadgroup: MTLSize(width: w, height: max(1, pipeline.maxTotalThreadsPerThreadgroup / w), depth: 1))
+        encoder.cover(box.width, box.height, by: pipeline)
         encoder.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()

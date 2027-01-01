@@ -161,12 +161,14 @@ extension CameraView {
     /// The open control's slider, upright: its value on top, the slider, A (back to automatic) at the foot.
     var sideDial: some View {
         VStack(spacing: 6) {
-            Text(proValue(proControl).replacingOccurrences(of: "ISO ", with: ""))
-                .font(.system(.caption, design: .monospaced, weight: .bold))
-                .foregroundStyle(adjustManual ? Color.labRed : Color.labCream)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .contentTransition(.numericText())
+            Live {
+                Text(proValue(proControl).replacingOccurrences(of: "ISO ", with: ""))
+                    .font(.system(.caption, design: .monospaced, weight: .bold))
+                    .foregroundStyle(adjustManual ? Color.labRed : Color.labCream)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(.numericText())
+            }
             GeometryReader { g in
                 proSliderBare(proControl)
                     .tint(Color.labRed)
@@ -261,7 +263,7 @@ extension CameraView {
                 .finderClear("foot", $finderControls)
             }
         }
-        .animation(.snappy, value: shelfOpen)
+        .animation(.labRoom, value: shelfOpen)
         .animation(Self.stripMotion, value: pro)
         .animation(Self.stripMotion, value: paramRow)
     }
@@ -271,14 +273,14 @@ extension CameraView {
         // Sizes and spacing measured against Camera on the 17 Pro Max (2026-12-12): 48 pt side buttons and bottom row,
         // their centres 58 pt in from the edges, 96 pt between the shutter's centre and the bottom row's.
         // A narrow phone is short too: what the mode row takes comes off the space between the rows, not off the picture.
-        VStack(spacing: narrow ? 18 : 32) {
+        VStack(spacing: rowGap) {
             VStack(spacing: 6) {
             modeSwitch().frame(height: Self.modeRow).sinking(cardOpen)
             HStack(spacing: 0) {
                 previewToggle.sinking(cardOpen)
                 Spacer(minLength: 0)
-                // On the phone the shutter rises onto the picture's foot with any panel (`cardOpen`), as Camera's: the
-                // same view moved by an offset, as far as the stops rise (a matched-geometry swap moved at its own pace).
+                // With a card open it stands whole on the picture's foot, as Camera's, and the stops over it: the black is all the card's
+                // (the owner, 2027-01-01). The same view moved (a matched-geometry swap moved at its own pace).
                 shutterButton
                     .offset(y: cardOpen ? -(Self.shutterLift + Self.modeRow + 6) : 0)
                 Spacer(minLength: 0)
@@ -309,20 +311,22 @@ extension CameraView {
     /// Camera's ƒ: raises the four manual controls inside the picture (`paramRow`); the same tap lowers them. Amber
     /// when any is set by hand.
     var adjustButton: some View {
-        let open = pro || paramRow
-        let manual = ProControl.allCases.contains { proAuto($0) != nil } || abs(status.bias) >= 0.05
-        return Button { toggleAdjust() } label: {
-            Image(systemName: "slider.horizontal.3")
-                .font(.system(.callout, weight: .semibold))
-                .foregroundStyle(open ? Color.black : manual ? Color.labRed : Color.labCream)
-                .rotationEffect(.degrees(turn))
-                .frame(width: 48, height: 48)
-                .background(open ? Color.labCream : .clear, in: Circle())
-                .background(open || bare ? .clear : Color.white.opacity(0.14), in: Circle())
+        Live {
+            let open = pro || paramRow
+            let manual = ProControl.allCases.contains { cardReset($0) != nil }
+            Button { toggleAdjust() } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(.callout, weight: .semibold))
+                    .foregroundStyle(open ? Color.black : manual ? Color.labRed : Color.labCream)
+                    .rotationEffect(.degrees(turn))
+                    .frame(width: 48, height: 48)
+                    .background(open ? Color.labCream : .clear, in: Circle())
+                    .background(open || bare ? .clear : Color.white.opacity(0.14), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "手动调节"))
+            .accessibilityAddTraits(open ? .isSelected : [])
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(String(localized: "手动调节"))
-        .accessibilityAddTraits(open ? .isSelected : [])
     }
 
     /// The width of the left column on a window held sideways.
@@ -330,9 +334,10 @@ extension CameraView {
 
     /// One manual control: its name over its value; amber when set by hand, outlined while it is being adjusted.
     func paramChip(_ c: ProControl) -> some View {
+        Live {
         let on = pro && proControl == c
-        let manual = proAuto(c) != nil || (c == .exposure && abs(status.bias) >= 0.05)
-        return Button {
+        let manual = cardReset(c) != nil
+        Button {
             withAnimation(Self.stripMotion) {
                 if on { pro = false } else { proControl = c; pro = true }
             }
@@ -358,19 +363,20 @@ extension CameraView {
         .accessibilityElement(children: .combine)
         .accessibilityHint(on ? String(localized: "收起") : String(localized: "调整"))
         .accessibilityAddTraits(on ? .isSelected : [])
+        }
     }
 
     /// The control being adjusted, over the viewfinder's bottom edge: its name, A (back to automatic), its slider.
     /// How the adjust strip comes and goes (the owner, 2026-12-07: a 0.2 s slide of the whole bar felt abrupt).
-    static let stripMotion = Animation.smooth(duration: 0.35)
+    static let stripMotion = Animation.labRoom
 
     /// The control being adjusted (the owner, 2026-12-07: as Camera does it). Tapping a value chip turns the roll shelf
     /// into this dial, in the shelf's own place by the shutter, never over the picture; the same chip puts the shelf
     /// back. Across the screen under the viewfinder on every layout (`adjustDial`).
-    var adjustManual: Bool { proAuto(proControl) != nil || (proControl == .exposure && abs(status.bias) >= 0.05) }
+    var adjustManual: Bool { cardReset(proControl) != nil }
 
     var adjustHeading: some View {
-        HStack(spacing: 8) {
+        Live { HStack(spacing: 8) {
             Text(tr(proControl.rawValue))
                 .font(.system(.footnote, weight: .semibold))
                 .foregroundStyle(Color.labCream.opacity(0.7))
@@ -380,7 +386,7 @@ extension CameraView {
                 .contentTransition(.numericText())
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.6)
+        .minimumScaleFactor(0.6) }
     }
 
     var adjustCloseButton: some View {
@@ -415,7 +421,8 @@ extension CameraView {
     /// `compact`: the canister and chevron only (the sideways column).
     func shelfHandle(compact: Bool = false) -> some View {
         let film = model.rollRecipe(roll, paper: rollPaper).flatMap { model.catalog.stock($0.filmStock) }
-        let up = shelfOpen && (compact || (!pro && !paramRow))
+        // On the phone it goes under the card: an arrow that turned meanwhile had its glass made anew on the way, 3–5 late frames.
+        let up = shelfOpen && !phoneLayout && (compact || (!pro && !paramRow))
         return Button {
             withAnimation(Self.stripMotion) {
                 // Sideways (`compact`) the dial has a bar of its own: the handle only opens and closes the shelf.
@@ -459,8 +466,12 @@ extension View {
 }
 
 extension CameraView {
-    /// How far the shutter rises with a panel: from under the picture (20 pt below it) to its foot (14 pt inside).
-    static let shutterLift: CGFloat = 20 + 76 + 14
+    /// Between the shutter's row and the one under it.
+    var rowGap: CGFloat { narrow ? 18 : 32 }
+    /// All the black under the picture (its foot is 20 pt over these rows), less 10 pt.
+    var cardHeight: CGFloat { 20 + Self.modeRow + 6 + 76 + rowGap + 48 - 10 }
+    /// How far the stops rise over the picture's foot with a card: the shutter (76 pt) stands 14 pt over it, they 28 pt over the shutter.
+    static let shutterLift: CGFloat = 110
     /// The row of cameras over it.
     static let modeRow: CGFloat = 34
 }

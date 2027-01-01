@@ -7,6 +7,7 @@ import Foundation
 import RealityKit
 import simd
 
+@available(iOS 18.0, *)
 @MainActor
 final class Darkroom {
     let root = Entity(), mats: RollMaterials

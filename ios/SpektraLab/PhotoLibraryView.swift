@@ -69,9 +69,9 @@ struct PhotoLibraryView: View {
     // overflowed the phone's 1 MB main-thread stack at launch (2026-12-07; the simulator's larger stack hid it).
     var body: some View {
         withDialogs(withSheets(page))
-            .animation(.snappy(duration: 0.28), value: selecting)
-            .animation(.snappy(duration: 0.22), value: selected)
-            .animation(.easeInOut(duration: 0.18), value: model.libraryBusy)
+            .animation(.labChoice, value: selecting)
+            .animation(.labChoice, value: selected)
+            .animation(.labChoice, value: model.libraryBusy)
             .sensoryFeedback(.selection, trigger: selected)
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { trailingInset = $0 }
             .task(id: model.library.count) { await model.fillCaptureDates() }
@@ -82,6 +82,9 @@ struct PhotoLibraryView: View {
             .onChange(of: [sort, "\(oldestFirst)"]) { fresh = [] }
             .onChange(of: model.library.map(\.id)) { old, now in fresh.formUnion(Set(now).subtracting(old)) }
             .onAppear { model.pruneDeletedAssets() }
+#if DEBUG
+            .onTour { if $0 == "wall:select" { selecting.toggle() } else if $0 == "wall:settings" { showingSettings.toggle() } }
+#endif
             .onChange(of: scenePhase) { _, now in
                 if now == .active { model.pruneDeletedAssets() }   // back from Photos, where one may have been deleted
             }
@@ -170,7 +173,7 @@ struct PhotoLibraryView: View {
                 AnyView(emptyState)
             } else {
                 AnyView(sectionHeader)
-                if photos == 0 { empty(filterTitle) { withAnimation(.snappy(duration: 0.2)) { filter = "all" } } }
+                if photos == 0 { empty(filterTitle) { withAnimation(.labChoice) { filter = "all" } } }
             }
         }
         .padding(EdgeInsets(top: 10, leading: 14, bottom: photos > 0 ? 44 : 0, trailing: 14))       // the first section's name stands at its foot
@@ -317,7 +320,7 @@ struct PhotoLibraryView: View {
     @ViewBuilder var headerButtons: some View {
         if !model.library.isEmpty {
             headerButton(selecting ? "xmark" : "checkmark.circle", selecting ? String(localized: "结束选择") : String(localized: "选择照片")) {
-                withAnimation(.snappy(duration: 0.2)) {
+                withAnimation(.labChoice) {
                     selecting.toggle()
                     if !selecting { selected.removeAll(); selectedAssets.removeAll() }
                 }
@@ -334,9 +337,11 @@ struct PhotoLibraryView: View {
             .accessibilityLabel(String(localized: "导入照片"))
             let rolls = model.capture.waiting.count
             Menu {
-                Button { model.capture.shelfRequested = true } label: {
-                    Label(String(localized: "暗房"), systemImage: rolls == 0 ? "drop" : "drop.fill")
-                    Text(rolls == 0 ? String(localized: "冲胶卷、印照片") : String(localized: "架子上有 \(rolls) 卷胶卷"))
+                if Older.hasFilmCamera {
+                    Button { model.capture.shelfRequested = true } label: {
+                        Label(String(localized: "暗房"), systemImage: rolls == 0 ? "drop" : "drop.fill")
+                        Text(rolls == 0 ? String(localized: "冲胶卷、印照片") : String(localized: "架子上有 \(rolls) 卷胶卷"))
+                    }
                 }
                 Button { model.lightTableRequested = true } label: {
                     Label(String(localized: "观片台"), systemImage: "light.panel")

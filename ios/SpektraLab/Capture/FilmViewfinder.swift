@@ -35,7 +35,7 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
 
     func push(_ pixels: CVPixelBuffer) {
         // A log frame keeps its codes: the system would read them as ordinary video.
-        let log = CVBufferCopyAttachment(pixels, kCVImageBufferLogTransferFunctionKey, nil) != nil
+        let log = pixels.isLog
         let image = log ? CIImage(cvPixelBuffer: pixels, options: [.colorSpace: NSNull()]) : CIImage(cvPixelBuffer: pixels)
         lock.lock()
         newestIsLandscape = image.extent.width > image.extent.height
@@ -207,5 +207,12 @@ struct FilmViewfinder: UIViewRepresentable {
         view.isOpaque = opaque
         view.backgroundColor = opaque ? .black : .clear
         view.layer.isOpaque = opaque
+    }
+}
+
+extension CVPixelBuffer {
+    /// A camera's frame in a log curve. It says so from iOS 17.2 on; before, no log is offered (`VideoSettings.Space.capture`).
+    var isLog: Bool {
+        if #available(iOS 17.2, *) { CVBufferCopyAttachment(self, kCVImageBufferLogTransferFunctionKey, nil) != nil } else { false }
     }
 }

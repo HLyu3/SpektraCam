@@ -32,6 +32,7 @@ extension ViewModel {
                 for f in files { try? fm.removeItem(at: f) }
             }
         }
+        guard #available(iOS 18.0, *) else { return }
         // Lock Screen shots (from the set-aside Lock Screen camera; none are written now): developed with the roll
         // loaded in the camera, like a shot taken in the app.
         let roll = UserDefaults.standard.string(forKey: "SpektraLab.cameraRoll") ?? StockCatalog.defaultFilm

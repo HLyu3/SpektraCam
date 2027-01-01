@@ -4,6 +4,7 @@
 import RealityKit
 import SwiftUI
 
+@available(iOS 18.0, *)
 extension RollStage: RollGuided {
     var busy: Bool { hand != nil || helping != nil }
 

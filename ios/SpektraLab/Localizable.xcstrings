@@ -10383,18 +10383,50 @@
         }
       }
     },
-    "拖动色轮里的点调色相和强度，双击色轮复位。": {
+    "拖动色轮调色相和强度，按住色轮放大细调，双击复位。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drag a wheel’s dot for hue and strength; double-tap to reset."
+            "value": "Drag a wheel for hue and strength. Hold it to enlarge it for fine work, double-tap to reset."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拖动色轮里的点调色相和强度，双击色轮复位。"
+            "value": "拖动色轮调色相和强度，按住色轮放大细调，双击复位。"
+          }
+        }
+      }
+    },
+    "回到四个色轮": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the four wheels"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回到四个色轮"
+          }
+        }
+      }
+    },
+    "放大": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlarge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放大"
           }
         }
       }

@@ -70,8 +70,8 @@ private final class LogFilm: @unchecked Sendable {
             }
         }
         CVPixelBufferUnlockBaseAddress(b, [])
-        for (k, v) in [(kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_2020), (kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_2020),
-                       (kCVImageBufferLogTransferFunctionKey, kCVImageBufferLogTransferFunction_AppleLog)] { CVBufferSetAttachment(b, k, v, .shouldPropagate) }
+        for (k, v) in [(kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_2020), (kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_2020)] { CVBufferSetAttachment(b, k, v, .shouldPropagate) }
+        if #available(iOS 17.2, *) { CVBufferSetAttachment(b, kCVImageBufferLogTransferFunctionKey, kCVImageBufferLogTransferFunction_AppleLog, .shouldPropagate) }
         return b
     }
 
@@ -228,7 +228,7 @@ extension DebugHooks {
         camera.onVideoSample = { sample in
             before?(sample)
             guard let p = CMSampleBufferGetImageBuffer(sample) else { return }
-            let log = CVBufferCopyAttachment(p, kCVImageBufferLogTransferFunctionKey, nil) as? String ?? "-"
+            let log = p.isLog ? "log" : "-"
             let transfer = CVBufferCopyAttachment(p, kCVImageBufferTransferFunctionKey, nil) as? String ?? "-"
             let words = "\(CameraController.four(CVPixelBufferGetPixelFormatType(p))) \(CVPixelBufferGetWidth(p))x\(CVPixelBufferGetHeight(p)) log \(log) transfer \(transfer)"
             seen.withLock { $0 = words }

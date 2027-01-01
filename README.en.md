@@ -6,9 +6,9 @@
 
 <p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
 
-<p align="center"><b>Current version:</b> 2.2.6 (Build 27) · <b>Requires:</b> iOS 18+</p>
+<p align="center"><b>Current version:</b> 2.2.7 (Build 28) · <b>Requires:</b> iOS 17+</p>
 
-<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/Engine-SpektraLab%202.5.1-8e44ad?style=flat-square" alt="Engine SpektraLab 2.5.1"> <img src="https://img.shields.io/badge/Version-2.2.6-555555?style=flat-square" alt="Version 2.2.6"> <img src="https://img.shields.io/badge/License-GPL--3.0-2e7d32?style=flat-square" alt="License GPL-3.0"></p>
+<p align="center"><img src="https://img.shields.io/badge/iOS-17%2B-1f6feb?style=flat-square" alt="iOS 17+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/Engine-SpektraLab%202.5.1-8e44ad?style=flat-square" alt="Engine SpektraLab 2.5.1"> <img src="https://img.shields.io/badge/Version-2.2.7-555555?style=flat-square" alt="Version 2.2.7"> <img src="https://img.shields.io/badge/License-GPL--3.0-2e7d32?style=flat-square" alt="License GPL-3.0"></p>
 
 <p align="center"><a href="../../releases/latest">Download</a> · <a href="#supported-devices">Devices</a> · <a href="#installation">Install guide</a> · <a href="#5-add-the-spektra-cam-source">Source</a> · <a href="#building-from-source">Build from source</a></p>
 
@@ -17,7 +17,7 @@ If the project helps you, a **Star** is welcome; found a problem or have an idea
 
 ## Status
 
-- Current version **2.2.6 (Build 27)**, distributed as an unsigned IPA in GitHub Releases and installed by self-signing with SideStore; or add the [source](#5-add-the-spektra-cam-source) and update from inside SideStore.
+- Current version **2.2.7 (Build 28)**, distributed as an unsigned IPA in GitHub Releases and installed by self-signing with SideStore; or add the [source](#5-add-the-spektra-cam-source) and update from inside SideStore.
 - What changed in each version: see the [changelog](CHANGELOG.md).
 - The film engine is upstream SpektraLab **2.5.1** (the release, commit `a65c0ad`). On 2.4.3 the same RAW developed to the same colour in the Mac app and in Spektra Cam (compared photo by photo); 2.5.1 has not been compared with the Mac app again, only with the engine before it, on a Mac: the same photos on the 41 films, the papers and the effects show no visible difference.
 - Done: camera, a film camera with its own darkroom, an editor in the order light travels, 41 films and 7 papers, film edge and date, local adjustments, repair, HDR, a library with stars, light table, recipe library, batch export, Chinese and English. Each is described under [Features](#features).
@@ -66,7 +66,7 @@ Screenshots of 2.2.5 on an iPhone 17 Pro Max (2026-12-28, Chinese interface; the
 - **Frame**: crop, straighten, rotate, flip; vertical and horizontal perspective, and Auto, which squares the picture to its own straight lines.
 - **Repair**: finds dust and scratches by itself; or tap, brush or clone, with a source of your choice.
 - **Exposure**: metering, a white-balance eyedropper, a decode curve.
-- **Finish**: light, colour, HSL, curves, colour balance with four wheels, channel mixer; LUTs (.cube import) and finish presets; watermarks dragged, pinched and turned right on the photo.
+- **Finish**: light, colour, HSL, curves, colour balance with four wheels (hold one to enlarge it for finer changes), channel mixer; LUTs (.cube import) and finish presets; watermarks dragged, pinched and turned right on the photo.
 - **Local adjustments**: linear, radial, brush and luminance range, plus automatic subject, people and sky masks; combined by add, subtract and intersect; they can also act on the negative, before the exposure.
 - **HDR**: brighter than white on HDR screens; exports carry a gain map.
 - **Nothing is final**: global undo / redo, an edit history for every photo, everything back to the start in one step, tap or hold to see the original; originals are never changed.
@@ -96,13 +96,13 @@ Screenshots of 2.2.5 on an iPhone 17 Pro Max (2026-12-28, Chinese interface; the
 
 ## Supported devices
 
-Spektra Cam needs **iOS 18 or later** (iPadOS 18 or later on iPad). Anything that runs iOS 18 can install it:
+Spektra Cam needs **iOS 17 or later** (iPadOS 17 or later on iPad). Anything that runs iOS 17 can install it:
 
 | Device | Models | Notes |
 |---|---|---|
 | iPhone | iPhone XS, XS Max, XR and later; iPhone SE (2nd generation) and later | The main platform; the interface is designed for an upright iPhone |
 | Foldable iPhone | Folded and unfolded | Folded, the viewfinder fills the screen with controls on the picture; unfolded, it turns both ways and the editor's tools move beside the picture |
-| iPad | Any iPad, iPad mini, iPad Air or iPad Pro that runs iPadOS 18 | Full-screen viewfinder in either orientation; Split View and Stage Manager windows lay out by window size |
+| iPad | Any iPad, iPad mini, iPad Air or iPad Pro that runs iPadOS 17 | Full-screen viewfinder in either orientation; Split View and Stage Manager windows lay out by window size |
 
 What you get depends on the hardware; the app adapts on its own:
 
@@ -112,9 +112,10 @@ What you get depends on the hardware; the app adapts on its own:
 - **Shutter buttons**: the volume buttons work as a shutter on every model; the Camera Control button works on models that have it (iPhone 16 and later).
 - **HDR**: editing and export work everywhere; the brighter-than-white look needs an HDR-capable display.
 - **Export size**: capped by the memory free at the time, so older models with less memory export a little smaller at most.
-- **Look**: Liquid Glass on iOS 26 and later; a frosted material on iOS 18, with the same features.
+- **Look**: Liquid Glass on iOS 26 and later; a frosted material before that.
+- **Not on iOS 17**: the film camera and darkroom, and HDR editing and export (all need iOS 18); the volume buttons as a shutter need iOS 17.2. Everything else is the same.
 
-Tested on iPhone 17 Pro Max (iOS 27) and iPhone 14 Pro (iOS 26.5). The iPad and foldable layouts were checked only in the simulator, without a live camera; other models install, but focal lengths, capture sizes, export size and HDR brightness have not been checked on each. If something is off on your device, please open an [issue](../../issues) with the model and iOS version.
+Tested on iPhone 17 Pro Max (iOS 27) and iPhone 14 Pro (iOS 26.5). iOS 17 and 18 have not been run on a real device yet. The iPad and foldable layouts were checked only in the simulator, without a live camera; other models install, but focal lengths, capture sizes, export size and HDR brightness have not been checked on each. If something is off on your device, please open an [issue](../../issues) with the model and iOS version.
 
 ## How it works
 
@@ -155,7 +156,7 @@ Strengths:
 
 Limitations:
 
-- Requires iOS 18.0; the iPad and foldable layouts have not been tested on real hardware yet — see [Supported devices](#supported-devices).
+- Requires iOS 17.0, and iOS 18 for the film camera, the darkroom and HDR; the iPad and foldable layouts have not been tested on real hardware yet — see [Supported devices](#supported-devices).
 - Video is still an unfinished experimental feature, off by default (Settings › General).
 - Sigma Foveon (X3F) and GoPro GPR RAW are not supported; import says so.
 - Photos shared from the share menu are imported the next time the app opens (a share extension can't open its app).
@@ -168,7 +169,7 @@ The free route: **iLoader + SideStore (Stable) + LocalDevVPN + Spektra Cam**.
 
 You need:
 
-- An iPhone on iOS 18 or later with a passcode set.
+- An iPhone on iOS 17 or later with a passcode set.
 - A Mac, Windows or Linux computer, only for installing SideStore the first time.
 - A USB cable that carries data.
 - An Apple Account; a free one is fine.
@@ -248,7 +249,7 @@ With the source added, SideStore shows an Update in **My Apps** whenever a new v
 3. Wait for SideStore to sign and install it; keep SideStore open and stay on Wi-Fi and LocalDevVPN.
 4. Check that the Spektra Cam icon is on the Home Screen.
 
-**Without the source**: download `SpektraCam-2.2.6-unsigned.ipa` from [Releases](../../releases/latest), save it to the Files app first, then in SideStore's **My Apps** tap **＋** and pick it from Files. Don't install by pasting the IPA's download link; some SideStore versions then fail with a Bundle ID mismatch.
+**Without the source**: download `SpektraCam-2.2.7-unsigned.ipa` from [Releases](../../releases/latest), save it to the Files app first, then in SideStore's **My Apps** tap **＋** and pick it from Files. Don't install by pasting the IPA's download link; some SideStore versions then fail with a Bundle ID mismatch.
 
 ## First launch
 

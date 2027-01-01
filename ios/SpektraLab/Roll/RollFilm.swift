@@ -6,6 +6,7 @@ import RealityKit
 import simd
 
 /// The way the film lies, seen from above: points (x, z) with the distance along it.
+@available(iOS 18.0, *)
 struct FilmPath {
     private(set) var points: [SIMD2<Float>] = []
     private(set) var at: [Float] = []
@@ -49,6 +50,7 @@ struct FilmPath {
     }
 }
 
+@available(iOS 18.0, *)
 extension RollCamera {
     nonisolated static let filmHeight: Float = 35, leaderLength: Float = 76, frameLength: Float = 38
 

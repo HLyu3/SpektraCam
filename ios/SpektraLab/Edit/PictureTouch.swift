@@ -14,11 +14,11 @@ struct PictureGestures: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .gesture(PictureTouch(on: moves, UIPanGestureRecognizer()) { pan, _ in drag(pan) })
-            .gesture(PictureTouch(on: moves, UIPinchGestureRecognizer()) { pinch($0, $1) })
-            .gesture(PictureTouch(on: taps, UITapGestureRecognizer()) { _, _ in tap() })
-            .gesture(PictureTouch(on: taps, { let two = UITapGestureRecognizer(); two.numberOfTapsRequired = 2; return two }()) { _, _ in twoTaps() })
-            .gesture(PictureTouch(on: holds, { let hold = UILongPressGestureRecognizer(); hold.minimumPressDuration = 0.25; return hold }()) { press, _ in
+            .touch(PictureTouch(on: moves, UIPanGestureRecognizer()) { pan, _ in drag(pan) })
+            .touch(PictureTouch(on: moves, UIPinchGestureRecognizer()) { pinch($0, $1) })
+            .touch(PictureTouch(on: taps, UITapGestureRecognizer()) { _, _ in tap() })
+            .touch(PictureTouch(on: taps, { let two = UITapGestureRecognizer(); two.numberOfTapsRequired = 2; return two }()) { _, _ in twoTaps() })
+            .touch(PictureTouch(on: holds, { let hold = UILongPressGestureRecognizer(); hold.minimumPressDuration = 0.25; return hold }()) { press, _ in
                 if press.state != .changed { hold(press.state == .began) }
             })
     }
@@ -28,12 +28,12 @@ extension View {
     /// A picture placed under a window in a sheet: one finger or two move it, two spread it. `by`: what they have done since
     /// the last call, so the finger left over from a pinch goes on from where the picture is.
     func placed(_ by: @escaping (_ move: CGSize, _ spread: CGFloat) -> Void) -> some View {
-        gesture(PictureTouch(alone: true, UIPanGestureRecognizer()) { pan, _ in
+        touch(PictureTouch(alone: true, UIPanGestureRecognizer()) { pan, _ in
             let way = pan.translation(in: pan.view)
             pan.setTranslation(.zero, in: pan.view)
             by(CGSize(width: way.x, height: way.y), 1)
         })
-        .gesture(PictureTouch(alone: true, UIPinchGestureRecognizer()) { pinch, _ in
+        .touch(PictureTouch(alone: true, UIPinchGestureRecognizer()) { pinch, _ in
             by(.zero, pinch.scale)
             pinch.scale = 1
         })
@@ -42,7 +42,7 @@ extension View {
 
 /// One of UIKit's recognizers on the picture: SwiftUI's drag does not follow two fingers, and its tap counts a drag of up to
 /// some 20 points as one.
-struct PictureTouch<Recognizer: UIGestureRecognizer>: UIGestureRecognizerRepresentable {
+struct PictureTouch<Recognizer: UIGestureRecognizer>: PageTouch {
     let on, alone: Bool
     let make: () -> Recognizer
     let act: (Recognizer, CGPoint) -> Void
@@ -51,20 +51,14 @@ struct PictureTouch<Recognizer: UIGestureRecognizer>: UIGestureRecognizerReprese
         self.on = on; self.alone = alone; self.make = make; self.act = act
     }
 
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> PictureTouches { PictureTouches(alone: alone) }
-    func makeUIGestureRecognizer(context: Context) -> Recognizer {
-        let recognizer = make()
-        recognizer.delegate = context.coordinator
-        return recognizer
-    }
-    func updateUIGestureRecognizer(_ recognizer: Recognizer, context: Context) { recognizer.isEnabled = on }
-    func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
-        act(recognizer, context.converter.localLocation)
-    }
+    func keeper() -> PictureTouches { PictureTouches(alone: alone) }
+    func recognizer() -> Recognizer { make() }
+    func update(_ recognizer: Recognizer, _ keeper: PictureTouches) { recognizer.isEnabled = on }
+    func happened(_ recognizer: Recognizer, at: CGPoint, _ keeper: PictureTouches) { act(recognizer, at) }
 }
 
 /// How the picture's recognizers stand to one another.
-final class PictureTouches: NSObject, UIGestureRecognizerDelegate {
+final class PictureTouches: TouchKeeper {
     /// Not beside anyone else's: a sheet's own pull goes on with the finger that moves a picture in it.
     private let alone: Bool
     init(alone: Bool) { self.alone = alone }
@@ -86,7 +80,7 @@ final class PictureTouches: NSObject, UIGestureRecognizerDelegate {
 
 /// One finger's drag that is a tool's (修复's marks, 局部's handles and brush): it takes only a finger that came down where the
 /// tool has something for it, and the picture's own drag waits to hear so (`PictureTouches`).
-struct FingerDrag: UIGestureRecognizerRepresentable {
+struct FingerDrag: PageTouch {
     let takes: (CGPoint) -> Bool
     let began: (CGPoint) -> Void
     let moved: (CGPoint) -> Void
@@ -102,37 +96,31 @@ struct FingerDrag: UIGestureRecognizerRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        let converter: CoordinateSpaceConverter
+    final class Keeper: TouchKeeper {
         var takes: (CGPoint) -> Bool = { _ in false }
-        init(_ converter: CoordinateSpaceConverter) { self.converter = converter }
 
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let g = g as? Recognizer, g.numberOfTouches == 1 else { return false }
-            return takes(converter.convert(globalPoint: g.down))
+            return takes(local(g.down))
         }
         /// Beside the picture's own drag and pinch; the end of a stroke is not a tap.
         func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { !(b is UITapGestureRecognizer) }
     }
 
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(converter) }
-    func makeUIGestureRecognizer(context: Context) -> Recognizer {
-        let recognizer = Recognizer()
-        recognizer.delegate = context.coordinator
-        return recognizer
-    }
-    func updateUIGestureRecognizer(_ recognizer: Recognizer, context: Context) { context.coordinator.takes = takes }
-    func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
+    func keeper() -> Keeper { Keeper() }
+    func recognizer() -> Recognizer { Recognizer() }
+    func update(_ recognizer: Recognizer, _ keeper: Keeper) { keeper.takes = takes }
+    func happened(_ recognizer: Recognizer, at: CGPoint, _ keeper: Keeper) {
         switch recognizer.state {
         case .began:
-            began(context.converter.convert(globalPoint: recognizer.down))
-            moved(context.converter.localLocation)
+            began(keeper.local(recognizer.down))
+            moved(at)
         case .changed:
             if recognizer.numberOfTouches > 1 {
                 recognizer.isEnabled = false        // cancels it
                 recognizer.isEnabled = true
             } else {
-                moved(context.converter.localLocation)
+                moved(at)
             }
         case .ended: ended(true)
         case .cancelled, .failed: ended(false)

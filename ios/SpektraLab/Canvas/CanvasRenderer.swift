@@ -22,6 +22,8 @@ final class CanvasRenderer {
 
     /// Asks the view for a picture (set by `MetalCanvas`): it draws only when told.
     var redraw: (() -> Void)?
+    /// The view that shows it.
+    weak var view: UIView?
 
     // MARK: the zoom's detail
 
@@ -121,9 +123,7 @@ final class CanvasRenderer {
         encoder.setComputePipelineState(log2YPipeline)
         encoder.setTexture(source, index: 0)
         encoder.setTexture(raw, index: 1)
-        let w = log2YPipeline.threadExecutionWidth
-        encoder.dispatchThreads(MTLSize(width: source.width, height: source.height, depth: 1),
-                                threadsPerThreadgroup: MTLSize(width: w, height: log2YPipeline.maxTotalThreadsPerThreadgroup / w, depth: 1))
+        encoder.cover(source.width, source.height, by: log2YPipeline)
         encoder.endEncoding()
         MPSImageGaussianBlur(device: device, sigma: Self.sigma)
             .encode(commandBuffer: commands, sourceTexture: raw, destinationTexture: blurred)

@@ -47,15 +47,26 @@ struct ContentView: View {
         model.editingPhotoID != nil && !model.batchExporting
     }
 
+    /// The editor has come in and hides the pages.
+    @State private var covered = false
+
     var body: some View {
         ZStack {
-            if editing {
-                EditorView().transition(.opacity.combined(with: .scale(scale: 1.015)))
-            } else {
-                MainTabs().transition(.opacity)
+            // They stay under the editor: built again as it closed (the wall, then the camera and the light table), they took the
+            // frames of its way out.
+            MainTabs(editing: editing)
+                .opacity(covered && editing ? 0 : 1)
+                .allowsHitTesting(!editing)
+                .unheard(editing)
+            ZStack {
+                if editing { EditorView().transition(.opacity) }
             }
+            .animation(.labChoice, value: editing)
         }
-        .animation(.easeInOut(duration: 0.22), value: model.editingPhotoID)
+        .task(id: editing) {
+            covered = false
+            if editing, (try? await Task.sleep(for: .seconds(0.5))) != nil { covered = true }
+        }
         // A long export or import, a film in its bath: the screen does not lock over it.
         .onChange(of: model.exporting || model.batchExporting || model.libraryBusy != nil || model.capture.inDarkroom || model.capture.atLab != nil || !model.capture.clipQueue.isEmpty) { _, busy in
             UIApplication.shared.isIdleTimerDisabled = busy

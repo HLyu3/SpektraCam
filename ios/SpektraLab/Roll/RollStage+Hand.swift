@@ -4,6 +4,7 @@
 import RealityKit
 import SwiftUI
 
+@available(iOS 18.0, *)
 extension RollStage {
     enum Grip { case lever, button, dial, aperture, focus, knob, crank, door, cassette, leader, rewindButton, eyepiece, around }
 

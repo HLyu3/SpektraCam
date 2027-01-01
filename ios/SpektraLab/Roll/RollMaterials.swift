@@ -140,6 +140,7 @@ func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor 
 /// UIColor on the phone, NSColor in the Mac rig.
 func tint(_ c: CGColor) -> PhysicallyBasedMaterial.Color { let k = c.components!; return .init(red: k[0], green: k[1], blue: k[2], alpha: k[3]) }
 
+@available(iOS 18.0, *)
 @MainActor
 struct RollMaterials {
     typealias PBM = PhysicallyBasedMaterial

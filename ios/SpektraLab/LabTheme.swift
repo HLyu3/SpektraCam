@@ -19,6 +19,14 @@ extension Color {
     static var labRed: Color { Color(red: 0.937, green: 0.604, blue: 0.188) }
 }
 
+extension Animation {
+    /// The app's own movements, all without a bounce; taken over on the way, they go on from where they are. What was chosen (a chip, a
+    /// tab, a bar that comes or goes), what makes room for something (a panel, a card, full screen), and a whole page.
+    static let labChoice = Animation.smooth(duration: 0.25)
+    static let labRoom = Animation.smooth(duration: 0.35)
+    static let labPage = Animation.smooth(duration: 0.42)
+}
+
 extension View {
     /// Liquid Glass on iOS 26 and later; the same layout in a material on iOS 18 (Apple went from 18 to 26; 18 is the minimum).
     /// Under `labBare` (controls drawn straight on the camera's picture) no surface at all.
@@ -140,6 +148,8 @@ extension EnvironmentValues {
     /// The window's right safe inset (`LabWindowWidth`): the folded iPhone Duo's status bar strip. Measured at the
     /// root so a page that lays itself out into the strip does not change the number it reads.
     @Entry var labTrailingInset: CGFloat = 0
+    /// The window has a home indicator's strip at its foot (no phone with a home button; measured at the root, as the inset above).
+    @Entry var labHomeStrip = true
     /// The editor's deck is a full-height column (`EditorDeck(sidebar:)`): panels may lay out vertically.
     @Entry var labDeckSidebar = false
 }
@@ -148,13 +158,16 @@ extension EnvironmentValues {
 struct LabWindowWidth: ViewModifier {
     @State private var size = CGSize(width: 400, height: 800)
     @State private var trailing: CGFloat = 0
+    @State private var strip = true
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { trailing = $0 }
+            .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom > 0 } action: { strip = $0 }
             .environment(\.labWindowWidth, size.width)
             .environment(\.labWindowSize, size)
             .environment(\.labTrailingInset, trailing)
+            .environment(\.labHomeStrip, strip)
     }
 }
 
@@ -209,6 +222,7 @@ extension View {
 /// Photos deleted from far down a page: with everything that was on screen gone at once, SwiftUI leaves the page where it stood,
 /// past its own end, and its lazy grid draws nothing until the next touch (scrolling it back from code does not wake the grid).
 /// Such a page, at rest and past its end, is made anew at its end, or at its top when less than two screens are left.
+@available(iOS 18.0, *)
 private struct StaysInContent: ViewModifier {
     @State private var position = ScrollPosition()
     @State private var end = End(past: false, short: false)
@@ -237,5 +251,8 @@ private struct StaysInContent: ViewModifier {
 }
 
 extension ScrollView {
-    func staysInContent() -> some View { modifier(StaysInContent()) }
+    /// shortcut: iOS 17 cannot say where a page stands; it may stay blank there until touched, should that be seen on one.
+    @MainActor @ViewBuilder func staysInContent() -> some View {
+        if #available(iOS 18.0, *), !Older.forced { modifier(StaysInContent()) } else { self }
+    }
 }

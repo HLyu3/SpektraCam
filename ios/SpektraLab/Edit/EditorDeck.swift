@@ -52,7 +52,8 @@ extension EditTool {
     static let noFilmTools: Set<String> = ["crop", "film", "light", "colour", "hsl", "curve", "balance", "local", "mixer", "presets", "lut", "watermark"]
 
     @MainActor static func tools(in stage: EditStage, noFilm: Bool) -> [EditTool] {
-        tools(in: stage).filter { !noFilm || noFilmTools.contains($0.id) }
+        // HDR is a file's gain map, which the system writes from iOS 18 on.
+        tools(in: stage).filter { (!noFilm || noFilmTools.contains($0.id)) && ($0.id != "hdr" || HDRGainMap.supported) }
     }
 
     /// Sliders for these keys of `ParamCatalog`, as a tool's rows.
@@ -431,20 +432,23 @@ struct EditorDeck: View {
                 grip
                 toolRow
             }
-            Group {
-                if let tool { tool.panel(model, context) }
+            ZStack(alignment: .top) {
+                if let tool { tool.panel(model, context).id(tool.id).transition(.opacity) }
             }
+            .animation(.labChoice, value: tool?.id)
             .frame(height: sidebar ? nil : panelHeight)
             .frame(maxWidth: .infinity, maxHeight: sidebar ? .infinity : nil, alignment: .top)
             .padding(.top, sidebar ? 8 : 0)
             .environment(\.labDeckSidebar, sidebar || tall)
-            .id(tool?.id)
             if !sidebar { stageRow }
         }
         // Turning 无胶片 on while on a stage it hides: back to the film, where it is turned off again.
         .onChange(of: noFilm) { _, on in
-            if on, !stages.contains(stage) { withAnimation(.easeOut(duration: 0.15)) { stage = .film } }
+            if on, !stages.contains(stage) { withAnimation(.labChoice) { stage = .film } }
         }
+#if DEBUG
+        .onTour { if $0 == "editor:tall" { settle(tall: !tall) } }
+#endif
         .labGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .padding(.horizontal, 10)
         .padding(.bottom, 8)
@@ -473,7 +477,7 @@ struct EditorDeck: View {
     }
 
     private func settle(tall up: Bool) {
-        withAnimation(.snappy(duration: 0.28)) { tall = up; pulled = 0 }
+        withAnimation(.labChoice) { tall = up; pulled = 0 }
     }
 
     private func chip(_ t: EditTool) -> some View {
@@ -519,7 +523,7 @@ struct EditorDeck: View {
                     .padding(.horizontal, 10)
                 }
                 // Coming back to a stage, its tool may lie off the row's end.
-                .onChange(of: tool?.id ?? "", initial: true) { _, id in withAnimation(.snappy) { row.scrollTo(id, anchor: .center) } }
+                .onChange(of: tool?.id ?? "", initial: true) { _, id in withAnimation(.labRoom) { row.scrollTo(id, anchor: .center) } }
             }
             if let tool, let reset = tool.reset {
                 ResetToolButton(model: model, tool: tool, reset: reset)
@@ -533,7 +537,7 @@ struct EditorDeck: View {
             ForEach(stages) { s in
                 let on = s == current
                 Button {
-                    withAnimation(.easeOut(duration: 0.15)) { stage = s }
+                    withAnimation(.labChoice) { stage = s }
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: s.symbol)

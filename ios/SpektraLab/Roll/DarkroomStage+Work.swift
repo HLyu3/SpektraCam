@@ -4,6 +4,7 @@
 import RealityKit
 import SwiftUI
 
+@available(iOS 18.0, *)
 extension DarkroomStage {
     private func rest(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
 

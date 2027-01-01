@@ -34,6 +34,10 @@
 //    _FIND_CHECK=n         自动查找 over n photos of the library, dust then scratches: time, memory, how many; changes nothing
 //    _LIBRARY=scratch      an empty library in tmp/ in place of the owner's (a phone's photos stay out of it); with _PATH=<file in
 //                          tmp/> to bring a photo in, and _EXPORT, after which both are removed
+//    _OLD=1                iOS 17's ways on a newer system (`OlderSystems.swift`): the picture's touches, no film camera; HDR stays
+//    _TOUR=<rounds>        every page and panel opened and left by itself, how long the main thread kept each one's frames waiting in the
+//                          log (and as signposts for xctrace); with _LIBRARY=scratch and a few photos by _PATH, _IMPORT_ONLY=1
+//    _TOUR_ONLY=cards      of it only the camera's two cards, up and down, each round
 //    _FRAME=<n>            the camera's next frame number (what an import by _PATH moved on, put back)
 //  Editor (`EditorView`), on the open photo — these CHANGE it; _HISTORY_TO=0 takes it back:
 //    _EXPORT=<heif|jpeg|tiff16|png>[,…] export the open photo to files, logging estimate vs real size (_EXPORT_MP=<n>[,…] megapixels, each)
@@ -48,6 +52,7 @@
 #if DEBUG
 import CoreLocation
 import CoreMotion
+import OSLog
 import Photos
 import SwiftUI
 import UniformTypeIdentifiers
@@ -68,6 +73,118 @@ enum DebugHooks {
     static let scratchLibrary: URL? = test("LIBRARY") == "scratch" ? .temporaryDirectory.appending(path: "scratch-library", directoryHint: .isDirectory) : nil
 }
 
+/// _TOUR: a page is told what to do by name, as a finger would.
+extension Notification.Name { static let tour = Notification.Name("SpektraLab.tour") }
+extension View {
+    func onTour(_ act: @escaping (String) -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: .tour)) { if let what = $0.object as? String { act(what) } }
+    }
+}
+
+@MainActor final class Tour: NSObject {
+    private var link: CADisplayLink?
+    private var last = 0.0, gaps: [Double] = []
+    /// How often the camera's whole page was worked out in this step.
+    static var drawn = 0
+    private let signs = OSSignposter(subsystem: "com.spektracam", category: .pointsOfInterest)
+
+    override init() {
+        super.init()
+        let l = CADisplayLink(target: self, selector: #selector(tick))
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        l.add(to: .main, forMode: .common)
+        link = l
+    }
+    @objc private func tick(_ l: CADisplayLink) {
+        let now = CACurrentMediaTime()
+        gaps.append(now - last)
+        last = now
+    }
+
+    func step(_ name: String, for seconds: Double = 0.6, rest: Double = 0.35, _ act: () -> Void) async {
+        await pause(rest)
+        let sign = signs.beginInterval("tour", "\(name)")
+        gaps = []; last = CACurrentMediaTime(); Self.drawn = 0
+        act()
+        let own = CACurrentMediaTime() - last
+        await pause(seconds)
+        signs.endInterval("tour", sign)
+        let frame = link?.duration ?? 1 / 60, late = gaps.filter { $0 > frame * 1.6 }
+        var at = 0.0, when = [String]()          // where in the step: one at its start is only a later start, one in the middle a stumble
+        for g in gaps { if g > frame * 1.6 { when.append(String(format: "%.0f+%.0f", at * 1000, g * 1000)) }; at += g }
+        NSLog("SpektraLab tour: %@ — longest %.0f ms, late %.0f ms in %d of %d frames (%.0f Hz), the call itself %.0f ms, the camera's page drawn %d times: %@", name,
+              (gaps.max() ?? 0) * 1000, late.reduce(0) { $0 + $1 - frame } * 1000, late.count, gaps.count, 1 / frame, own * 1000, Self.drawn, when.joined(separator: " "))
+    }
+    func tell(_ what: String, as name: String? = nil, for seconds: Double = 0.6) async {
+        await step(name ?? what, for: seconds) { NotificationCenter.default.post(name: .tour, object: what) }
+    }
+    /// Something moved a little every frame, as by a finger.
+    func move(_ name: String, frames: Int = 60, _ by: (Int) -> Void) async {
+        await pause(0.6)
+        gaps = []; last = CACurrentMediaTime()
+        for i in 0..<frames { by(i); await pause(1.0 / 120) }
+        let frame = link?.duration ?? 1 / 60, late = gaps.filter { $0 > frame * 1.6 }
+        NSLog("SpektraLab tour: %@ — longest %.0f ms, late %.0f ms in %d of %d frames (%.0f Hz)", name,
+              (gaps.max() ?? 0) * 1000, late.reduce(0) { $0 + $1 - frame } * 1000, late.count, gaps.count, 1 / frame)
+    }
+
+    private static func wall(in vc: UIViewController?) -> PhotoGridController? {
+        guard let vc else { return nil }
+        if let w = vc as? PhotoGridController { return w }
+        for c in vc.children { if let w = wall(in: c) { return w } }
+        return nil
+    }
+
+    func run(_ model: ViewModel) async {
+        await pause(3)
+        for _ in 0..<600 where !model.engineIdle { await pause(0.1) }       // the photos just brought in are developed first
+        await pause(1)
+        let root = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.rootViewController
+        func wall() -> PhotoGridController? { Self.wall(in: root) }
+        for round in 1...(Int(test("TOUR") ?? "") ?? 1) {
+            NSLog("SpektraLab tour: round %d", round)
+            await step("nothing") {}
+            if test("TOUR_ONLY") == "cards" {
+                if round == 1 { await tell("go:camera", for: 2); await pause(2) }
+                await tell("camera:shelf"); await tell("camera:shelf", as: "camera:shelf closes")
+                await tell("camera:params"); await tell("camera:params", as: "camera:params closes")
+                continue
+            }
+            if let w = wall() {
+                let top = w.scroll.contentOffset.y
+                await move("wall scrolls") { i in w.scroll.contentOffset.y = top + CGFloat(i < 30 ? i : 60 - i) * 6 }
+                await step("wall finer") { _ = w.zoom(1, at: CGPoint(x: 200, y: 400)) }
+                await step("wall coarser") { _ = w.zoom(-1, at: CGPoint(x: 200, y: 400)) }
+                await tell("wall:select"); await tell("wall:select", as: "wall:select off")
+                await step("viewer opens") { w.activate(0) }
+                await tell("viewer:drag"); await tell("viewer:next"); await tell("viewer:chrome"); await tell("viewer:chrome", as: "viewer:chrome on")
+                await tell("viewer:close", as: "viewer closes")
+                await step("viewer opens again") { w.activate(0) }
+                await tell("viewer:edit", as: "viewer to editor", for: 2.5)
+            }
+            for what in ["stage:frame", "stage:lens", "stage:develop", "stage:film", "stage:paper", "stage:finish", "tool:finish:curve", "tool:finish:balance", "balance:large", "balance:large", "tool:finish:local", "tool:finish:light"] { await tell(what, for: 0.6) }
+            await tell("editor:slide", as: "editor slider", for: 1.2)
+            await tell("editor:film", as: "editor another film", for: 1.5)
+            await tell("editor:tall"); await tell("editor:tall", as: "editor:tall back")
+            await tell("editor:full"); await tell("editor:full", as: "editor:full back")
+            await tell("editor:export", for: 1.5); await tell("editor:export", as: "editor:export closes")
+            await tell("editor:crop", for: 1.5); await tell("editor:crop", as: "editor:crop closes")
+            await tell("editor:close", as: "editor closes", for: 1.5)
+            await pause(2)
+            await tell("go:camera", for: 2); await tell("camera:shelf"); await tell("camera:shelf", as: "camera:shelf closes")
+            await tell("camera:params"); await tell("camera:params", as: "camera:params closes")
+            await tell("go:library", as: "camera closes", for: 1.2)
+            await tell("go:table", for: 1.5); await tell("go:library", as: "table closes", for: 1.2)
+            await tell("wall:settings", for: 1.2); await tell("wall:settings", as: "wall:settings closes")
+            await tell("go:roll", for: 3); await tell("go:library", as: "roll closes", for: 1.2)
+        }
+        if let scratch = DebugHooks.scratchLibrary {
+            for used in [scratch] + (test("PATH") ?? "").split(separator: ",").map({ URL.temporaryDirectory.appending(path: String($0)) }) { try? FileManager.default.removeItem(at: used) }
+        }
+        NSLog("SpektraLab tour: done")
+    }
+}
+
 extension DebugHooks {
     /// Over the scratch library a finished video stays in tmp/ to be looked at, instead of going to Photos.
     static func keep(_ print: URL) {
@@ -77,7 +194,7 @@ extension DebugHooks {
     }
 
     /// _ROLL=shoot: 1 = exposed and focused as the finder says, 2 = the same two stops over, 3 = the ring as far off as it goes, at f/2.
-    @MainActor static func setRings(_ s: RollStage) {
+    @available(iOS 18.0, *) @MainActor static func setRings(_ s: RollStage) {
         guard let m = s.meter, let n = s.state.frame else { return }
         s.stop = n == 3 ? 0 : 3
         let at = (0...100).map { Float($0) / 100 }.min { abs(RollMeter.nearness(ring: Double($0)) - m.subject) < abs(RollMeter.nearness(ring: Double($1)) - m.subject) } ?? 0
@@ -190,13 +307,15 @@ private func pixels(of file: URL) -> CVPixelBuffer? {
 
 private func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
 
-/// _WINDOW: the app's window that small, in the middle of the screen: a small phone's layout, sheets and covers too.
+/// _WINDOW: the app's window that small, in the middle of the screen: a small phone's layout, sheets and covers too. 440x956x34: and a
+/// home indicator's strip at its foot.
 @MainActor private func shrinkWindow() {
     let n = (test("WINDOW") ?? "").split(separator: "x").compactMap { Double($0) }
-    guard n.count == 2, let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene, let window = scene.windows.first else { return }
+    guard n.count >= 2, let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene, let window = scene.windows.first else { return }
     let screen = window.screen.bounds
     window.frame = CGRect(x: (screen.width - n[0]) / 2, y: (screen.height - n[1]) / 2, width: n[0], height: n[1])
     window.clipsToBounds = true
+    if n.count > 2 { window.rootViewController?.additionalSafeAreaInsets.bottom = n[2] }      // a phone's home indicator
 }
 
 extension ContentView {
@@ -216,6 +335,7 @@ extension ContentView {
         }
         let environment = testEnvironment
         if let json = test("BENCH") { await bench(json) }
+        if test("TOUR") != nil { await Tour().run(model) }
         if test("CLIP") != nil { await DebugHooks.clip(model) }
         if let n = test("FIND_CHECK").flatMap(Int.init) { await findCheck(n) }
         if let n = test("LEVEL_CHECK").flatMap(Int.init) { await levelCheck(n) }

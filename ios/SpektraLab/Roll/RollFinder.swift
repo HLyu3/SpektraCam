@@ -6,6 +6,7 @@ import MetalKit
 import SwiftUI
 
 /// Where things stand on the page with the camera at the eye.
+@available(iOS 18.0, *)
 struct FinderPlaces {
     let window, speed, stop: CGRect
     let hub: CGPoint
@@ -31,6 +32,7 @@ struct FinderPlaces {
     }
 }
 
+@available(iOS 18.0, *)
 struct RollFinder: View {
     let stage: RollStage
     let size: CGSize

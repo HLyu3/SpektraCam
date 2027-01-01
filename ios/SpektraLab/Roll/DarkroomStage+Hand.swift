@@ -4,6 +4,7 @@
 import RealityKit
 import SwiftUI
 
+@available(iOS 18.0, *)
 extension DarkroomStage {
     enum Grip: Equatable { case reel, lid, beaker(Int), tank, strip, paper, tray }
 

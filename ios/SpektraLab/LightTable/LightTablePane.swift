@@ -64,7 +64,13 @@ struct LightTablePane: View {
         // Open while shown; off screen the background develops stop at once (the engine is the editor's), the table
         // itself closes after 30 s (its textures) — coming back sooner finds it as it was.
         .task(id: active) {
-            if active { open(); return }
+            if active {
+                open()
+                // The large develops take the GPU: once the page has come to rest.
+                try? await Task.sleep(for: .seconds(0.5))
+                if !Task.isCancelled, let table { sharpen(table) }
+                return
+            }
             largeDevelops?.stop()
             try? await Task.sleep(for: .seconds(30))
             if !Task.isCancelled, !tableClosed { table?.close(); tableClosed = true }
@@ -107,7 +113,6 @@ struct LightTablePane: View {
         if let table {
             table.reopen(model.lightTableFrames)      // looks may have changed even within the 30 s it stays open
             tableClosed = false
-            sharpen(table)
             return
         }
         let c = LightTableController(frames: model.lightTableFrames, bodySeed: 0,
@@ -124,7 +129,6 @@ struct LightTablePane: View {
         c.prints = true      // films cover what is under them (the owner: overlapping films occlude), at any size
         LightTable.mag = loupeMag
         table = c
-        sharpen(c)
         if !laying.isEmpty {
             // A moment after, so the view has its size and the free spots are its.
             Task { @MainActor in

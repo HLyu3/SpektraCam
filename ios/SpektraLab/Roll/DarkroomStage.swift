@@ -6,6 +6,7 @@ import CoreMotion
 import RealityKit
 import SwiftUI
 
+@available(iOS 18.0, *)
 @MainActor @Observable
 final class DarkroomStage: RollGuided {
     enum Part: Int, CaseIterable {

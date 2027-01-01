@@ -45,13 +45,13 @@ struct EditorView: View {
         ZStack(alignment: .bottom) {
             LabBackdrop()
             page
-            if !immersive, let why = failureMessage { notice(why) }
+            if !immersive, let why = failureMessage { notice(why).floatsOverPicture() }
             if immersive { leaveFullScreen }
-            if model.exporting { exportingCover }
+            if model.exporting { exportingCover.floatsOverPicture() }
             if let note = model.exportNotice { exportNote(note) }
         }
         .libraryNote(model)
-        .animation(.snappy(duration: 0.24), value: immersive)
+        .animation(.labRoom, value: immersive)
         .onChange(of: immersive) { model.setShowingOriginal(false) }       // its button goes with the rest
         .statusBarHidden(immersive)
         .preferredColorScheme(.dark)
@@ -78,6 +78,21 @@ struct EditorView: View {
         }
 #if DEBUG
         .task { await runTestHooks() }
+        .onTour { what in
+            let part = what.split(separator: ":").map(String.init)
+            switch (part[0], part[1]) {
+            case ("stage", let s): if let to = [EditStage.frame, .lens, .develop, .film, .paper, .finish].first(where: { "\($0)" == s }) { withAnimation(.labChoice) { stage = to } }
+            case ("tool", _): chosenTool[.finish] = part[2]
+            case ("editor", "slide"): Task { for i in 0..<60 { model.edit { $0.params[FilmParam.exposureCompensation.key] = Double(i < 30 ? i : 60 - i) / 30 }; try? await Task.sleep(for: .milliseconds(12)) } }
+            case ("editor", "film"): model.edit { $0.filmStock = $0.filmStock == "kodak_gold_200" ? "kodak_portra_400" : "kodak_gold_200" }
+            case ("editor", "full"): withAnimation(.labRoom) { immersive.toggle() }
+            case ("editor", "export"): showingExport.toggle()
+            case ("editor", "crop"):
+                if cropImage != nil { cropImage = nil } else { Task { if let image = await model.cropSourceImage() { cropImage = CropImage(image: image) } } }
+            case ("editor", "close"): close()
+            default: break
+            }
+        }
 #endif
     }
 
@@ -97,7 +112,7 @@ struct EditorView: View {
                     // Every photo opens whole: the last one's zoom is not kept (the owner, 2026-11-17).
                     .onChange(of: model.editingPhotoID) { _, _ in showWhole() }
                     .onAppear { showWhole() }
-                    .onChange(of: editingMarks) { _, on in if on { withAnimation(.easeOut(duration: 0.2)) { showWhole() } } }
+                    .onChange(of: editingMarks) { _, on in if on { withAnimation(.labChoice) { showWhole() } } }
                     .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
                         model.dropDetail()
                     }
@@ -112,7 +127,7 @@ struct EditorView: View {
                                         openingCrop = false
                                     }
                                 },
-                                goTo: { s, tool in withAnimation(.easeOut(duration: 0.18)) { stage = s; chosenTool[s] = tool } },
+                                goTo: { s, tool in withAnimation(.labChoice) { stage = s; chosenTool[s] = tool } },
                                 browseStocks: { browsingPapers = $0 }),
                                stage: $stage, chosen: $chosenTool, sidebar: wide)
                         .disabled(model.exporting)
@@ -126,7 +141,7 @@ struct EditorView: View {
 
     /// Full screen's only control, bottom right where undo sits otherwise.
     var leaveFullScreen: some View {
-        Button { withAnimation(.snappy(duration: 0.24)) { immersive = false } } label: {
+        Button { withAnimation(.labRoom) { immersive = false } } label: {
             Image(systemName: "arrow.down.right.and.arrow.up.left")
                 .font(.system(.subheadline, weight: .semibold))
                 .frame(width: 40, height: 40)
@@ -135,6 +150,7 @@ struct EditorView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .floatsOverPicture()
         .foregroundStyle(Color.labCream)
         .accessibilityLabel(String(localized: "退出全屏"))
         .padding(EdgeInsets(top: 0, leading: 0, bottom: 24, trailing: 18))
@@ -192,7 +208,7 @@ struct EditorView: View {
                 .zIndex(11)
                 .task(id: notice.id) {
                     try? await Task.sleep(for: .seconds(notice.ok ? 2.5 : 5))
-                    withAnimation(.easeOut(duration: 0.25)) { if model.exportNotice?.id == notice.id { model.exportNotice = nil } }
+                    withAnimation(.labChoice) { if model.exportNotice?.id == notice.id { model.exportNotice = nil } }
                 }
                 .sensoryFeedback(notice.ok ? .success : .error, trigger: notice.id)
                 .accessibilityAddTraits(.isStaticText)
@@ -200,11 +216,19 @@ struct EditorView: View {
 
     // MARK: - top bar
 
+    /// Back to the wall, where the picture goes into its tile.
+    private func close() {
+        guard let id = model.editingPhotoID else { return }
+        let closed = ClosedPhoto(id, canvas: model.renderer?.view, picture: zoom <= 1.01 && !model.showingOriginal ? model.editor.pictureSize : nil)
+        closed.changed = model.closeEditor()
+        model.editor.closed = closed
+    }
+
     /// Back, the film and paper (to the 胶片 stage), and the whole-photo actions: undo, redo,
     /// export, more. Tools live in the deck, never here.
     var topBar: some View {
         HStack(spacing: 6) {
-            Button { model.closeEditor() } label: {
+            Button { close() } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(.subheadline, weight: .semibold))
                     .frame(width: 40, height: 40)
@@ -214,7 +238,7 @@ struct EditorView: View {
             .accessibilityLabel(String(localized: "返回照片墙"))
 
             Button {
-                withAnimation(.easeOut(duration: 0.18)) { stage = .film; chosenTool[.film] = "film" }
+                withAnimation(.labChoice) { stage = .film; chosenTool[.film] = "film" }
             } label: {
                 LookCapsuleText(model: model)
                 .lineLimit(1)

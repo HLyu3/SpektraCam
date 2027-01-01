@@ -12,10 +12,10 @@ extension CameraView {
     /// What a manual control reads now.
     func proValue(_ c: ProControl) -> String {
         switch c {
-        case .exposure: String(format: "%+.1f EV", status.bias)
-        case .shutter: shutterText(status.shutter)
-        case .iso: "ISO \(Int(status.iso))"
-        case .white: "\(Int(status.temperature)) K"
+        case .exposure: String(format: "%+.1f EV", meter.bias)
+        case .shutter: shutterText(meter.shutter)
+        case .iso: "ISO \(Int(meter.iso))"
+        case .white: "\(Int(meter.temperature)) K"
         }
     }
 
@@ -29,28 +29,28 @@ extension CameraView {
     }
 
     func proSliderBare(_ c: ProControl) -> some View {
-        proTrack(c).accessibilityLabel(tr(c.rawValue)).accessibilityValue(proValue(c))
+        Live { proTrack(c).accessibilityLabel(tr(c.rawValue)).accessibilityValue(proValue(c)) }
     }
 
     @ViewBuilder
     private func proTrack(_ c: ProControl) -> some View {
         switch c {
         case .exposure:
-            LabSlider(value: Binding(get: { Double(status.bias) },
-                                     set: { status.bias = Float(($0 * 10).rounded() / 10); camera.setBias(status.bias) }),
+            LabSlider(value: Binding(get: { Double(meter.bias) },
+                                     set: { meter.bias = Float(($0 * 10).rounded() / 10); camera.setBias(meter.bias) }),
                       range: Double(max(status.minBias, -3))...Double(min(status.maxBias, 3)))
         case .shutter:
             // Logarithmic: equal steps are equal stops.
-            Slider(value: Binding(get: { log2(max(status.shutter, 1e-6)) },
-                                  set: { status.shutter = pow(2, $0); camera.setManual(shutter: pow(2, $0), iso: nil) }),
+            Slider(value: Binding(get: { log2(max(meter.shutter, 1e-6)) },
+                                  set: { meter.shutter = pow(2, $0); camera.setManual(shutter: pow(2, $0), iso: nil) }),
                    in: log2(status.minShutter)...log2(max(status.maxShutter, status.minShutter * 2)))
         case .iso:
-            Slider(value: Binding(get: { log2(Double(max(status.iso, 1))) },
-                                  set: { status.iso = Float(pow(2, $0)); camera.setManual(shutter: nil, iso: Float(pow(2, $0))) }),
+            Slider(value: Binding(get: { log2(Double(max(meter.iso, 1))) },
+                                  set: { meter.iso = Float(pow(2, $0)); camera.setManual(shutter: nil, iso: Float(pow(2, $0))) }),
                    in: log2(Double(status.minISO))...log2(Double(max(status.maxISO, status.minISO * 2))))
         case .white:
-            Slider(value: Binding(get: { Double(status.temperature) },
-                                  set: { status.temperature = Float($0); camera.setTemperature(Float($0)) }),
+            Slider(value: Binding(get: { Double(meter.temperature) },
+                                  set: { meter.temperature = Float($0); camera.setTemperature(Float($0)) }),
                    in: 2500...9000, step: 50)
         }
     }
@@ -79,29 +79,8 @@ extension CameraView {
     var rollCarousel: some View {
         VStack(spacing: 6) {
             HStack(spacing: 0) {
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            canisters
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 4)
-                    }
-                    // Canisters stop at the 全部 button: unclipped (the folded Duo's foot), they ran under it and took its taps.
-                    .clipped()
-                    .contentShape(Rectangle())     // clipping alone still let a hidden canister take the tap
-                    .onAppear { proxy.scrollTo(roll, anchor: .center) }
-                    .onChange(of: roll) { _, id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
-                }
-                Button { choosingRoll = true } label: {
-                    Image(systemName: "square.grid.2x2")
-                        .font(.system(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.labCream)
-                        .frame(width: 44, height: 50)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "全部胶卷"))
-                .anchoredPanel(isPresented: $choosingRoll, anchored: LabLayout.isWide(windowSize.width), arrowEdge: .top) { rollSheet.statusBarHidden(true) }
+                rollStrip
+                allRollsButton
             }
             rollNamePaper
             .lineLimit(1)
@@ -116,6 +95,86 @@ extension CameraView {
         }
         // Folded Duo: the picture runs under its status bar strip, but taps there are lost — keep 全部 and ☆ out of it.
         .padding(.trailing, sideStrip ? trailingInset : 0)
+    }
+
+    private var rollStrip: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: phoneLayout ? 10 : 8) {
+                    canisters
+                }
+                .padding(.horizontal, phoneLayout ? 20 : 12)
+                .padding(.vertical, 4)
+            }
+            // Canisters stop at the 全部 button: unclipped (the folded Duo's foot), they ran under it and took its taps.
+            .clipped()
+            .contentShape(Rectangle())     // clipping alone still let a hidden canister take the tap
+            .onAppear { proxy.scrollTo(roll, anchor: .center) }
+            .onChange(of: roll) { _, id in withAnimation(.labRoom) { proxy.scrollTo(id, anchor: .center) } }
+            // The phone's card stays when it is put away: back to the loaded roll, once it is out of sight.
+            .onChange(of: shelfOpen) { _, open in
+                if !open { Task { try? await Task.sleep(for: .seconds(0.5)); proxy.scrollTo(roll, anchor: .center) } }
+            }
+        }
+    }
+
+    private var allRollsButton: some View {
+        Button { choosingRoll = true } label: {
+            Image(systemName: "square.grid.2x2")
+                .font(.system(phoneLayout ? .body : .subheadline, weight: .semibold))
+                .foregroundStyle(Color.labCream)
+                .frame(width: 44, height: 50)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "全部胶卷"))
+        .anchoredPanel(isPresented: $choosingRoll, anchored: LabLayout.isWide(windowSize.width), arrowEdge: .top) { rollSheet.statusBarHidden(true) }
+    }
+
+    /// The phone's card: the loaded roll's name and how it looks, the rolls across all of it, and its paper in a row of its own.
+    var rollCard: some View {
+        let look = model.rollRecipe(roll, paper: rollPaper), film = look.flatMap { model.catalog.stock($0.filmStock) }
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(roll.isEmpty ? String(localized: "无胶卷") : model.rollTitle(roll)).font(.system(.headline)).truncationMode(.middle)
+                    Text(film.map { $0.character ?? $0.kind } ?? rollSubtitle).font(.system(.caption)).foregroundStyle(Color.labDim)
+                }
+                .lineLimit(1)
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 8)
+                if !roll.isEmpty { favouriteButton }
+                allRollsButton
+                cardCloseButton
+            }
+            .padding(.leading, 6)
+            .frame(height: 44)
+            Spacer(minLength: 0)
+            rollStrip
+                .padding(.horizontal, -16)
+                // Its ends go under the card's own colour: a mask, and a see-through tile each, had to be put together apart for every frame it moved.
+                .overlay {
+                    HStack {
+                        LinearGradient(colors: [Self.cardGround, Self.cardGround.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 26)
+                        Spacer()
+                        LinearGradient(colors: [Self.cardGround.opacity(0), Self.cardGround], startPoint: .leading, endPoint: .trailing).frame(width: 26)
+                    }
+                    .padding(.horizontal, -16)
+                    .allowsHitTesting(false)
+                }
+            Spacer(minLength: 0)
+            Group {
+                if let look, film != nil {
+                    if picksPaper { paperMenu(row: true) }
+                    else if roll.hasPrefix("recipe:") {
+                        CardRow(title: String(localized: "配方"), value: [look.filmStock, look.printStock].map(model.filmName).joined(separator: " · "))
+                    } else {
+                        CardRow(title: String(localized: "相纸"), value: model.catalog.isSlide(look.filmStock) ? rollSubtitle : model.filmName(for: look.printStock))
+                    }
+                } else { Color.clear }
+            }
+            .frame(height: 40)
+        }
     }
 
     /// Every roll's canister, none first, then saved combinations, then films (favourites first).
@@ -158,32 +217,36 @@ extension CameraView {
             Text(roll.isEmpty ? String(localized: "无胶卷") : model.rollTitle(roll))
                 .font(.system(.footnote, weight: .semibold))
                 .foregroundStyle(Color.labCream)
-            // A film roll's paper is chosen here (the 相纸 chip) (the default paper, also in Settings); 推荐 marks its classic pairs.
-            if !roll.isEmpty, !roll.hasPrefix("recipe:"), !model.catalog.isMonochrome(roll), !model.catalog.isSlide(roll) {
-                let recommended = StockCatalog.recommendedPapers(for: roll)
-                let film = roll
-                PaperMenu(film: film, title: rollSubtitle,
-                          current: model.rollRecipe(roll, paper: rollPaper)?.printStock ?? "",
-                          papers: model.papers.filter { !$0.monochrome }.map { PaperMenu.Item(id: $0.id, name: $0.name) },
-                          recommended: recommended,
-                          pick: { id in
-                              // A recommended paper becomes this film's paper from now on; another, this visit only.
-                              if recommended.contains(id) { UserDefaults.standard.set(id, forKey: StockCatalog.filmPaperKey(film)) }
-                              paperPick = (film, id)
-                          },
-                          save: {
-                              if let look = model.rollRecipe(roll, paper: rollPaper) {
-                                  comboName = "\(model.shortFilmName(for: look.filmStock)) · \(model.shortFilmName(for: look.printStock))"
-                                  savingCombo = true
-                              }
-                          })
-                .equatable()
-            } else {
+            if picksPaper { paperMenu() } else {
                 Text(rollSubtitle)
                     .font(.system(.caption2, weight: .medium))
                     .foregroundStyle(Color.labDim)
             }
+        }
     }
+
+    /// A film roll's paper is chosen here (the default paper, also in Settings): not a recipe's, a silver film's or a slide's.
+    private var picksPaper: Bool { !roll.isEmpty && !roll.hasPrefix("recipe:") && !model.catalog.isMonochrome(roll) && !model.catalog.isSlide(roll) }
+
+    /// 推荐 marks a film's classic pairs.
+    private func paperMenu(row: Bool = false) -> some View {
+        let recommended = StockCatalog.recommendedPapers(for: roll), film = roll
+        let current = model.rollRecipe(roll, paper: rollPaper)?.printStock ?? ""
+        return PaperMenu(row: row, film: film, title: row ? model.filmName(for: current) : rollSubtitle, current: current,
+                         papers: model.papers.filter { !$0.monochrome }.map { PaperMenu.Item(id: $0.id, name: $0.name) },
+                         recommended: recommended,
+                         pick: { id in
+                             // A recommended paper becomes this film's paper from now on; another, this visit only.
+                             if recommended.contains(id) { UserDefaults.standard.set(id, forKey: StockCatalog.filmPaperKey(film)) }
+                             paperPick = (film, id)
+                         },
+                         save: {
+                             if let look = model.rollRecipe(roll, paper: rollPaper) {
+                                 comboName = "\(model.shortFilmName(for: look.filmStock)) · \(model.shortFilmName(for: look.printStock))"
+                                 savingCombo = true
+                             }
+                         })
+            .equatable()
     }
 
     /// The combination on now (a saved one, or a film on a paper that one was saved as).
@@ -226,16 +289,19 @@ extension CameraView {
     }
 
     func canister<V: View>(id: String, on: Bool, @ViewBuilder face: () -> V) -> some View {
-        Button { roll = id } label: {
+        // On the phone's card as wide as a finger needs (44 pt).
+        let size = phoneLayout ? CGSize(width: 44, height: 57) : CGSize(width: 34, height: 44), round = size.width * 0.15
+        return Button { roll = id } label: {
             face()
-                .frame(width: 34, height: 44)
+                .frame(width: size.width, height: size.height)
                 .rotationEffect(.degrees(turn))
                 .foregroundStyle(Color.labCream.opacity(0.8))
-                .background(Color.white.opacity(bare ? 0 : 0.06), in: RoundedRectangle(cornerRadius: 5))
-                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(on ? Color.labRed : .clear, lineWidth: 2))
-                .scaleEffect(on ? 1.12 : 1)
-                .opacity(on ? 1 : 0.7)
-                .animation(.snappy(duration: 0.2), value: on)
+                .background(Color.white.opacity(bare ? 0 : 0.06), in: RoundedRectangle(cornerRadius: round))
+                .overlay(RoundedRectangle(cornerRadius: round).strokeBorder(on ? Color.labRed : .clear, lineWidth: 2))
+                .scaleEffect(on ? phoneLayout ? 1.06 : 1.12 : 1)
+                .overlay { if phoneLayout && !on { Self.cardGround.opacity(0.3) } }
+                .opacity(on || phoneLayout ? 1 : 0.7)
+                .animation(.labChoice, value: on)
         }
         .buttonStyle(.plain)
         .id(id)
@@ -346,8 +412,8 @@ extension CameraView {
                     .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: videoMode)
-        .animation(.easeOut(duration: 0.2), value: recordingSince)
+        .animation(.labChoice, value: videoMode)
+        .animation(.labChoice, value: recordingSince)
         .accessibilityLabel(videoMode ? (recordingSince == nil ? String(localized: "开始录像") : String(localized: "停止录像")) : countdown != nil ? String(localized: "取消定时") : String(localized: "拍摄"))
         .accessibilityValue(!videoMode && delay > 0 ? String(localized: "定时 \(delay) 秒") : "")
     }
@@ -365,7 +431,7 @@ extension CameraView {
         guard !camera.gate.busy else { return }
         countdownTask = Task {
             for left in stride(from: delay, to: 0, by: -1) {
-                withAnimation(.snappy) { countdown = left }
+                withAnimation(.labRoom) { countdown = left }
                 camera.blinkLight()
                 if haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                 AccessibilityNotification.Announcement("\(left)").post()
@@ -378,7 +444,7 @@ extension CameraView {
 
     func stopCountdown() {
         countdownTask?.cancel()
-        withAnimation(.easeOut(duration: 0.15)) { countdown = nil }
+        withAnimation(.labChoice) { countdown = nil }
     }
 
     /// The two cameras, and 视频 with 实验性功能 on, as Camera's mode row; locked while recording.
@@ -386,15 +452,17 @@ extension CameraView {
         func video(_ on: Bool) -> () -> Void {
             {
                 if haptics { UISelectionFeedbackGenerator().selectionChanged() }
-                withAnimation(.snappy) { videoMode = on }
+                withAnimation(.labRoom) { videoMode = on }
             }
         }
         var items = [(title: experimental ? String(localized: "照片") : String(localized: "普通相机"), on: !videoMode, pick: video(false))]
         if experimental { items.append((String(localized: "视频"), videoMode, video(true))) }
-        items.append((String(localized: "胶片相机"), false, openRoll))
+        if Older.hasFilmCamera { items.append((String(localized: "胶片相机"), false, openRoll)) }
+        let one = items.count < 2       // nothing to choose: its room stays, the rows are measured with it
         return CameraModeRow(items: items, vertical: vertical)
-            .disabled(recordingSince != nil)
-            .opacity(recordingSince != nil ? 0.35 : 1)
+            .disabled(recordingSince != nil || one)
+            .opacity(one ? 0 : recordingSince != nil ? 0.35 : 1)
+            .unheard(one)
     }
 
     func startVideo() {
@@ -500,33 +568,33 @@ extension CameraView {
     func proRuler(_ c: ProControl) -> (Binding<Double>, ClosedRange<Double>, Double, Double, CGFloat) {
         switch c {
         case .exposure:
-            (Binding(get: { Double(status.bias) }, set: { status.bias = Float($0); camera.setBias(Float($0)) }),
+            (Binding(get: { Double(meter.bias) }, set: { meter.bias = Float($0); camera.setBias(Float($0)) }),
              Double(max(status.minBias, -3))...Double(min(status.maxBias, 3)), 1.0 / 3, 1, 14)
         case .shutter:
-            (Binding(get: { log2(max(status.shutter, 1e-6)) },
-                     set: { v in status.shutter = pow(2, v); camera.setManual(shutter: pow(2, v), iso: nil) }),
+            (Binding(get: { log2(max(meter.shutter, 1e-6)) },
+                     set: { v in meter.shutter = pow(2, v); camera.setManual(shutter: pow(2, v), iso: nil) }),
              log2(status.minShutter)...log2(max(status.maxShutter, status.minShutter * 2)), 1.0 / 3, 1, 14)
         case .iso:
-            (Binding(get: { log2(Double(max(status.iso, 1))) },
-                     set: { v in status.iso = Float(pow(2, v)); camera.setManual(shutter: nil, iso: Float(pow(2, v))) }),
+            (Binding(get: { log2(Double(max(meter.iso, 1))) },
+                     set: { v in meter.iso = Float(pow(2, v)); camera.setManual(shutter: nil, iso: Float(pow(2, v))) }),
              log2(Double(status.minISO))...log2(Double(max(status.maxISO, status.minISO * 2))), 1.0 / 3, 1, 14)
         case .white:
-            (Binding(get: { Double(status.temperature) },
-                     set: { v in status.temperature = Float(v); camera.setTemperature(Float(v)) }),
+            (Binding(get: { Double(meter.temperature) },
+                     set: { v in meter.temperature = Float(v); camera.setTemperature(Float(v)) }),
              2500...9000, 100, 1000, 8)
         }
     }
 
     /// What the card's big figure reads: Camera's "0.0" / "-0.7" for the exposure, else the control's value.
     func cardValue(_ c: ProControl) -> String {
-        c == .exposure ? String(format: "%.1f", abs(status.bias) < 0.05 ? 0 : status.bias)
+        c == .exposure ? String(format: "%.1f", abs(meter.bias) < 0.05 ? 0 : meter.bias)
                        : proValue(c).replacingOccurrences(of: "ISO ", with: "")
     }
 
     /// Back to automatic (or the exposure back to 0): Camera's ↺, shown once the control has been moved.
     func cardReset(_ c: ProControl) -> (() -> Void)? {
         if let auto = proAuto(c) { return auto }
-        if c == .exposure, abs(status.bias) >= 0.05 { return { status.bias = 0; camera.setBias(0) } }
+        if c == .exposure, abs(meter.bias) >= 0.05 { return { meter.bias = 0; camera.setBias(0) } }
         return nil
     }
 
@@ -544,124 +612,116 @@ extension CameraView {
 
     func closePanel() { withAnimation(Self.stripMotion) { paramRow = false; shelfOpen = false } }
 
-    /// One of the menu's round buttons: icon, name, value (amber when set by hand / on).
-    func menuItem<I: View>(name: String, value: String, lit: Bool, run: @escaping () -> Void,
-                           @ViewBuilder icon: () -> I) -> some View {
-        Button(action: run) {
-            VStack(spacing: 6) {
-                icon()
-                    .font(.system(.title3, weight: .medium))
-                    .foregroundStyle(lit ? Color.labRed : Color.labCream)
-                    .frame(width: 60, height: 60)
-                    .background(Color.white.opacity(0.12), in: Circle())
-                Text(name)
-                    .font(.system(.caption2, weight: .semibold))
-                    .lineLimit(1)
-                Text(value)
-                    .font(.system(.caption2, design: .monospaced))
-                    .foregroundStyle(lit ? Color.labRed : Color.labCream.opacity(0.6))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
+    static let cardGround = Color(white: 0.125)
+
+    /// A card under the picture (Camera's settings card, the owner's recording, 2026-12-12), laid over the controls (`controlRows`): the
+    /// manual controls, or the rolls. Closed, it waits under the screen's edge.
+    func card(open: Bool, @ViewBuilder _ content: () -> some View) -> some View {
+        RisingCard(open: open, close: closePanel, content: VStack(spacing: 0) {
+            Capsule().fill(Color.white.opacity(0.35)).frame(width: 36, height: 5).frame(height: 12).accessibilityHidden(true)
+            content().padding(.bottom, homeStrip ? -8 : 10)
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
+        .foregroundStyle(Color.labCream)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .frame(maxWidth: .infinity)
+        .frame(height: cardHeight)
+        // Looks as the system's glass does over black, which is all there is behind it: glass was worked out anew for every frame it moved.
+        .background {
+            let shape = RoundedRectangle(cornerRadius: 44, style: .continuous)
+            shape.fill(Self.cardGround)
+                .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.06), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 0.7) }
+                .padding(.bottom, homeStrip ? -34 : 0)      // on behind the home indicator
+        }
+        .padding(.horizontal, 8))
+        .frame(height: cardHeight)
+        .allowsHitTesting(open)
+        .accessibilityHidden(!open)
     }
 
-    /// Camera's settings glass (the owner's recording, 2026-12-12): ONE glass that grows out of the controls as the
-    /// menu, shrinks into the card when a control is picked (the shutter then stands on the picture's foot) and grows
-    /// back on ‹. Laid over the controls (`controlRows`); the roll shelf opens in the same glass.
-    var adjustCard: some View {
-        VStack(spacing: 10) {
-            if pro {
+    /// The chosen control's name and value, its ruler, and the four side by side with theirs: no second page to go to and back from.
+    var paramCard: some View {
+        VStack(spacing: 0) {
+            Live {
+                let reset = cardReset(proControl)
                 ZStack {
-                    Text(tr(proControl.rawValue))
-                        .font(.system(.footnote, weight: .medium))
-                        .tracking(1)
-                    HStack {
-                        Button { withAnimation(Self.stripMotion) { pro = false } } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(.body, weight: .semibold))
-                                .frame(width: 40, height: 40)
-                                .background(Color.white.opacity(0.1), in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(String(localized: "返回"))
+                    Text(cardValue(proControl))
+                        .font(.system(.title2, design: .monospaced, weight: .medium))
+                        .foregroundStyle(reset != nil ? Color.labRed : Color.labCream)
+                        .contentTransition(.numericText())
+                        .accessibilityHidden(true)           // the ruler says it
+                    HStack(spacing: 0) {
+                        Text(tr(proControl.rawValue)).font(.system(.headline)).accessibilityHidden(true)
                         Spacer()
-                        if let reset = cardReset(proControl) {
+                        if let reset {
                             Button(action: reset) {
                                 Image(systemName: "arrow.counterclockwise")
-                                    .font(.system(.callout, weight: .semibold))
-                                    .frame(width: 40, height: 40)
+                                    .font(.system(.body, weight: .semibold))
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(String(localized: "恢复自动"))
                             .transition(.opacity)
                         }
+                        cardCloseButton
                     }
+                    .padding(.leading, 6)
                 }
-                Text(cardValue(proControl))
-                    .font(.system(.title, design: .monospaced, weight: .regular))
-                    .foregroundStyle(adjustManual ? Color.labRed : Color.labCream)
-                    .contentTransition(.numericText())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .frame(height: 44)
+                .animation(.labChoice, value: adjustManual)
+            }
+            Spacer(minLength: 0)
+            Live {
                 let r = proRuler(proControl)
-                TickScrubber(value: r.0, range: r.1, tick: r.2, major: r.3, spacing: r.4, feedback: haptics)
+                TickScrubber(value: r.0, range: r.1, tick: r.2, major: r.3, spacing: r.4, height: 48, feedback: haptics)
                     .accessibilityLabel(tr(proControl.rawValue))
                     .accessibilityValue(cardValue(proControl))
                     .id(proControl)
-            } else {
-                Capsule().fill(Color.white.opacity(0.35)).frame(width: 36, height: 5)
-                    .frame(maxWidth: .infinity, minHeight: 18)
-                    .contentShape(Rectangle())
-                    .onTapGesture { closePanel() }
-                    .accessibilityLabel(String(localized: "收起"))
-                    .accessibilityAddTraits(.isButton)
-                if paramRow {
-                    HStack(alignment: .top, spacing: 0) {
-                        ForEach(ProControl.allCases, id: \.self) { c in
-                            let manual = cardReset(c) != nil
-                            menuItem(name: tr(c.rawValue), value: cardValue(c), lit: manual) {
-                                withAnimation(Self.stripMotion) { proControl = c; pro = true }
-                            } icon: { cardIcon(c) }
+                    .transition(.opacity)
+            }
+            Spacer(minLength: 0)
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(ProControl.allCases, id: \.self) { c in
+                    Live {
+                        let on = proControl == c, manual = cardReset(c) != nil
+                        Button { withAnimation(.labChoice) { proControl = c } } label: {
+                            VStack(spacing: 4) {
+                                cardIcon(c)
+                                    .foregroundStyle(on ? Color.black : manual ? Color.labRed : Color.labCream)
+                                    .frame(width: 44, height: 44)
+                                    .background(on ? manual ? Color.labRed : Color.labCream : Color.white.opacity(0.12), in: Circle())
+                                Text(cardValue(c))
+                                    .font(.system(.caption, design: .monospaced, weight: on ? .semibold : .regular))
+                                    .foregroundStyle(manual ? Color.labRed : on ? Color.labCream : Color.labDim)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(tr(c.rawValue))
+                        .accessibilityValue(cardValue(c))
+                        .accessibilityAddTraits(on ? .isSelected : [])
                     }
-                } else {
-                    rollCarousel
                 }
             }
         }
-        .transition(.opacity)
-        .foregroundStyle(Color.labCream)
-        .padding(.horizontal, 16)
-        .padding(.top, pro ? 14 : 4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .modifier(SettingsGlass(space: shutterSpace))
-        .padding(.horizontal, 8)
-        // Pull the menu down to put it away, as Camera's.
-        .gesture(DragGesture(minimumDistance: 20).onEnded { g in
-            if !pro, g.translation.height > 40 { closePanel() }
-        })
     }
 
-}
-
-/// The settings glass as the system draws it on iOS 26: Liquid Glass that materializes in and out and reshapes itself
-/// between the menu and the card (`glassEffectID` in the container round it), instead of a drawn scale and blur.
-struct SettingsGlass: ViewModifier {
-    let space: Namespace.ID
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 44, style: .continuous)
-        if #available(iOS 26.0, *) {
-            content
-                .glassEffect(.regular, in: shape)
-                .glassEffectID("settings", in: space)
-                .glassEffectTransition(.identity)     // it slides in whole (`settingsTransition`), no materializing
-        } else {
-            content.labGlass(in: shape)
+    /// Besides the pull (`RisingCard`): one clear button, in the same place on both cards.
+    private var cardCloseButton: some View {
+        Button(action: closePanel) {
+            Image(systemName: "chevron.down")
+                .font(.system(.footnote, weight: .bold))
+                .frame(width: 32, height: 32)
+                .background(Color.white.opacity(0.14), in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "收起"))
     }
 }

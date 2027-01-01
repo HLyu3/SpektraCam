@@ -6,6 +6,7 @@ import CoreGraphics
 import RealityKit
 import simd
 
+@available(iOS 18.0, *)
 @MainActor
 final class RollShelf {
     struct Item {

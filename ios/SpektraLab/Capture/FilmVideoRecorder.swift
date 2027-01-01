@@ -103,7 +103,7 @@ final class FilmVideoRecorder: @unchecked Sendable {
 
     /// Whether the frame is in the colour space asked for: the camera takes a moment to change over.
     private func isRight(_ pixels: CVPixelBuffer) -> Bool {
-        settings.captured.isLog == (CVBufferCopyAttachment(pixels, kCVImageBufferLogTransferFunctionKey, nil) != nil)
+        settings.captured.isLog == pixels.isLog
     }
 
     private func outputSettings(_ pixels: CVPixelBuffer) -> [String: Any] {

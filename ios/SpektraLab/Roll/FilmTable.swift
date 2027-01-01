@@ -4,6 +4,7 @@
 import SwiftUI
 
 /// Developed film of one stock: its base, its perforations, the maker's edge print, the pictures.
+@available(iOS 18.0, *)
 struct FilmSheet: Sendable {
     let base: CGColor, ink: CGColor, name: String
 
@@ -47,6 +48,7 @@ struct FilmSheet: Sendable {
 }
 
 /// The light box with the whole roll on it, in strips of six.
+@available(iOS 18.0, *)
 struct FilmTable: View {
     let stage: DarkroomStage, roll: FilmRoll, stock: Stock
     let size: CGSize, edges: EdgeInsets

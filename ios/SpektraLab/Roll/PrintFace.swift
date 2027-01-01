@@ -6,6 +6,7 @@ import CoreImage.CIFilterBuiltins
 import Metal
 import RealityKit
 
+@available(iOS 18.0, *)
 @MainActor
 final class PrintFace {
     static let dots = 6                                     // a millimetre

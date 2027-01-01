@@ -66,8 +66,8 @@ struct PhotoGrid: UIViewControllerRepresentable {
     var counted = true
     /// The names of sections stand in the wall at every level, not only the months at the last one.
     var named = false
-    /// This photo is in sight when the wall comes up.
-    var sought: Int?
+    /// The photo the editor has closed on, on its way back to its tile.
+    var closed: ClosedPhoto?
     /// The wall goes to this photo when `turn` is another than last time.
     var going: (photo: Int, turn: Int)?
     let tap: (Int) -> Void
@@ -80,7 +80,6 @@ struct PhotoGrid: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> PhotoGridController { PhotoGridController(self) }
     func updateUIViewController(_ controller: PhotoGridController, context: Context) { controller.update(self, context) }
-    static func dismantleUIViewController(_ controller: PhotoGridController, coordinator: ()) { controller.leave() }
 }
 
 final class PhotoGridController: UIViewController, UIScrollViewDelegate, UIGestureRecognizerDelegate, UIContextMenuInteractionDelegate {
@@ -131,9 +130,6 @@ final class PhotoGridController: UIViewController, UIScrollViewDelegate, UIGestu
     var plates: [Int: NamePlate] = [:], sparePlates: [NamePlate] = [], pinned: NamePlate?
     var titles: [SectionKey: WallName] = [:]
     struct SectionKey: Hashable { let months: Bool, section: AnyHashable }
-
-    /// Where the wall stood that the editor took the place of: this photo, so far down the window.
-    static var left: (photos: WallPhotos, photo: Int, at: CGFloat)?
 
     init(_ grid: PhotoGrid) {
         self.grid = grid
@@ -215,9 +211,10 @@ final class PhotoGridController: UIViewController, UIScrollViewDelegate, UIGestu
             wall.size.height -= wall.minY
             fade(wall, change)
         } else if changed, context.transaction.animation == nil {
-            UIView.animate(.snappy(duration: 0.28), changes: change)
+            UIView.animate(springDuration: 0.28, bounce: 0.15, animations: change)       // `.snappy`
         } else {
-            context.animate(changes: change)
+            if #available(iOS 18.0, *), !Older.forced { context.animate(changes: change) }
+            else if context.transaction.animation == nil { change() } else { UIView.animate(springDuration: 0.35, bounce: 0, animations: change) }
         }
         animated = false
         slide.isEnabled = new.slide != nil
@@ -229,6 +226,7 @@ final class PhotoGridController: UIViewController, UIScrollViewDelegate, UIGestu
             stop()
             fade(view.bounds) { reveal(to.photo, whole: true) }
         }
+        if let closed = new.closed, closed !== old.closed { closed.land(on: tile(of: closed.id, whole: true)) }
     }
 
     /// `change`, done at once: what was in this part of the page fades out over it.
@@ -283,10 +281,7 @@ final class PhotoGridController: UIViewController, UIScrollViewDelegate, UIGestu
         let place = old.map { grid.photos.places(from: $0) } ?? { $0 }
         let y = scroll.contentOffset.y, line = y + scroll.adjustedContentInset.top
         var held: (photo: Int, at: CGFloat)?
-        if first, let left = Self.left {
-            held = grid.photos.places(from: left.photos)(left.photo).map { ($0, left.at) }
-            Self.left = nil
-        } else if !first, line > lattice.top + 1 {
+        if !first, line > lattice.top + 1 {
             let from = wider ? max(y + height / 2, lattice.top) : line + 1
             for i in lattice.photos(lattice.sheet, from: from, to: max(y + height, from + 1)) {
                 guard let now = place(i) else { continue }
@@ -327,7 +322,6 @@ final class PhotoGridController: UIViewController, UIScrollViewDelegate, UIGestu
         scroll.contentSize = CGSize(width: width, height: lattice.top + lattice.height)
         let next = within(held.map { lattice.frame($0.photo, lattice.sheet).midY - $0.at } ?? (first ? -scroll.adjustedContentInset.top : scroll.contentOffset.y))
         if next != scroll.contentOffset.y { scroll.contentOffset.y = next }
-        if first, let photo = grid.sought { reveal(photo, whole: false) }
         changing = false
         laid = 0..<0
         layout()
@@ -340,12 +334,6 @@ final class PhotoGridController: UIViewController, UIScrollViewDelegate, UIGestu
         let top = scroll.contentOffset.y + inset.top, foot = scroll.contentOffset.y + window - inset.bottom
         guard whole ? f.minY < top || f.maxY > foot : f.maxY <= top || f.minY >= foot else { return }
         scroll.contentOffset.y = within(f.midY - window / 2)
-    }
-
-    func leave() {
-        let y = scroll.contentOffset.y, inset = scroll.adjustedContentInset.top
-        guard lattice.width > 0, y > 1 - inset, let photo = lattice.photos(lattice.sheet, from: max(y + inset, lattice.top) + 1, to: y + window).first else { return }
-        Self.left = (grid.photos, photo, lattice.frame(photo, lattice.sheet).midY - y)
     }
 
     /// The photos' own shapes, for one a row.

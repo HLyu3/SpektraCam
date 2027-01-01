@@ -134,7 +134,7 @@ extension PhotoLibraryView {
 
     private func note(_ text: String, _ action: String, _ run: @escaping () -> Void) -> some View {
         HStack(spacing: 0) {
-            Button { withAnimation(.snappy(duration: 0.2), run) } label: {
+            Button { withAnimation(.labChoice, run) } label: {
                 HStack(spacing: 10) {
                     Text(text)
                         .foregroundStyle(Color.labCream)
@@ -145,7 +145,7 @@ extension PhotoLibraryView {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            Button { withAnimation(.snappy(duration: 0.2)) { fresh = [] } } label: {
+            Button { withAnimation(.labChoice) { fresh = [] } } label: {
                 Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Color.labDim)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
@@ -210,7 +210,7 @@ private struct LibraryNote: ViewModifier {
                         .transition(.move(edge: edge).combined(with: .opacity))
                 }
             }
-            .animation(.snappy(duration: 0.22), value: model.libraryMessage)
+            .animation(.labChoice, value: model.libraryMessage)
             .task(id: model.libraryMessage) {
                 guard model.libraryMessage != nil else { return }
                 try? await Task.sleep(for: .seconds(3))

@@ -28,6 +28,7 @@ struct MetalCanvas: UIViewRepresentable {
             layer.wantsExtendedDynamicRangeContent = true
         }
         renderer?.redraw = { [weak view] in view?.setNeedsDisplay() }
+        renderer?.view = view
         return view
     }
 

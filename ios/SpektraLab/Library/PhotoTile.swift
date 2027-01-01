@@ -72,8 +72,18 @@ final class PhotoTile: UIImageView {
 
     // MARK: - what it shows
 
+    /// The editor's picture, in its place until its own has the look it was left with.
+    var cover: UIView? {
+        didSet {
+            working()
+            guard let gone = oldValue, gone !== cover else { return }
+            UIView.animate(withDuration: 0.25) { gone.alpha = 0 } completion: { _ in gone.removeFromSuperview() }
+        }
+    }
+
     /// Fades in where there was nothing.
     func take(_ picture: UIImage) {
+        if cover != nil { return borrow(picture) }
         guard image == nil else { return sharpen(picture) }
         let fade = CATransition()
         fade.type = .fade
@@ -84,7 +94,7 @@ final class PhotoTile: UIImageView {
     }
 
     /// Another tile's picture of the same photo, until its own comes.
-    func borrow(_ picture: UIImage) { image = picture; came = 0 }
+    func borrow(_ picture: UIImage) { image = picture; came = 0; cover = nil }
 
     private static let fade = 0.15
     /// Nothing under it shows any more.
@@ -92,6 +102,8 @@ final class PhotoTile: UIImageView {
 
     func clear() {
         loading?()
+        cover?.removeFromSuperview()
+        cover = nil
         (loading, wanted, face, image, came, place) = (nil, nil, nil, nil, .infinity, .null)
         layer.removeAllAnimations()
         isHidden = true
@@ -121,15 +133,7 @@ final class PhotoTile: UIImageView {
             view.layer.shadowOffset = .zero
             return view
         }
-        // Being developed in the background: a soft mark, the wall stays usable.
-        part(\.veil, f.developing || f.selected == true, 4) { UIView() }?
-            .backgroundColor = f.developing ? .black.withAlphaComponent(0.3) : Self.amber.withAlphaComponent(0.1)
-        part(\.spinner, f.developing, 5) {
-            let spinner = UIActivityIndicatorView(style: .medium)
-            spinner.color = UIColor(Color.labCream)
-            return spinner
-        }?.startAnimating()
-        if !f.developing { spinner?.stopAnimating() }
+        working()
         part(\.ring, f.selected != nil, 6) { UIImageView() }?.image = Self.ring(f.selected == true, min(22, side * 0.4))
         part(\.badge, f.source, 7) {
             let label = UILabel()
@@ -141,6 +145,20 @@ final class PhotoTile: UIImageView {
             return label
         }?.attributedText = f.source ? line([symbol("doc.on.doc.fill"), text(String(localized: "配方来源"), .semibold, 0.82)]) : nil
         setNeedsLayout()
+    }
+
+    /// Being developed in the background: a soft mark, the wall stays usable. None on a tile that shows its new look already (`cover`):
+    /// it went dark and came up again.
+    private func working() {
+        let developing = face?.developing == true && cover == nil
+        part(\.veil, developing || face?.selected == true, 4) { UIView() }?
+            .backgroundColor = developing ? .black.withAlphaComponent(0.3) : Self.amber.withAlphaComponent(0.1)
+        part(\.spinner, developing, 5) {
+            let spinner = UIActivityIndicatorView(style: .medium)
+            spinner.color = UIColor(Color.labCream)
+            return spinner
+        }?.startAnimating()
+        if !developing { spinner?.stopAnimating() }
     }
 
     /// One of its parts, made the first time it is wanted.

@@ -41,6 +41,8 @@ final class SpektraEngine: @unchecked Sendable {
         guard FileManager.default.fileExists(atPath: folder.appending(path: EngineAssets.marker).path) else {
             throw EngineError.noResources(folder.path)
         }
+        // Its direct passes and quick blurs want thread groups of 32 KB; before them it took a film's steps one by one, and still can.
+        if Older.smallGPU { setenv("SPK_BLUR_EXACT", "1", 1) }
         guard let engine = spk_engine_create(folder.path, Unmanaged.passUnretained(device).toOpaque()) else {
             // An engine that never came up has its error under the NULL handle.
             throw EngineError.failed(status: -1, message: String(cString: spk_last_error(nil)))

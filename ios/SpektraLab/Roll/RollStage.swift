@@ -25,6 +25,7 @@ struct RollSpring {
     }
 }
 
+@available(iOS 18.0, *)
 @MainActor @Observable
 final class RollStage {
     enum Part: Int, CaseIterable {

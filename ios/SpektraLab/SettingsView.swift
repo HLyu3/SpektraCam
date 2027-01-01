@@ -81,7 +81,7 @@ struct SettingsView: View {
         .tint(Color.labRed)
         .preferredColorScheme(.dark)
         .labSheetBackground()
-        .presentationSizing(.page)
+        .pageSized()
         .libraryNote(model)
     }
 
@@ -128,10 +128,12 @@ struct SettingsView: View {
                 }
             }
             .pickerStyle(.navigationLink)
-            Picker(String(localized: "点拍照时"), selection: $cameraMode) {
-                Text(String(localized: "每次都问")).tag(CameraMode.ask.rawValue)
-                Text(String(localized: "普通相机")).tag(CameraMode.phone.rawValue)
-                Text(String(localized: "胶片相机")).tag(CameraMode.film.rawValue)
+            if Older.hasFilmCamera {
+                Picker(String(localized: "点拍照时"), selection: $cameraMode) {
+                    Text(String(localized: "每次都问")).tag(CameraMode.ask.rawValue)
+                    Text(String(localized: "普通相机")).tag(CameraMode.phone.rawValue)
+                    Text(String(localized: "胶片相机")).tag(CameraMode.film.rawValue)
+                }
             }
             Picker(String(localized: "镜头显示"), selection: $lensLabel) {
                 Text(String(localized: "倍率")).tag("x")
