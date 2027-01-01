@@ -264,6 +264,32 @@ final class SpektraEngine: @unchecked Sendable {
         return EnginePart(picture: picture, developed: box.width * box.height, elapsedMs: ms)
     }
 
+    // MARK: - a video's frames
+
+    /// One frame of a video, whole, on a session of its own: the open photo stays as it is. Its grain is another one every
+    /// time, as on film. `params` is complete: nothing is metered or solved.
+    func developFrame(_ pixels: MTLBuffer, width: Int, height: Int, params delta: [String: ParamValue]) async throws -> Layer2Source {
+        nonisolated(unsafe) let pixels = pixels
+        return try await withCheckedThrowingContinuation { done in
+            queue.async {
+                autoreleasepool {
+                    done.resume(with: Result {
+                        try GPUWork.run {
+                            let memory = ExportMemory.now(original: width * height, print: width * height, filmEdge: false, keepInMemory: true)
+                            guard memory.share >= 1 else { throw EngineError.failed(status: -3, message: "no memory for \(width) x \(height)") }
+                            let session = try self.open(pixels, width: width, height: height, wire: try self.json(delta))
+                            self.planesInFiles = memory.files
+                            defer { spk_session_release(session); self.planesInFiles = false }
+                            var result = spk_result()
+                            try self.check(spk_render(session, "full", &result))
+                            return try self.source(&result)
+                        }
+                    })
+                }
+            }
+        }
+    }
+
     /// `delta` with what the open photo's develop worked out from its whole frame set as parameters — the metered
     /// exposure, 自动置位's fit: a part of the frame cannot work them out.
     private func settled(_ delta: [String: ParamValue]) -> [String: ParamValue] {

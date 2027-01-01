@@ -3,8 +3,10 @@
 
 import CoreGraphics
 import CoreImage
+import CoreLocation
 import Foundation
 import Metal
+import simd
 
 nonisolated(unsafe) var failures = 0
 nonisolated(unsafe) var checks = 0
@@ -206,6 +208,15 @@ func wireTests() {
                   "kodak_ultramax_400": "kodak_ultra_endura", "kodak_portra_400": "kodak_portra_endura"]
     for (film, paper) in papers {
         expect(StockCatalog.recommendedPapers(for: film).first == paper, "\(film) prints on \(paper) first, as on the Mac")
+    }
+    // The edge's words: one gauge known and the other not, and a recipe on the unknown one prints nothing, typed words or not.
+    expect(EdgeWords.of("fujifilm_velvia_50", name: "Fujifilm Velvia 50", on120: true) == "FUJI RVP", "Velvia 50 prints FUJI RVP")
+    expect(EdgeWords.of("fujifilm_neopan_400", name: "Fujifilm Neopan 400", on120: false) == nil, "Neopan 400 has no known print on 135")
+    var neopan = old; neopan.filmStock = "fujifilm_neopan_400"; neopan.filmBorderEnabled = true; neopan.edgeText = "MINE"
+    for (gate, words) in [("135", ""), ("120_6x7", "MINE")] {
+        neopan.overscanFormat = gate
+        let sent = neopan.engineDelta(filmName: "Neopan 400", imageAspect: 1.24, stamp: stamp)["overscan_edge_text"]
+        expect(sent == .string(words), "Neopan 400 on \(gate) sends \(words) (got \(String(describing: sent)))")
     }
 }
 
@@ -1081,5 +1092,304 @@ func wallTests() {
     expect(WallLattice.run(around: 0, of: 1) { _ in true } == 0..<1, "a section of one")
 }
 wallTests()
+
+// MARK: 一卷: the film camera's mechanism, a roll from box to box
+
+func rollTests() {
+    var s = RollState()
+    s.length = 12
+    expect(s.step == .openBack && s.release() == .blocked, "empty: open it; unwound it does not fire")
+    s.openBack()
+    expect(s.step == .insert && !s.take() && !s.hook(), "nothing to take or hook")
+    expect(s.insert() && !s.insert() && s.step == .hook, "in once")
+    expect(s.hook() && s.step == .windOpen, "the leader on the spool")
+    expect(s.wind(to: 0.5) == .moving && s.wind(to: 0.3) == .moving && s.stroke == 0.5, "a stroke in two goes")
+    expect(s.wind(to: 1) == .done && s.wound && s.count == 0 && s.step == .close, "the counter waits while the back is open")
+    s.close()
+    expect(s.step == .blank(fire: true) && s.release() == .blank, "a blank")
+    expect(s.wind(to: 1) == .done && s.wind(to: 1) == .locked && s.release() == .blank, "not wound twice; the second blank")
+    expect(s.number(next: 1) == nil, "no number before the first picture")
+    expect(s.wind(to: 1) == .done && s.frame == 1 && s.step == .shoot, "the first picture")
+    expect(s.number(next: 1) == 1 && s.number(next: 36) == 36, "cocked: the number the next picture gets")
+    for k in 1...12 {
+        expect(s.release() == .picture(k) && s.release() == .blocked, "picture \(k)")
+        expect(s.number(next: k + 1) == k && s.number(next: 1) == 36, "after picture \(k): the last one's number, 36 before 1")
+        if k < 12 { expect(s.wind(to: 1) == .done, "wind \(k)") }
+    }
+    expect(s.atEnd && s.step == .wind && s.wind(to: 1) == .stuck && !s.wound && s.step == .end, "the lever stops: the roll is at its end")
+    expect(s.crank(by: 1) == .blocked && s.turned == 0, "the crank is held")
+    s.pressRewind()
+    expect(s.step == .crank && s.crank(by: -3) == .turning && s.turned == 0, "backwards does nothing")
+    var turns = 0.0
+    while s.crank(by: 0.25) == .turning, turns < 99 { turns += 0.25 }
+    expect(s.rewound && !s.hooked && turns > 3 && turns < 6 && s.step == .openToTake, "back in the cassette after \(turns) turns")
+    s.openBack()
+    expect(!s.fogged && s.step == .take && s.take() && s.step == .insert, "out, unharmed")
+
+    // Closed with the leader loose: it winds and fires, and nothing is on it.
+    s = RollState()
+    s.openBack(); _ = s.insert(); s.close()
+    expect(s.wind(to: 1) == .done && s.step == .notCaught && s.pulled == 0 && s.release() == .blank && s.frame == nil, "wound without film")
+    // Opened half way through.
+    s = RollState(); s.length = 36
+    s.openBack(); _ = s.insert(); _ = s.hook(); _ = s.wind(to: 1); s.close()
+    for _ in 0..<5 { _ = s.release(); _ = s.wind(to: 1) }
+    s.openBack()
+    expect(s.fogged && s.count == 0 && s.step == .fogging, "light on the film")
+    s.close(); _ = s.release()
+    var left = 0
+    while s.wind(to: 1) != .stuck, left < 99 { left += 1; _ = s.release() }
+    expect(left == s.length + 2 - 6 && s.step == .end, "the film left is the film left, whatever the counter says")
+    let kept = try! JSONDecoder().decode(RollState.self, from: JSONEncoder().encode(s))
+    expect(kept == s, "kept between launches")
+    // Pressed by mistake: the next wind takes the button out again.
+    s = RollState(); s.cassette = true; s.hooked = true; s.count = 4; s.pressRewind()
+    expect(s.step == .crank && s.wind(to: 1) == .done && !s.releasing && s.step == .shoot, "the button springs out")
+}
+rollTests()
+
+func rollMeterTests() {
+    func near(_ a: Double, _ b: Double, _ by: Double) -> Bool { abs(a - b) <= by }
+    for (name, speed) in [("Kodak Portra 400", 400.0), ("Ilford HP5 Plus 400", 400), ("Ilford FP4 Plus 125", 125), ("Kodak Vision2 500T", 500), ("Kodak Ektachrome E100 (E-4000)", 100), ("Kodak T-Max P3200", 3200),
+                          ("Kodak Double-X 5222", 250), ("Fujifilm Superia Reala", 100), ("Fujifilm F-64D", 64), ("Kodak Vision 500T (5263)", 500), ("Fujifilm Neopan 100 Acros II", 100)] {
+        expect(RollMeter.speed(ofFilm: name) == speed, "\(name) is \(speed)")
+    }
+    // Full sun: sunny 16 on a 400 film (1/400 at f/16) is what the phone's meter asks for.
+    var m = RollMeter()
+    m.light = 1.78 * 1.78 / (16 * 16)
+    expect(near(m.error(seconds: 1 / 400, stop: 16, speed: 400), 0, 1e-9), "sunny 16")
+    expect(near(m.error(seconds: 1 / 100, stop: 16, speed: 400), 2, 1e-9) && near(m.error(seconds: 1 / 400, stop: 16, speed: 100), -2, 1e-9), "two stops over, two under")
+    expect(near(m.error(seconds: 1 / 400, stop: 8, speed: 400), 2, 1e-9), "f/8 lets four times the light in")
+    let sun = m.exposure(seconds: 1 / 125)
+    expect(sun.iso == 50 && sun.seconds < 1 / 125 && near(sun.seconds * sun.iso, m.light / 2, 1e-9), "too bright for 1/125 at f/1.78: shorter")
+    m.light = 1.0 / 60 * 800
+    let room = m.exposure(seconds: 1 / 30)
+    expect(near(room.seconds, 1 / 30, 1e-12) && near(room.iso, 200, 1e-9), "a room: as long as asked")
+    let dark = m.exposure(seconds: 1 / 1000)
+    expect(dark.seconds == 1 / 1000 && dark.iso == 6400, "too dark: the time holds, the ISO is at its end")
+    m.light = 200
+    expect(m.exposure(seconds: .infinity) == (1, 100), "no longer than the phone can")
+    expect(RollMeter().error(seconds: 1, stop: 2, speed: 400) == 0, "no light read yet")
+    // The ring and the lens.
+    expect(RollMeter.nearness(ring: 0) == 0 && near(RollMeter.nearness(ring: 1), 1 / 0.7, 1e-9) && near(RollMeter.nearness(ring: 3.0 / 9), 1.0 / 3, 1e-9), "the ring's marks")
+    var last = -1.0
+    for k in 0...90 { let n = RollMeter.nearness(ring: Double(k) / 90); expect(n > last && n.isFinite, "the ring goes one way"); last = n }
+    m.lens = RollMeter.far * (1 - 0.5 * m.nearest)                    // something 2 m away
+    expect(near(m.subject, 0.5, 1e-9), "2 m")
+    for stop in [2.0, 5.6, 16] { expect(near(m.lens(ring: 0.5, stop: stop), m.lens, 1e-9), "on the mark the lens stays where the autofocus has it") }
+    expect(m.sharp(ring: 0.3, stop: 5.6) && !m.sharp(ring: 0.3, stop: 4) && m.sharp(ring: 0, stop: 16) && !m.sharp(ring: 0, stop: 11), "2 m: sharp from f/5.6 at 3.3 m, from f/16 at infinity")
+    let off = [2.0, 5.6, 16].map { abs(m.lens(ring: 0.3, stop: $0) - m.lens) }
+    expect(off[0] > off[1] && off[1] > off[2] && off[2] > 0, "off the mark: more blur wide open")
+    expect((0...1).contains(m.lens(ring: 1.43, stop: 2)) && m.lens(ring: 0, stop: 2) == RollMeter.far, "never past its ends")
+    let f = RollMeter.frame(phone: 24), g = RollMeter.frame(phone: 26)
+    expect(near(f.width * 4 / (f.height * 3), 1.5, 1e-9) && near(f.width, 0.89, 0.01) && g.width < 1 && RollMeter.frame(phone: 30).width == 1, "a 3:2 frame inside the phone's picture")
+}
+rollMeterTests()
+
+/// 冲胶卷: every process goes through to the strip; the bell, the late and the lazy hand; what a print's look is.
+func filmRollTests() {
+    for (p, baths) in [(FilmProcess.silver, 4), (.c41, 3), (.e6, 4)] {
+        var t = FilmTank()
+        t.close(); t.pour(); t.open()
+        expect(t.step == .load, "\(p): nothing before the film is on the reel")
+        for _ in 0..<20 { t.wind(by: 0.06) }
+        expect(t.step == .lid && t.wound == 1, "\(p): wound")
+        t.close()
+        for k in 0..<baths {
+            expect(t.step == .pour && t.bath == k, "\(p): bath \(k) is next")
+            t.pour()
+            expect(!t.empty(p), "\(p): not poured out at once")
+            var seconds = 0.0
+            while !t.ready(p) { t.tick(1.0 / 60, p); seconds += 1.0 / 60; if t.turns < t.due(p) { t.turn() }; if seconds > 60 { break } }
+            expect(abs(seconds - p.baths[k].seconds) < 0.1 && t.turns == p.baths[k].turns, "\(p): bath \(k) takes \(seconds) s, \(t.turns) turns")
+            for _ in 0..<180 { t.tick(1.0 / 60, p) }                       // three seconds to get to the sink
+            expect(t.empty(p), "\(p): poured out")
+        }
+        expect(t.push == 0 && t.step == .open, "\(p): by the book")
+        t.open(); t.hang()
+        expect(t.step == .done, "\(p): on the light box")
+        let back = try? JSONDecoder().decode(FilmTank.self, from: JSONEncoder().encode(t))
+        expect(back == t, "\(p): kept")
+    }
+    func first(late: Double, turns: Int, _ p: FilmProcess) -> Double {
+        var t = FilmTank(); t.wind(by: 1); t.close(); t.pour()
+        for _ in 0..<turns { t.turn() }
+        for _ in 0..<Int((p.baths[0].seconds + late) * 60) { t.tick(1.0 / 60, p) }
+        _ = t.empty(p); return t.push
+    }
+    expect(first(late: 0.1, turns: 0, .silver) == -0.5 && first(late: 0.1, turns: 3, .c41) == -0.25, "never turned over: half a stop short")
+    expect(abs(first(late: 600, turns: 6, .c41) - 2) < 1e-6 && abs(first(late: 600, turns: 6, .silver) - 2) < 1e-6, "forgotten: two stops at the most")
+    let some = first(late: 12, turns: 6, .c41)
+    expect(some > 0.7 && some < 2, "late: \(some)")
+    let sum = [FilmProcess.silver, .c41, .e6].map { $0.baths.reduce(0) { $0 + $1.seconds } }
+    expect(sum.allSatisfy { $0 > 25 && $0 < 45 }, "about a minute with the hands' work: \(sum)")
+    // The look.
+    let shot = RollShot(file: "a.dng", isRAW: true, film: "kodak_portra_400", frame: 7, ev: -1.2, width: 0.9, height: 0.8, fog: 3)
+    var roll = FilmRoll(film: "kodak_portra_400", length: 3, shots: [shot]); roll.push = 0
+    var base = PhotoRecipe.standard; base.params[FilmParam.grainAmount.key] = 1.5
+    let plain = roll.look(of: shot, on: base, slide: false)
+    expect(plain.params[FilmParam.exposureCompensation.key] == -1.2 && plain.adjustments == base.adjustments && plain.leakKind == "wash" && plain.leakAmount == 3, "as exposed, with its fog")
+    expect(roll.look(of: shot, on: base, slide: false, mark: 4).params[FilmParam.printBrightness.key] == -1 && FilmRoll.seconds(at: 4) == 16 && FilmRoll.seconds(at: 0) == 8, "twice the time: a stop darker")
+    expect(roll.look(of: shot, on: base, slide: true, mark: 4).params[FilmParam.printBrightness.key] == base.params[FilmParam.printBrightness.key], "a slide has no enlarger")
+    roll.push = 2
+    expect(roll.look(of: shot, on: base, slide: false).params[FilmParam.grainAmount.key] == 1.8 && roll.look(of: shot, on: base, slide: false).adjustments?.contrast == 18, "over-developed: coarser and harder")
+    var used = roll; used.shots[0].printed = UUID()
+    expect(roll.left.count == 1 && used.left.isEmpty, "printed")
+    let kept = try? JSONDecoder().decode([FilmRoll].self, from: JSONEncoder().encode([used]))
+    expect(kept == [used], "a roll is kept")
+    let old = try? JSONDecoder().decode(RollShot.self, from: Data(#"{"file":"a","isRAW":true,"film":"f","frame":1,"ev":0,"width":0.9,"height":0.8}"#.utf8))
+    expect(old != nil && old?.printed == nil, "shots of the first version")
+}
+filmRollTests()
+
+func videoTests() {
+    // Apple Log: the white paper's own figures.
+    for (code, light) in [(Float(0.488272), Float(0.18)), (1, 12.0), (0.150477, 0)] { expect(abs(AppleLog.linear(code) - light) < 0.002 * max(1, light), "log \(code): \(AppleLog.linear(code))") }
+    for light in stride(from: Float(-0.05), to: 12, by: 0.037) { expect(abs(AppleLog.linear(AppleLog.code(light)) - light) < 0.0005 * max(1, light), "there and back \(light)") }
+    for wide in [false, true] {
+        let m = AppleLog.toProPhoto(wide: wide), white = m * SIMD3<Float>(1, 1, 1)
+        expect(abs(white.x - 1) < 0.002 && abs(white.y - 1) < 0.002 && abs(white.z - 1) < 0.002, "white stays white: \(white)")
+        // Down to Y: every primary's share of the light is what its colour space says.
+        let y = SIMD3<Float>(0.28804, 0.71188, 0.00009), shares = SIMD3((m.columns.0 * y).sum(), (m.columns.1 * y).sum(), (m.columns.2 * y).sum())
+        if !wide { expect(abs(shares.x - 0.279) < 0.01 && abs(shares.y - 0.675) < 0.01, "Rec. 2020's luminances (D50): \(shares)") }
+    }
+    expect(AppleLog.videoLevel.count == 1024 && zip(AppleLog.videoLevel, AppleLog.videoLevel.dropFirst()).allSatisfy(<=), "levels rise")
+    let grey = Int(AppleLog.videoLevel[Int(64 + 876 * 0.488272)])
+    expect(abs(ViewfinderCalibration.sceneLog2ByLuma[grey] - log2(0.18)) < 0.1, "grey as grey: \(grey)")
+
+    // The exposure noted while recording.
+    var c = FilmClip(file: "a.mov", look: .standard, negative: "log", codec: "hevc", space: "709", size: "4k", fps: 30)
+    expect(c.ev(at: 1) == 0, "nothing noted")
+    c.note(0.5, at: 0); c.note(0.5, at: 1); c.note(0.505, at: 2)
+    expect(c.exposures.count == 1 && c.ev(at: 9) == 0.5, "held")
+    c.note(1.5, at: 10)
+    expect(c.ev(at: 5) == 0.5 && c.ev(at: 9.9) == 0.5 && c.ev(at: 10) == 1.5 && abs(c.ev(at: 9.975) - 1) < 1e-6 && c.ev(at: 20) == 1.5, "held, then moved: \(c.exposures)")
+    var slide = c; slide.exposures = []
+    for i in 0...30 { slide.note(Double(i) / 30, at: Double(i) / 30) }
+    expect((0...30).allSatisfy { abs(slide.ev(at: Double($0) / 30) - Double($0) / 30) < 1e-9 }, "followed")
+    expect(FilmClip.pieces(frames: 1) == 1 && FilmClip.pieces(frames: 60) == 1 && FilmClip.pieces(frames: 61) == 2, "pieces")
+    let back = try? JSONDecoder().decode(FilmClip.self, from: JSONEncoder().encode(c))
+    expect(back == c, "kept")
+    c.look.params[FilmParam.exposureCompensation.key] = 1; c.look.exposureMethod = "protect_highlights"; c.look.filmBorderEnabled = true; c.look.autoPlacement = true
+    let d = c.delta(at: 20, filmName: "f", aspect: 16.0 / 9)
+    func same(_ k: String, _ v: ParamValue) -> Bool { "\(d[k].map { "\($0)" } ?? "")" == "\(v)" }
+    expect(same("exposure_compensation_ev", .number(2.5)) && same("auto_exposure", .bool(false)) && same("overscan_active", .bool(false)) && same("date_imprint_active", .bool(false)), "the frame's own exposure, no meter, no edge")
+
+    // The choices, and what a lens lacks.
+    typealias V = VideoSettings
+    let all = V.Offer(rates4K: [24, 25, 30, 60], rates1080: [30, 60], spaces: V.Space.allCases, proRes: true)
+    var v = V(); v.film = true
+    expect(v.take == .later && v.captured == .log && v.file.codec == .hevc && v.file.space == .log && v.printSpace == .rec709, "on film: a log original")
+    expect(v.fitted(to: all) == v, "nothing to change")
+    v.codec = .hq; v.space = .hlg; v.negativeCodec = .lt; v.negativeSpace = .log2
+    expect(v.fitted(to: all) == v && v.file.codec == .lt && v.printSpace == .rec709, "ProRes in, ProRes out")
+    let plain = V.Offer(rates4K: [30], rates1080: [30], spaces: [.rec709, .p3], proRes: false), poor = v.fitted(to: plain)
+    expect(poor.take == .live && poor.codec == .hevc && poor.space == .rec709 && poor.captured == .rec709, "no log: at once")
+    v.film = false
+    expect(v.take == .plain && v.captured == .hlg && v.file.space == .hlg, "the camera's own")
+    v.codec = .h264
+    expect(v.fitted(to: all).codec == .hevc && v.file.codec == .hevc, "no HLG in H.264")
+    v.space = .p3; v.fps = 25; v.size = .hd
+    expect(v.fitted(to: all).codec == .h264 && v.fitted(to: all).fps == 30, "a rate it lacks")
+    expect(v.fitted(to: V.Offer()) == { var x = v; x.space = .rec709; x.later = false; x.negativeCodec = .hevc; return x }(), "before the lens is known")
+    let store = UserDefaults(suiteName: "spektra-core-logic")!
+    store.removePersistentDomain(forName: "spektra-core-logic")
+    expect(V.saved(store) == V(), "defaults")
+    store.set("1080", forKey: V.sizeKey); store.set("h264", forKey: V.codecKey); store.set(60, forKey: V.fpsKey)        // as 2.2.5 left them
+    expect(V.saved(store).size == .hd && V.saved(store).codec == .h264 && V.saved(store).fps == 60 && V.saved(store).later, "older choices kept")
+    v.film = false; v.save(store)
+    expect(V.saved(store) == v, "kept")
+    store.removePersistentDomain(forName: "spektra-core-logic")
+}
+videoTests()
+// MARK: Sony's files (stars given in the camera, the distortion its RAWs carry)
+func sonyTests() {
+    func stars(_ text: String) -> Int { CameraStars.read(Data(("II*\u{0}…" + text).utf8)) }
+    expect(stars("<xmp:Rating>4</xmp:Rating>") == 4, "stars as a camera writes them")
+    expect(stars("xmp:Rating=\"3\" xmp:Label") == 3, "stars as Lightroom writes them")
+    expect(stars("<xmp:Rating>-1</xmp:Rating>") == 0, "rejected is no star")
+    expect(stars("xmp:RatingPercent=\"75\" xmp:Rating='2'") == 2, "another tag that begins the same")
+    expect(stars("") == 0 && stars("xmp:Rating") == 0 && stars("xmp:Rating=") == 0 && CameraStars.read(Data()) == 0, "nothing, or cut off")
+    expect(CameraStars.read(Data("xx<xmp:Rating>5<".utf8).dropFirst(2)) == 5, "a slice of a file")
+
+    /// A little-endian TIFF: maker, one sub-directory with the list.
+    func file(maker: String, _ list: [Int16]) -> Data {
+        var d = Data([0x49, 0x49, 0x2A, 0, 8, 0, 0, 0])
+        func u16(_ v: Int) { d.append(contentsOf: [UInt8(v & 255), UInt8(v >> 8 & 255)]) }
+        func u32(_ v: Int) { u16(v & 0xFFFF); u16(v >> 16) }
+        u16(2); u16(0x010F); u16(2); u32(5); u32(38); u16(0x014A); u16(4); u32(1); u32(44); u32(0)          // 8 … 38
+        d.append(contentsOf: Array(maker.utf8.prefix(5))); d.append(0)                                       // 38 … 44
+        u16(1); u16(0x7037); u16(8); u32(list.count); u32(62); u32(0)                                        // 44 … 62
+        for v in list { u16(Int(UInt16(bitPattern: v))) }
+        return d
+    }
+    let pincushion: [Int16] = [16, 5, 2, 2, 5, 11, 20, 32, 49, 68, 95, 128, 167, 216, 273, 340, 417]       // FE 16-35 GM at 32 mm
+    let barrel: [Int16] = [16] + (1...16).map { Int16(-8 * $0 * $0) }
+    guard let steps = SonyLens.distortion(in: file(maker: "SONY\0", pincushion)) else { return expect(false, "Sony's list is read") }
+    expect(steps.count == 16 && abs(steps[15] - (1 + 417.0 / 16384)) < 1e-12, "Sony's list is read")
+    expect(SonyLens.distortion(in: file(maker: "NIKON", pincushion)) == nil, "no other maker's")
+    expect(SonyLens.distortion(in: file(maker: "SONY\0", [16] + [Int16](repeating: 0, count: 16))) == nil, "a lens that needs nothing")
+    let whole = file(maker: "SONY\0", pincushion)
+    for n in 0..<whole.count { expect(SonyLens.distortion(in: whole.prefix(n)) == nil, "cut off at \(n)") }
+    // No point of the frame's edge asks for one outside the file, and somewhere it comes right up to it.
+    for list in [pincushion, barrel] {
+        let steps = SonyLens.distortion(in: file(maker: "SONY\0", list))!, corner = hypot(3.0, 2), scale = SonyLens.enlargement(steps, side: 2 / corner)
+        let reach = stride(from: 2 / corner, through: 1, by: 0.001).map { SonyLens.at($0 / scale, steps) / scale }.max()!
+        expect(reach < 1.0002 && reach > 0.999, "the edges are filled, no more than needed (\(reach))")
+    }
+}
+sonyTests()
+
+// 拍摄地点: what a place becomes in the file.
+func placeTests() {
+    let noon = Date(timeIntervalSince1970: 1_798_804_805)       // 2027-01-01 12:00:05 UTC
+    func gps(_ lat: Double, _ lon: Double, _ alt: Double, _ vertical: Double = 5) -> [String: Any] {
+        CLLocation(coordinate: .init(latitude: lat, longitude: lon), altitude: alt, horizontalAccuracy: 8, verticalAccuracy: vertical, timestamp: noon).gps
+    }
+    let coventry = gps(52.38, -1.56, 90), sydney = gps(-33.86, 151.21, -3)
+    expect(coventry["Latitude"] as? Double == 52.38 && coventry["LatitudeRef"] as? String == "N", "north")
+    expect(coventry["Longitude"] as? Double == 1.56 && coventry["LongitudeRef"] as? String == "W", "west has no sign")
+    expect(sydney["Latitude"] as? Double == 33.86 && sydney["LatitudeRef"] as? String == "S" && sydney["LongitudeRef"] as? String == "E", "south and east")
+    expect(sydney["Altitude"] as? Double == 3 && sydney["AltitudeRef"] as? Int == 1, "under the sea")
+    expect(gps(1, 1, 50, -1)["Altitude"] == nil, "no height where none is known")
+    expect(coventry["DateStamp"] as? String == "2027:01:01" && coventry["TimeStamp"] as? String == "12:00:05", "the time in UTC")
+}
+placeTests()
+
+// The films' few words: every film the pickers list has its own, none that they hold back.
+func characterTests() {
+    let assets = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../../engine/build/assets").standardizedFileURL
+    let catalog = StockCatalog.load(resources: assets), all = catalog.films + catalog.slides
+    guard !all.isEmpty else { return print("  (no engine/build/assets: the films' words not checked)") }
+    let shown = all.filter { !StockCatalog.heldBack.contains($0.id) }
+    expect(shown.allSatisfy { $0.character != nil }, "no words for \(shown.filter { $0.character == nil }.map(\.id))")
+    expect(Set(shown.compactMap(\.character)).count == shown.count, "two films with the same words")
+    expect(all.allSatisfy { !StockCatalog.heldBack.contains($0.id) || $0.character == nil }, "words for a film held back")
+    expect(shown.allSatisfy { ($0.character ?? "").count <= 11 }, "too long for the strip")
+    expect(catalog.papers.count == 9 && Set(catalog.papers.compactMap(\.character)).count == 9, "every paper its own words")
+    expect(catalog.papers.allSatisfy { ($0.character ?? "").count <= 8 }, "too long for a tile beside 推荐")
+}
+characterTests()
+// 发给别人 / 上网 leaves the place out; only the person's own word keeps it out under another preset.
+func presetTests() {
+    let all = Dictionary(uniqueKeysWithValues: ExportPreset.all.map { ($0.id, $0) })
+    guard let daily = all["daily"], let share = all["share"] else { return expect(false, "the presets are there") }
+    var o = ExportOptions()
+    expect(daily.matches(o), "a new install is on 日常")
+    share.apply(to: &o)
+    expect(o.keepLocation == false && o.keepMetadata && share.matches(o), "shared without the place")
+    share.apply(to: &o)
+    daily.apply(to: &o)
+    expect(o.keepLocation == nil && daily.matches(o), "the place is back for one's own")
+    o.keepLocation = false
+    share.apply(to: &o)
+    daily.apply(to: &o)
+    expect(o.keepLocation == false, "switched off by hand it stays off")
+    o = ExportOptions(format: .jpeg, colorSpace: .sRGB)
+    expect(!share.matches(o), "the old settings still have the place: not ticked")
+    let old = try? JSONDecoder().decode(ExportOptions.self, from: Data(#"{"format":"jpeg","colorSpace":"sRGB","quality":0.9,"destination":"photos","keepMetadata":true}"#.utf8))
+    expect(old != nil && old?.placeHiddenByPreset == nil, "settings kept before read as they were")
+}
+presetTests()
 print(failures == 0 ? "core logic: \(checks) checks passed" : "core logic: \(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

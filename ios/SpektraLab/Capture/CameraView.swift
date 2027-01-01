@@ -13,6 +13,9 @@ struct CameraView: View {
     var close: (() -> Void)? = nil
     /// False while the page waits off screen (`MainTabs` keeps it built): camera stopped, shutter buttons not ours.
     var active = true
+    /// 一卷: the film camera to load, wind and rewind by hand.
+    var openRoll: () -> Void = {}
+    var rollOpen = false
     func leave() { if let close { close() } else { dismiss() } }
     @State var camera = CameraController.shared
     /// Held, not observed: the meter publishes 30 times a second, and redrawing the whole page that often
@@ -52,19 +55,30 @@ struct CameraView: View {
     @State var pending = 0
     @State var shot = 0
     @State var blink = false
+    /// 定时拍摄: seconds from the press to the shot (0 = at once; each visit starts there), and what is left of them now.
+    @State var delay = 0
+    @State var countdown: Int?
+    @State var countdownTask: Task<Void, Never>?
     /// 视频模式 (实验性功能; each visit starts on photos, as Camera), and when the recording under way started.
-    @AppStorage(Experimental.key) var experimental = false
+    @AppStorage(Experimental.videoKey) var experimental = Experimental.video
     @State var videoMode = false
     @State var recordingSince: Date?
     @State var choosingVideo = false
     @State var videoNote: String?
-    @AppStorage(VideoSettings.sizeKey) var videoSize = VideoSettings.Size.uhd.rawValue
-    @AppStorage(VideoSettings.fpsKey) var videoFPS = 30
-    @AppStorage(VideoSettings.stabilizationKey) var videoStabilization = VideoSettings.Stabilization.standard.rawValue
-    @AppStorage(VideoSettings.codecKey) var videoCodec = VideoSettings.Codec.hevc.rawValue
+    @State var videoChoice = VideoSettings.saved()
+    /// As this lens records it, with the roll that is loaded.
     var videoSettings: VideoSettings {
-        VideoSettings(size: videoSize, fps: videoFPS, stabilization: videoStabilization, codec: videoCodec)
+        var v = videoChoice
+        v.film = filmLook && !noFilm
+        return v.fitted(to: status.video)
     }
+    /// The log curve the viewfinder's frames come in now (拍完再冲).
+    var finderLog: VideoSettings.Space? {
+        let v = videoSettings
+        return videoMode && v.take == .later ? v.captured : nil
+    }
+    /// The original being recorded.
+    @State var clip: UUID?
     static let recorder = FilmVideoRecorder()
     @State var last: UIImage?
     @State var status = CameraController.Status()
@@ -299,17 +313,15 @@ struct CameraView: View {
             if ready && !front { lens = nil; aim(focal) }      // RAW snaps to a lens; the others may zoom
         }
         // 视频模式: the lens's video format, the mic in, the picture whole in the box; and back.
-        .onChange(of: videoMode ? "\(videoSettings)" : "") { _, _ in
-            camera.setVideo(videoMode ? videoSettings : nil)
-            finder.fit = videoMode
-            let on = videoMode
+        .onChange(of: videoMode ? videoSettings : nil) { _, v in
+            camera.setVideo(v)
+            finder.fit = v != nil
+        }
+        .onChange(of: videoMode) { _, on in
+            stopCountdown()
             Task { await camera.setMicrophone(on) }
         }
-        // A rate this lens (or size) lacks: the nearest it has.
-        .onChange(of: "\(status.rates4K)|\(status.rates1080)|\(videoSize)") { _, _ in
-            let rates = videoSettings.size == .uhd ? status.rates4K : status.rates1080
-            if !rates.isEmpty, !rates.contains(videoFPS) { videoFPS = rates.contains(30) ? 30 : rates.last! }
-        }
+        .onChange(of: videoChoice) { videoChoice.save() }
         .onChange(of: experimental) { _, on in
             guard !on else { return }
             if recordingSince != nil { stopVideo() }
@@ -318,6 +330,7 @@ struct CameraView: View {
         // iOS stops the camera and the encoder of an app that is left: ended here, or the whole recording was lost.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             if recordingSince != nil { stopVideo() }
+            stopCountdown()
         }
         .onGeometryChange(for: Bool.self) { $0.size.width < 420 } action: { narrow = $0 }   // 17 Pro 402, 14 Pro 393, SE 375; Pro Max 440
         .frame(maxWidth: LabLayout.isWide(windowSize.width) ? .infinity : nil)
@@ -326,10 +339,11 @@ struct CameraView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // a camera's controls sit in fixed rows around the viewfinder
         // Not while waiting off screen; not on the folded Duo either: its status bar has a strip of its own, the clock
         // over the settings column (a tap up there is the system's: Control Center).
-        .statusBarHidden(active)      // as Camera: the picture, not the clock (the folded Duo's strip too)
+        .statusBarHidden(active || rollOpen)      // as Camera: the picture, not the clock (the folded Duo's strip too)
         // Built once and kept (`MainTabs`): the camera runs only while the page is up.
         .task(id: active) {
             guard active else {
+                stopCountdown(); delay = 0
                 if recordingSince != nil { stopVideo() }
                 videoMode = false
                 camera.stop(); level.stop(); irisOpen = false; return
@@ -374,6 +388,13 @@ struct CameraView: View {
             if let main = camera.lenses.first(where: { $0.id == lens }) { camera.use(main.device, zoom: 1) }
             focal = Double(camera.lenses.first { $0.id == lens }?.millimetres ?? 24)
             level.start()
+            #if DEBUG
+            if DebugHooks.timer > 0 { delay = DebugHooks.timer }
+            if DebugHooks.papers { shelfOpen = true }
+            Task { await DebugHooks.burst(model, flip: { front = true; if let f = camera.frontLens { camera.use(f.device) } }, press: pressShutter) }
+            Task { await DebugHooks.videoModes() }
+            Task { await DebugHooks.film(model, video: { videoMode = $0 }, start: startVideo, stop: stopVideo, close: leave) }
+            #endif
             while !Task.isCancelled {
                 let next = await camera.status()
                 if next != status { status = next }
@@ -414,12 +435,13 @@ struct CameraView: View {
             // changed (`rollPaper`), so clearing it now moves nothing on the page.
             if paperPick != nil { paperPick = nil }
         }
-        .task(id: filmLook ? "\(roll)|\(rollPaper ?? "")" : "") {      // a new paper is a new look
+        .task(id: filmLook ? "\(roll)|\(rollPaper ?? "")|\(finderLog?.rawValue ?? "")" : "") {      // a new paper is a new look
             guard filmLook, !noFilm else { finder.setCube(nil, size: 0); baking = false; return }
             baking = true
-            let cube = await model.viewfinderLUT(roll: roll, paper: rollPaper)
+            let log = finderLog
+            let cube = await model.viewfinderLUT(roll: roll, paper: rollPaper, log: log)
             guard !Task.isCancelled else { return }      // another roll since: a slow old one must not cover the new one's look
-            finder.setCube(cube, size: ViewModel.viewfinderLUTSize)
+            finder.setCube(cube, size: ViewModel.viewfinderLUTSize, log: log != nil)
             baking = false
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: shot) { _, _ in haptics }
@@ -445,6 +467,9 @@ struct CameraView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .environment(\.labBare, true)      // as Camera's top row: icons and words on the black, no glass round them
+        // One piece as the page rises: the ISO and the format's size, first known on the way, stood waiting at the top.
+        // (Not the whole page: the finder's controls would report their place, and redraw the page, every frame.)
+        .geometryGroup()
     }
 
     /// Shutter, ISO and bias over a faint histogram: the camera's LCD.
@@ -478,6 +503,14 @@ struct CameraView: View {
 
     var moreMenu: some View {
         Menu {
+            if !videoMode {
+                Picker(selection: $delay) {
+                    Text(String(localized: "关")).tag(0)
+                    ForEach([3, 10], id: \.self) { Text(String(localized: "\($0) 秒")).tag($0) }
+                } label: { Label(String(localized: "定时拍摄"), systemImage: "timer") }
+                .pickerStyle(.menu)
+                Divider()
+            }
             Toggle(String(localized: "同时存入“照片”"), isOn: $toPhotos)
             Divider()
             Picker(String(localized: "镜头显示"), selection: $lensLabel) {
@@ -536,8 +569,7 @@ struct CameraView: View {
         .disabled(recordingSince != nil)
         .anchoredPanel(isPresented: $choosingVideo, anchored: LabLayout.isWide(windowSize.width),
                        arrowEdge: LabLayout.isWide(windowSize.width) ? .leading : .top) {
-            VideoSheet(size: $videoSize, fps: $videoFPS, stabilization: $videoStabilization, codec: $videoCodec,
-                       rates4K: status.rates4K, rates1080: status.rates1080, film: filmLook && !noFilm)
+            VideoSheet(choice: $videoChoice, now: videoSettings, offer: status.video)
                 .statusBarHidden(true)
         }
         .anchoredPanel(isPresented: $choosingFormat, anchored: LabLayout.isWide(windowSize.width),

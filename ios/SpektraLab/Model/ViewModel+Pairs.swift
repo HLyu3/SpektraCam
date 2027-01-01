@@ -147,6 +147,7 @@ extension ViewModel {
                     library[i].pixelHeight = library[index].pixelHeight
                     library[i].sourceAspect = library[index].sourceAspect
                     library[i].cameraEV = down
+                    if library[i].exportedLook != nil { library[i].exportedLook = "" }     // no look's key: its print is of the old picture
                     for url in [previewFrameURL(for: library[i].id), largeDevelopURL(for: library[i].id)] {
                         try? FileManager.default.removeItem(at: url)
                     }
@@ -233,6 +234,7 @@ extension ViewModel {
                     library[i].pixelHeight = library[index].pixelHeight
                     library[i].sourceAspect = library[index].sourceAspect
                     library[i].cameraEV = down
+                    if library[i].exportedLook != nil { library[i].exportedLook = "" }     // no look's key: its print is of the old picture
                     for url in [previewFrameURL(for: library[i].id), largeDevelopURL(for: library[i].id)] {
                         try? FileManager.default.removeItem(at: url)
                     }

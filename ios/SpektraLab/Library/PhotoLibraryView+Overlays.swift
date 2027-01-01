@@ -71,6 +71,7 @@ extension PhotoLibraryView {
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(Color.labCream.opacity(0.5))
                 .padding(.top, 14)
+            if !model.capture.recorded.isEmpty { clipsChip.padding(.top, 18) }
             if !model.trash.isEmpty {
                 Button { showingTrash = true } label: {
                     Label(String(localized: "最近删除 \(model.trash.count)"), systemImage: "trash")

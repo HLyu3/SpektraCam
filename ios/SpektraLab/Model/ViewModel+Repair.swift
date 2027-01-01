@@ -11,7 +11,7 @@ extension ViewModel {
     /// Why nothing can be repaired on this photo now, or nil.
     var repairRefusal: String? {
         if recipe.noFilm == true { return String(localized: "无胶片时不能用：先选一款胶片。") }
-        if filmBorderEnabled { return String(localized: "开着片边时不能用：先关掉片边，修好后再打开。") }
+        if edgeInTheWay { return String(localized: "修复要在没有片边的画面上做。离开修复时，片边会自动回来。") }
         if originalData == nil { return String(localized: "照片还在载入。") }
         return nil
     }

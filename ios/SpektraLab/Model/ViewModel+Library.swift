@@ -91,8 +91,9 @@ extension ViewModel {
     /// exposure from the file's header.
     func stamp(of photo: LibraryPhoto, data: Data) async -> PhotoStamp {
         let second = photo.pair.flatMap { pair in (library + trash.map(\.photo)).first { $0.id == pair.right } }
+        let type = photo.typeIdentifier.flatMap(UTType.init)
         return PhotoStamp(day: photo.takenAt, secondDay: second?.takenAt,
-                          data: await Task.detached(priority: .userInitiated) { Self.captureInfo(data).line }.value)
+                          data: await Task.detached(priority: .userInitiated) { Self.captureInfo(data, type: type).line }.value)
     }
 
     /// A failure as the page says it. The engine's and the decoders' own words, English, go to the log and 诊断信息.
@@ -155,13 +156,13 @@ extension ViewModel {
         // Without library access (or without an identifier) it is copied as before.
         let canLink = await PhotoAssets.authorize()
         libraryBusy = String(localized: "正在导入 0/\(items.count)")
-        var imported = 0
+        var imported = 0, skipped = 0
         var failures: [String] = []
         for (index, item) in items.enumerated() {
             libraryBusy = String(localized: "正在导入 \(index + 1)/\(items.count)")
             if canLink, let id = item.itemIdentifier, PhotoAssets.asset(id) != nil {
-                if await linkAsset(id) != nil { imported += 1 }
-                continue
+                if library.contains(where: { $0.assetID == id }) { skipped += 1; continue }
+                if await linkAsset(id) != nil { imported += 1; continue }
             }
             do {
                 let data = try await Self.loadData(from: item)
@@ -178,7 +179,7 @@ extension ViewModel {
             }
             await Task.yield()
         }
-        await finishImport(imported, failures: failures)
+        await finishImport(imported, skipped: skipped, failures: failures)
     }
 
     /// The new photos' pictures, then how it went.
@@ -239,7 +240,8 @@ extension ViewModel {
             let accessed = url.startAccessingSecurityScopedResource()
             defer { if accessed { url.stopAccessingSecurityScopedResource() } }
             do {
-                let data = try Data(contentsOf: url, options: [.mappedIfSafe])
+                // Off the main thread: a file on a card is read here, not mapped.
+                let data = try await Task.detached(priority: .userInitiated) { try Data(contentsOf: url, options: [.mappedIfSafe]) }.value
                 guard !data.isEmpty else { throw DecodeError.unreadable(String(localized: "文件为空")) }
                 let hint = RAWTypes.hint(forExtension: url.pathExtension)
                 try await addPhoto(data: data,
@@ -280,65 +282,32 @@ extension ViewModel {
 
     /// Put the bytes on disk, make the wall's thumbnail, and append the photo.
     @discardableResult
-    func addPhoto(data: Data, name: String, typeHint: UTType?, importedFrom: String? = nil) async throws -> UUID {
-        let root = libraryRoot
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    func addPhoto(data: Data, name: String, typeHint: UTType?, importedFrom: String? = nil, frame: Int? = nil, file: URL? = nil) async throws -> UUID {
+        try FileManager.default.createDirectory(at: libraryRoot, withIntermediateDirectories: true)
         let id = UUID()
-        let ext = typeHint?.preferredFilenameExtension ?? "img"
-        let fileName = "\(id.uuidString).\(ext)"
-        let originalURL = root.appendingPathComponent(fileName)
-        try data.write(to: originalURL, options: .atomic)
-        var kept = false
-        defer { if !kept { try? FileManager.default.removeItem(at: originalURL) } }     // refused below: not left behind
-
-        let made = LibraryThumbnail.from(data: data)
-        NSLog("SpektraLab import: ImageIO thumbnail %@", made == nil ? "none" : "ok")
-        let thumbnail = made ?? LibraryThumbnail.placeholder
-        var size = ExportWriter.pixelSize(of: data)
-        var aspect = Double(thumbnail.size.width / max(thumbnail.size.height, 1))
-        // A RAW ImageIO cannot read (LibRaw's formats): its shape from LibRaw, its thumbnail developed afterwards.
-        // So are the poor ones ImageIO makes of some RAWs (`isPoor`).
-        // A picture ImageIO cannot read at all (a damaged JPEG, a file that only looks like one): nothing else reads it
-        // either, so it is refused rather than kept as a grey tile that never opens. RAWs are tried by LibRaw below.
-        if made == nil, typeHint?.conforms(to: .rawImage) != true {
-            throw DecodeError.unreadable(String(localized: "无法读取"))
-        }
-        let needsDevelopedThumbnail = LibraryThumbnail.isPoor(made) && typeHint?.conforms(to: .rawImage) == true
-        if needsDevelopedThumbnail {
-            // Nothing here reads it either: refuse it rather than keep a photo that never opens.
-            let frame: DecodedFrame
-            do {
-                frame = try await Task.detached(priority: .userInitiated, operation: {
-                    try ImageDecoder.decode(data: data, maxLongEdge: 1200, typeHint: typeHint)
-                }).value
-            } catch {
-                NSLog("SpektraLab import: refused %@ — %@", name, error.localizedDescription)
-                throw error
-            }
-            size = size ?? (frame.width, frame.height)
-            aspect = Double(frame.width) / Double(max(frame.height, 1))
-        }
-        let shown = try LibraryThumbnail.saveJPEG(thumbnail, to: thumbnailURL(for: id))
+        let fileName = "\(id.uuidString).\(typeHint?.preferredFilenameExtension ?? "img")"
+        let original = libraryRoot.appendingPathComponent(fileName)
+        let taken = try await Intake.shared.take(data, from: file, typeHint: typeHint, original: original, thumbnail: thumbnailURL(for: id))
 
         let photo = LibraryPhoto(id: id,
                                  name: name,
                                  fileName: fileName,
                                  typeIdentifier: typeHint?.identifier,
-                                 pixelWidth: size?.width ?? Int(thumbnail.size.width),
-                                 pixelHeight: size?.height ?? Int(thumbnail.size.height),
-                                 sourceAspect: aspect,
+                                 pixelWidth: taken.width,
+                                 pixelHeight: taken.height,
+                                 sourceAspect: taken.aspect,
                                  createdAt: Date(),
                                  recipe: newPhotoRecipe,
-                                 frameNumber: CameraBody.takeFrame(),
-                                 capturedAt: Self.exifDate(originalURL),
+                                 rating: taken.stars,
+                                 frameNumber: frame ?? CameraBody.takeFrame(),
+                                 capturedAt: taken.capturedAt,
                                  importedFrom: importedFrom,
                                  isEdited: false,
-                                 thumbnail: shown)
+                                 thumbnail: taken.thumbnail)
         library.insert(photo, at: 0)
-        kept = true
         saveLibraryManifest()
         // 设置 › 新照片 may give it a film: the file's own thumbnail is not that.
-        if photo.recipe.noFilm != true { queueDevelop(id) } else if needsDevelopedThumbnail { thumbnailsToDevelop.append(id) }
+        if photo.recipe.noFilm != true { queueDevelop(id) } else if taken.isPoor { thumbnailsToDevelop.append(id) }
         return id
     }
 
@@ -412,7 +381,9 @@ extension ViewModel {
     /// negative, so leaving them out here would make the preview and export
     /// disagree with the controls.
     func currentEngineDelta() -> [String: ParamValue] {
-        var delta = currentRecipe.engineDelta(filmName: currentFilmName,
+        var look = currentRecipe
+        look.filmBorderEnabled = filmBorderEnabled
+        var delta = look.engineDelta(filmName: currentFilmName,
                                   frameNumber: editingPhoto?.frameNumber ?? 12,
                                   imageAspect: naturalAspect,
                                   pair: editingIsPair,
@@ -435,4 +406,58 @@ extension ViewModel {
         return delta
     }
 
+}
+
+/// A new photo's file work: its original written, its thumbnail made, its size and date read. Off the main thread (each 0.3–0.9 s
+/// for a 48 MP file: the page stood still through an import, the viewfinder after a shot) and one photo after another, so
+/// shots in quick succession keep their order.
+private actor Intake {
+    static let shared = Intake()
+
+    struct Taken {
+        var width: Int, height: Int
+        var aspect: Double
+        var thumbnail: UIImage
+        /// The thumbnail is none, or no picture of the photograph (`LibraryThumbnail.isPoor`): it is developed afterwards.
+        var isPoor: Bool
+        var capturedAt: Date?
+        /// Given in the camera.
+        var stars: Int
+    }
+
+    /// `from`: the file the data was read from, where it stays as well (a roll's negative): cloned, it takes no room twice.
+    func take(_ data: Data, from file: URL?, typeHint: UTType?, original: URL, thumbnail url: URL) throws -> Taken {
+        if let file { try FileManager.default.copyItem(at: file, to: original) } else { try data.write(to: original, options: .atomic) }
+        do { return try read(data, typeHint: typeHint, original: original, thumbnail: url) } catch {
+            try? FileManager.default.removeItem(at: original)       // refused: not left behind
+            NSLog("SpektraLab import: refused %@ — %@", original.lastPathComponent, error.localizedDescription)
+            throw error
+        }
+    }
+
+    private func read(_ data: Data, typeHint: UTType?, original: URL, thumbnail url: URL) throws -> Taken {
+        let isRAW = typeHint?.conforms(to: .rawImage) == true
+        var made = LibraryThumbnail.from(data: data)
+        if isRAW, LibraryThumbnail.isPoor(made), let own = ImageDecoder.ownPreview(of: data, type: typeHint, maxPixel: LibraryThumbnail.maxPixel) {
+            made = UIImage(cgImage: own)
+        }
+        NSLog("SpektraLab import: ImageIO thumbnail %@", made == nil ? "none" : "ok")
+        // A picture ImageIO cannot read at all (a damaged JPEG, a file that only looks like one): nothing else reads it
+        // either, so it is refused rather than kept as a grey tile that never opens. RAWs are tried by LibRaw below.
+        if made == nil, !isRAW { throw DecodeError.unreadable(String(localized: "无法读取")) }
+        let thumbnail = made ?? LibraryThumbnail.placeholder
+        var size = ExportWriter.pixelSize(of: data)
+        var aspect = Double(thumbnail.size.width / max(thumbnail.size.height, 1))
+        // A RAW ImageIO cannot read (LibRaw's formats), or makes a poor picture of: its shape from the decoder. When that
+        // does not read it either, it is refused.
+        let isPoor = isRAW && LibraryThumbnail.isPoor(made)
+        if isPoor {
+            let frame = try ImageDecoder.decode(data: data, maxLongEdge: 1200, typeHint: typeHint)
+            size = size ?? (frame.width, frame.height)
+            aspect = Double(frame.width) / Double(max(frame.height, 1))
+        }
+        return Taken(width: size?.width ?? Int(thumbnail.size.width), height: size?.height ?? Int(thumbnail.size.height),
+                     aspect: aspect, thumbnail: try LibraryThumbnail.saveJPEG(thumbnail, to: url), isPoor: isPoor,
+                     capturedAt: ViewModel.exifDate(original), stars: CameraStars.read(data))
+    }
 }

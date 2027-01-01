@@ -63,17 +63,18 @@ extension ViewModel {
         guard !exporting, let id = editingPhotoID else { return }
         var file = editHistory(for: id)
         guard file.steps.indices.contains(index) else { return }
+        let step = file.steps[index]
         settleTask?.cancel()
         settle()
-        file = editHistory(for: id)          // settle may have kept a step
-        let step = file.steps[index]
+        file = editHistory(for: id)          // settle may have kept a step, and dropped the greyed ones (this one too)
+        guard let place = file.steps.firstIndex(of: step) else { return }
         let target = EditSnapshot(recipe: step.recipe, crop: step.crop)
         if target != editSnapshot {
             undoStack.append(editSnapshot)
             redoStack = []
             restore(target)
         }
-        file.current = index == file.steps.count - 1 ? nil : index
+        file.current = place == file.steps.count - 1 ? nil : place
         saveHistory(file, for: id)
     }
 

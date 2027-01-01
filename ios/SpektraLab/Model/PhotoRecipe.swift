@@ -306,7 +306,10 @@ enum CameraBody {
 
     static func changeBody() { number = Int.random(in: 1...999) }
 
-    static var nextFrame: Int { UserDefaults.standard.object(forKey: frameKey) as? Int ?? 1 }
+    static var nextFrame: Int {
+        get { UserDefaults.standard.object(forKey: frameKey) as? Int ?? 1 }
+        set { UserDefaults.standard.set(newValue, forKey: frameKey) }
+    }
 
     /// The frame the next photo takes; the roll winds on, 36 to a roll.
     static func takeFrame() -> Int {

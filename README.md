@@ -6,9 +6,9 @@
 
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
 
-<p align="center"><b>当前版本：</b>2.2.5（Build 25） · <b>系统要求：</b>iOS 18+</p>
+<p align="center"><b>当前版本：</b>2.2.6（Build 26） · <b>系统要求：</b>iOS 18+</p>
 
-<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/%E5%BC%95%E6%93%8E-SpektraLab%202.5.0-8e44ad?style=flat-square" alt="引擎 SpektraLab 2.5.0"> <img src="https://img.shields.io/badge/Version-2.2.5-555555?style=flat-square" alt="Version 2.2.5"> <img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0-2e7d32?style=flat-square" alt="许可 GPL-3.0"></p>
+<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/%E5%BC%95%E6%93%8E-SpektraLab%202.5.1-8e44ad?style=flat-square" alt="引擎 SpektraLab 2.5.1"> <img src="https://img.shields.io/badge/Version-2.2.6-555555?style=flat-square" alt="Version 2.2.6"> <img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0-2e7d32?style=flat-square" alt="许可 GPL-3.0"></p>
 
 <p align="center"><a href="../../releases/latest">下载最新版</a> · <a href="#支持的设备">支持的设备</a> · <a href="#安装步骤">安装教程</a> · <a href="#5-添加-spektra-cam-软件源">软件源</a> · <a href="#从源码编译">从源码编译</a></p>
 
@@ -17,10 +17,10 @@
 
 ## 当前进展
 
-- 当前版本 **2.2.5（Build 25）**，以 GitHub Release 中的未签名 IPA 分发，用 SideStore 等自签方式安装；也可以添加[软件源](#5-添加-spektra-cam-软件源)，以后在 SideStore 里直接更新。
+- 当前版本 **2.2.6（Build 26）**，以 GitHub Release 中的未签名 IPA 分发，用 SideStore 等自签方式安装；也可以添加[软件源](#5-添加-spektra-cam-软件源)，以后在 SideStore 里直接更新。
 - 每个版本更新了什么，见 [更新记录](CHANGELOG.md)。
-- 胶片引擎是上游 SpektraLab **2.5.0**（取自正式版发布前几天的提交 `364c505`，胶片计算和正式版相同）。2.4.3 时逐张对比过，同一张 RAW 在 Mac 版和 Spektra Cam 里冲出来的颜色一致；2.5.0 还没有重新逐张对比。
-- 已完成：相机、按光路排的暗房编辑、29 款胶片与 7 种相纸、片边与日期、局部调整、修复、HDR、图库与星级、观片台、配方库、批量导出，中英双语界面。每一项见[主要功能](#主要功能)。
+- 胶片引擎是上游 SpektraLab **2.5.1**（正式版，提交 `a65c0ad`）。2.4.3 时逐张对比过，同一张 RAW 在 Mac 版和 Spektra Cam 里冲出来的颜色一致；2.5.1 还没有重新和 Mac 版逐张对比，只在 Mac 上和上一版引擎对比过：同样的照片用 41 款胶片、各种相纸和效果冲出来，看不出差别。
+- 已完成：相机、胶片相机与暗房、按光路排的暗房编辑、41 款胶片与 7 种相纸、片边与日期、局部调整、修复、HDR、图库与星级、观片台、配方库、批量导出，中英双语界面。每一项见[主要功能](#主要功能)。
 - 已在 iPhone 17 Pro Max（iOS 27）和 iPhone 14 Pro（iOS 26.5）上实测；其他机型能装，但镜头焦段、拍摄尺寸、导出大小和 HDR 亮度没有验证过。
 
 ## 界面预览
@@ -42,13 +42,19 @@
 - **格式**：ProRAW、单帧 RAW（不做多帧合成与降噪）、HEIF。
 - **取景器**：实时显示胶卷冲出来的颜色和曝光，也可以切回实景。
 - **焦段**：按手机实际的镜头列出，iPhone 17 Pro Max 上是 0.5× / 1× / 2× / 4× / 8×（13–200 mm）；每个焦段都能拖动或双指捏合，放大到它自己的 5 倍。
-- **手动控制**：快门、ISO、曝光补偿、色温；点按对焦、上下拖动调曝光、长按锁定；水平仪、网格、直方图；音量键和相机控制键当快门。
+- **手动控制**：快门、ISO、曝光补偿、色温；点按对焦、上下拖动调曝光、长按锁定；水平仪、网格、直方图；3 秒 / 10 秒定时拍摄；可以把拍摄地点写进照片（默认关闭）；音量键和相机控制键当快门。
 - **胶卷**：装一卷胶片、一个配方，或「无胶卷」（原始文件直接进「照片」）；相纸跟着胶卷走，你选过的推荐相纸会记住；拍完在后台冲洗，不挡操作。
 - **前置相机**：iPhone 17 的方形前置传感器，不转手机也能竖拍或横拍，0.6× 和 1× 两档，支持 ProRAW。
 
+### 胶片相机与暗房
+
+- **胶片相机**：一台三维的胶片相机，装胶卷、过片、对焦、倒片都用手指操作；光圈和快门自己按测光表调，没有自动曝光。一卷 12 / 24 / 36 张，拍下的不能当场删掉。
+- **冲胶卷、印照片**：在暗房里把胶卷装进显影罐、倒药水、翻转，再放大到相纸上显影；冲的时间会影响底片的浓淡。也可以送冲印店，一次全做完。
+- **胶卷架**：拍完先放着，想冲的时候再冲。印好的照片和其他照片一样放在底片页，可以继续编辑。
+
 ### 胶片与相纸
 
-- **29 款胶片，7 种相纸和 2 种电影拷贝片**（Kodak 2383 / 2393）：胶片有彩色负片、反转片、电影负片、黑白负片，按类型或品牌排列；黑白胶片配 Multigrade 相纸 00–5 号，反转片直接扫描。
+- **41 款胶片，7 种相纸和 2 种电影拷贝片**（Kodak 2383 / 2393）：胶片有彩色负片、反转片、电影负片、黑白负片，按类型或品牌排列，每款带一句特点说明；黑白胶片配 Multigrade 相纸 00–5 号，反转片直接扫描。
 - **胶片对比**：同一张照片用所有胶片各冲一遍，一页看完再选。
 - **片边**：印每款胶片真实的边字和齿孔，文字可以自己改；画幅从 135、120 到电影画幅（Super 8 / 16、35 mm、65 mm、IMAX）。
 - **日期后背**：印拍摄那天的日期，顺序、大小、亮度可调，也可以手写。
@@ -63,11 +69,11 @@
 - **后期**：光线、色彩、HSL、曲线、四个色轮的色彩平衡、通道混合；LUT（导入 .cube）和后期预设；水印（直接在照片上拖动、缩放、旋转）。
 - **局部调整**：渐变、径向、画笔、亮度范围，以及自动识别的主体、人物、天空；选区可以相加、相减、取交集；也可以作用在底片上，曝光前生效。
 - **HDR**：在 HDR 屏幕上亮过白色，导出附增益图。
-- **不怕改错**：全局撤销 / 重做，每张照片都有编辑历史，按住看原图；原图从不改动。
+- **不怕改错**：全局撤销 / 重做，每张照片都有编辑历史，也能一步全部还原，点一下或按住看原图；原图从不改动。
 
 ### 底片（图库）
 
-- **来源**：直接冲洗系统相册里的照片（不复制），或从文件、存储卡整个 DCIM 文件夹导入，也可以从「照片」分享过来；支持各家相机的 RAW。
+- **来源**：直接冲洗系统相册里的照片（不复制），或从文件、存储卡整个 DCIM 文件夹导入，也可以从「照片」分享过来；支持各家相机的 RAW，索尼 RAW 会按相机记录的镜头数据校正畸变。
 - **浏览**：像系统相册一样双指缩放（一排 1 / 3 / 5 / 15 张）；1–5 星、收藏、筛选与排序；两张并排对比；照片信息页。
 - **配方**：存成自己的配方库；复制粘贴时可以只选几项；批量套用；新照片默认用哪款胶片可以设；一张照片可以做多个虚拟副本，各调各的。
 - **半格双拼与多重曝光**：两张拼在同一条 135 胶片上，或按光线相加成一张；做好后都能再编辑。
@@ -86,7 +92,7 @@
 
 ### 实验性功能（默认关闭）
 
-- 在 设置 › 通用 打开：带胶片颜色的录像（4K / 1080p，没有颗粒），以及引擎新加的 92 款胶片。还没做完，可能不稳定。
+- 在 设置 › 通用 打开：带胶片颜色的录像（4K / 1080p，没有颗粒），以及另外 80 款胶片。还没做完，可能不稳定。
 
 ## 支持的设备
 
@@ -126,7 +132,7 @@ Spektra Cam 不是滤镜 App。每张照片都交给 SpektraLab 引擎（C++ / M
 | | Spektra Cam | SpektraLab（Mac） |
 |---|---|---|
 | 设备 | iPhone | Mac |
-| 冲洗引擎 | 同一个引擎（上游 2.5.0） | 原版 |
+| 冲洗引擎 | 同一个引擎（上游 2.5.1） | 原版 |
 | 拍摄 | 内置胶片相机，取景器实时显示胶片色彩 | 只冲洗已有照片 |
 | 观片台 | 有，带 EDR 背光和放大镜 | 有 |
 | 片边全尺寸导出 | 全尺寸（内存小的机型会自动缩小） | 全尺寸 |
@@ -242,13 +248,13 @@ https://raw.githubusercontent.com/HLyu3/SpektraCam/main/source.json
 3. 等待 SideStore 完成签名和安装。期间保持 SideStore 打开，不要断开 Wi-Fi 或 LocalDevVPN。
 4. 回到桌面确认 Spektra Cam 图标已经出现。
 
-**不想用软件源**：到 [Releases](../../releases/latest) 下载 `SpektraCam-2.2.5-unsigned.ipa`，先保存到 iPhone 的「文件」App，再在 SideStore 的 **My Apps** 里轻点 **＋** 从「文件」选择它。不要直接粘贴 IPA 的下载链接安装，部分 SideStore 版本会因此报 Bundle ID 不匹配。
+**不想用软件源**：到 [Releases](../../releases/latest) 下载 `SpektraCam-2.2.6-unsigned.ipa`，先保存到 iPhone 的「文件」App，再在 SideStore 的 **My Apps** 里轻点 **＋** 从「文件」选择它。不要直接粘贴 IPA 的下载链接安装，部分 SideStore 版本会因此报 Bundle ID 不匹配。
 
 ## 第一次打开
 
-- 允许访问相机和「照片」：拍照需要相机；保存成片、冲洗系统相册里的照片需要「照片」。只给了「部分照片」时，可以在 设置 › 相册权限 里随时改。麦克风只在打开「实验性功能」后录视频时才会问。
+- 允许访问相机和「照片」：拍照需要相机；保存成片、冲洗系统相册里的照片需要「照片」。只给了「部分照片」时，可以在 设置 › 相册权限 里随时改。麦克风只在打开「实验性功能」后录视频时才会问；定位只在你打开 设置 › 相机 › 记录拍摄地点 时才会问。
 - 第一次启动会准备引擎资源，几秒后就能用，不需要联网。
-- 底部中间的快门按钮打开相机，右上角的按钮进入观片台；点照片查看，「编辑」进暗房。
+- 底部中间的快门按钮打开相机，右上角 ⋯ 里有暗房、观片台和设置；点照片查看，「编辑」进暗房。
 - 语言跟着手机系统显示中文或英文；只想换这个 App 的语言，到「设置 › Spektra Cam › 首选语言」里选。
 
 ## 更新 Spektra Cam
@@ -288,9 +294,9 @@ https://raw.githubusercontent.com/HLyu3/SpektraCam/main/source.json
 git clone https://github.com/HLyu3/SpektraCam.git
 cd SpektraCam
 
-# 引擎：上游 SpektraLab 2.5.0（提交 364c505）
+# 引擎：上游 SpektraLab 2.5.1（提交 a65c0ad）
 git clone https://github.com/JamesQiu2005/SpektraLab.git /tmp/SpektraLab
-git -C /tmp/SpektraLab checkout 364c50520f19b800b1fb63c32e0355e41223d058
+git -C /tmp/SpektraLab checkout a65c0ad03e0f280d0e7fdf813c13107545ee3afc
 cp -R /tmp/SpektraLab/engine .
 python3 tools/apply-ios-patch.py engine      # 只能在刚取下的引擎上跑一次
 
@@ -311,7 +317,7 @@ open ios/SpektraLab.xcodeproj
 
 ## 隐私与许可证
 
-照片、配方、缩略图和冲洗缓存都保存在 iPhone 本地。Spektra Cam 不收集使用数据，不上传任何东西；只有当原图在 iCloud 里时，系统「照片」会替它下载原图。冲洗缓存可以在 设置 › 冲洗 里查看占用和清除。
+照片、配方、缩略图和冲洗缓存都保存在 iPhone 本地。Spektra Cam 不收集使用数据，不上传任何东西；记录拍摄地点默认关闭，打开后只在相机打开时定位，地点只写进照片文件，导出的成片也会带上；只有当原图在 iCloud 里时，系统「照片」会替它下载原图。冲洗缓存可以在 设置 › 冲洗 里查看占用和清除。
 
 Spektra Cam 站在这些开源项目上：
 

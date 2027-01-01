@@ -194,7 +194,7 @@ extension CameraView {
             Spacer(minLength: 0)
             flipButton
             shutterButton.padding(.vertical, 16)
-            modeSwitch(vertical: true).padding(.bottom, experimental ? 12 : 0)
+            modeSwitch(vertical: true).padding(.bottom, 12)
             shelfHandle(compact: true)
             Spacer(minLength: 0)
             lastShotButton
@@ -270,16 +270,17 @@ extension CameraView {
     var controlRows: some View {
         // Sizes and spacing measured against Camera on the 17 Pro Max (2026-12-12): 48 pt side buttons and bottom row,
         // their centres 58 pt in from the edges, 96 pt between the shutter's centre and the bottom row's.
-        VStack(spacing: 32) {
+        // A narrow phone is short too: what the mode row takes comes off the space between the rows, not off the picture.
+        VStack(spacing: narrow ? 18 : 32) {
             VStack(spacing: 6) {
-            modeSwitch().sinking(cardOpen)
+            modeSwitch().frame(height: Self.modeRow).sinking(cardOpen)
             HStack(spacing: 0) {
                 previewToggle.sinking(cardOpen)
                 Spacer(minLength: 0)
                 // On the phone the shutter rises onto the picture's foot with any panel (`cardOpen`), as Camera's: the
                 // same view moved by an offset, as far as the stops rise (a matched-geometry swap moved at its own pace).
                 shutterButton
-                    .offset(y: cardOpen ? -Self.shutterLift : 0)
+                    .offset(y: cardOpen ? -(Self.shutterLift + Self.modeRow + 6) : 0)
                 Spacer(minLength: 0)
                 adjustButton            // right of the shutter: under a right thumb (the owner, 2026-12-12)
                     .sinking(cardOpen)
@@ -295,7 +296,7 @@ extension CameraView {
             .sinking(cardOpen)
         }
         .foregroundStyle(Color.labCream)
-        .padding(.bottom, 0)
+        .geometryGroup()                   // rises with the page, as `topBar`: the preview switch stood over the wall
     }
 
     /// 调节 and the top readout both open and close the manual controls (the owner: two ways in, the same toggle).
@@ -460,4 +461,6 @@ extension View {
 extension CameraView {
     /// How far the shutter rises with a panel: from under the picture (20 pt below it) to its foot (14 pt inside).
     static let shutterLift: CGFloat = 20 + 76 + 14
+    /// The row of cameras over it.
+    static let modeRow: CGFloat = 34
 }

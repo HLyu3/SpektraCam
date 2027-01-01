@@ -99,31 +99,9 @@ extension EditorView {
                 VStack {
                     Spacer()
                     HStack(alignment: .bottom) {
-                        // The film / paper card; 无胶片 has neither (the top capsule says so).
-                        if !model.editor.noFilm {
-                        FilmCardText(model: model)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .labGlassNote(in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        .allowsHitTesting(false)
-                        }
                         Spacer()
                         if !immersive {
-                            // Hold to see the imported photograph (also: long-press the picture).
-                            Label(String(localized: "原图"), systemImage: model.showingOriginal ? "eye.fill" : "eye")
-                                .font(.system(.caption2, weight: .semibold))
-                                .foregroundStyle(model.showingOriginal ? Color.black : Color.labCream)
-                                .padding(.horizontal, 10)
-                                .frame(height: 30)
-                                .background(model.showingOriginal ? Color.labCream : Color.labInk.opacity(0.72), in: Capsule())
-                                .labGlassInteractive(!model.showingOriginal, in: Capsule())
-                                .fixedSize()
-                                .contentShape(Capsule())
-                                .onLongPressGesture(minimumDuration: .infinity, maximumDistance: .infinity,
-                                                    perform: {}, onPressingChanged: { model.setShowingOriginal($0) })
-                                .accessibilityLabel(String(localized: "按住看原图"))
-                                .accessibilityAddTraits(model.showingOriginal ? [.isButton, .isSelected] : .isButton)
-                                .accessibilityAction { model.setShowingOriginal(!model.showingOriginal) }      // VoiceOver cannot hold
+                            OriginalButton(model: model)
                                 .transition(.opacity)
                         }
                     }

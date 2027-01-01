@@ -4,27 +4,29 @@ Changes to the Metal engine for the iOS app (tools/apply-ios-patch.py applies th
     Nothing of them reaches the disk: closed at once and unmapped last, an unlinked file is dropped as it is (measured;
     kept open and closed last, it would be written out whole). iOS still counts them as writes in its reports.
  2. In the simulator, whose Metal has no texture over a shared buffer, a result's handle is the buffer itself; and its
-    threadgroups are too small for the scatter's tile, so that goes the way it goes for other films.
+    threadgroups are too small for two tiles (the scatter's and the grain's): where one does not fit, the slower way is taken.
  3. A command buffer that failed (iOS refuses the GPU to an app that was left): the caches that already name what it was
     to make are dropped at the next call, so a render done again does not print from a black negative.
  4. A session's source and negative stay in memory while they are small (a preview's) and the app has plenty left: those
     counted writes came to iOS's 1 GB a day report from editing alone.
 
 diff --git a/src/gpu/gpu.hpp b/src/gpu/gpu.hpp
-index 957ede8..4ac4103 100644
+index 957ede8..5314331 100644
 --- a/src/gpu/gpu.hpp
 +++ b/src/gpu/gpu.hpp
-@@ -399,6 +399,8 @@ public:
+@@ -399,6 +399,10 @@ public:
          return false;
      }
      virtual bool flush(std::string& error) = 0;
 +    // iOS app: how many command buffers have failed so far (`forget_unmade`, engine.cpp).
 +    virtual uint64_t failed() const { return 0; }
++    // iOS app: whether a threadgroup of `threads` can run `kernel` here (`dispatch_groups` refuses otherwise).
++    virtual bool fits(const char* kernel, size_t threads) { (void)kernel; (void)threads; return true; }
  
      // A texture over `b`'s memory, RGBA16Unorm, `width` x `height`, rows
      // `row_stride_px` pixels apart. Zero copy, and returned **+1: the caller
 diff --git a/src/gpu/metal_gpu.cpp b/src/gpu/metal_gpu.cpp
-index ee069b6..cd1c69f 100644
+index ee069b6..82f00ca 100644
 --- a/src/gpu/metal_gpu.cpp
 +++ b/src/gpu/metal_gpu.cpp
 @@ -18,6 +18,10 @@
@@ -121,16 +123,21 @@ index ee069b6..cd1c69f 100644
          Buffer* b = new Buffer{mtl, bytes, 1, false, true, /*file_backed=*/true};
          std::lock_guard<std::mutex> guard(pool_lock_);
          persistent_bytes_ += bytes;
-@@ -691,6 +724,8 @@ public:
+@@ -691,6 +724,13 @@ public:
          return true;
      }
  
 +    uint64_t failed() const override { return failed_.load(std::memory_order_relaxed); }
++    bool fits(const char* kernel, size_t threads) override {
++        std::string error;
++        MTL::ComputePipelineState* pso = pipeline(kernel, error);
++        return pso && pso->maxTotalThreadsPerThreadgroup() >= threads;
++    }
 +
      bool flush(std::string& error) override {
          auto autorelease_pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
          // Anything held only for an encoded-but-unsubmitted dispatch can go
-@@ -721,6 +756,7 @@ public:
+@@ -721,6 +761,7 @@ public:
                                     std::chrono::steady_clock::now() - wait_started).count());
          const MTL::CommandBufferStatus status = command_buffer_->status();
          if (status == MTL::CommandBufferStatusError) {
@@ -138,7 +145,7 @@ index ee069b6..cd1c69f 100644
              NS::Error* err = command_buffer_->error();
              error = std::string("GPU command buffer failed: ") +
                      (err && err->localizedDescription() ? err->localizedDescription()->utf8String() : "unknown");
-@@ -737,6 +773,13 @@ public:
+@@ -737,6 +778,13 @@ public:
  
      void* texture(Buffer* b, uint32_t width, uint32_t height,
                    uint32_t row_stride_px, std::string& error) override {
@@ -152,7 +159,7 @@ index ee069b6..cd1c69f 100644
          MTL::TextureDescriptor* desc = MTL::TextureDescriptor::alloc()->init();
          desc->setTextureType(MTL::TextureType2D);
          desc->setPixelFormat(MTL::PixelFormatRGBA16Unorm);
-@@ -1274,6 +1317,7 @@ private:
+@@ -1274,6 +1322,7 @@ private:
      MTL::Library* library_ = nullptr;
      MTL::CommandQueue* queue_ = nullptr;
      MTL::CommandBuffer* command_buffer_ = nullptr;
@@ -161,10 +168,10 @@ index ee069b6..cd1c69f 100644
      std::unordered_map<std::string, MTL::ComputePipelineState*> pipelines_;
      mutable std::mutex pool_lock_;
 diff --git a/src/pipeline/engine.cpp b/src/pipeline/engine.cpp
-index b7f9f93..1747157 100644
+index ebc03f0..31eaf0f 100644
 --- a/src/pipeline/engine.cpp
 +++ b/src/pipeline/engine.cpp
-@@ -255,6 +255,7 @@ struct spk_session {
+@@ -242,6 +242,7 @@ struct spk_session {
          std::string lens_key;
      };
      std::unordered_map<std::string, TierState> tiers;
@@ -172,7 +179,7 @@ index b7f9f93..1747157 100644
  
      // The frame's one auto-exposure meter, all seven methods (RFC-015 P.1),
      // valid while the upstream fields in `key` are unchanged.
-@@ -336,6 +337,7 @@ struct spk_engine {
+@@ -323,6 +324,7 @@ struct spk_engine {
      // slider outside LIVE_MUTABLE rebuilds the pipeline, and neither of these
      // depends on what the slider changed.
      SetupCache setup_cache;
@@ -180,7 +187,7 @@ index b7f9f93..1747157 100644
      std::string math_mode;
      std::string cached_capabilities;
      std::string cached_schema;
-@@ -1172,12 +1174,24 @@ bool lensed_tier(spk_session* session, spk_session::TierState& state, Image& out
+@@ -1169,12 +1171,24 @@ bool lensed_tier(spk_session* session, spk_session::TierState& state, Image& out
      return true;
  }
  
@@ -205,7 +212,7 @@ index b7f9f93..1747157 100644
      const uint32_t edge = tier_long_edge(session->params, tier);
      spk_session::TierState& state = session->tiers[tier.name];
      if (state.image.valid() && state.image_long_edge == edge) return lensed_tier(session, state, out, error);
-@@ -1305,6 +1319,7 @@ bool negative_for(spk_session* session, const Tier& tier, Progress* progress, Im
+@@ -1312,6 +1326,7 @@ bool negative_for(spk_session* session, const Tier& tier, Progress* progress, Im
      // hold develops nothing, cached or not.
      error = scene_layers_mismatch(session->params.camera.scene_layers, session->scene_layers.get());
      if (!error.empty()) return false;
@@ -214,24 +221,38 @@ index b7f9f93..1747157 100644
      if (state.has_negative) {
          if (progress) progress->auto_exposure_ev = state.applied_ev;
 diff --git a/src/pipeline/film_direct.cpp b/src/pipeline/film_direct.cpp
-index 0551bd2..a811749 100644
+index 0fdc677..6a9ceea 100644
 --- a/src/pipeline/film_direct.cpp
 +++ b/src/pipeline/film_direct.cpp
-@@ -5,6 +5,7 @@
- // film-edge canvas, a camera lens blur, a highlight boost or headroom -- nor with halation or the
- // couplers off, nor for a curve whose axis turns back: those keep the nodes. SPK_FILM_NODES=1 keeps
- // them everywhere, for the comparison.
-+#include <TargetConditionals.h>
- #include <cmath>
- #include <cstdlib>
- #include <thread>
-@@ -359,6 +360,9 @@ bool Pipeline::film_direct(const Image& scene, Image& out, Image* before_grain,
-         std::vector<Blur::Wide> wide;
-         Blur::by_reach(blurs.scatter, small, wide);
-         bool tile = !wide.empty() && small.size() <= 2;
-+#if TARGET_OS_SIMULATOR
-+        tile = false;                           // iOS app: the simulator's threadgroups hold 512 threads, the tile has 576
-+#endif
-         float* ks[2] = {P.k0, P.k1};
-         float* ws[2] = {P.w0, P.w1};
-         P.k0[0] = P.k0[1] = P.k0[2] = P.k1[0] = P.k1[1] = P.k1[2] = 1.0f;
+@@ -486,6 +486,8 @@ bool Pipeline::film_direct(const Image& picture, Image& out, Image* before_grain
+         // The kernel by its radius and how many it takes; a wider apron leaves room for a smaller tile.
+         const char* const scatter = small.size() < 3 ? (reach < 4 ? "3" : "4") : reach < 9 ? "8" : "9";
+         const uint32_t side = small.size() < 3 || reach < 9 ? 24 : 22;
++        // iOS app: the simulator's threadgroups hold 512 threads, a tile of 24 has 576.
++        tile = tile && gpu_->fits((std::string("spk_film_scatter_") + scatter + "p").c_str(), side * side);
+         for (int c = 0; c < 3; ++c) { P.mixA[c] = float(1.0 - hal.scatter_amount); P.mixB[c] = float(hal.scatter_amount); }
+         // **The bounces of the scattered light, without the scattered plane.** Both of halation's steps are
+         // blurs, so the scattered light's quarter-size plane, all a bounce needs, is a sum of what is at
+diff --git a/src/pipeline/film_variants.cpp b/src/pipeline/film_variants.cpp
+index 3e91a25..1214871 100644
+--- a/src/pipeline/film_variants.cpp
++++ b/src/pipeline/film_variants.cpp
+@@ -344,6 +344,9 @@ bool Pipeline::grain_visit(const Image& in, Image& out, bool& declined, std::str
+         else { for (uint32_t c = 0; c < 3; ++c) put(pack, c, G.micro_blur, G.after); ++pack; }
+     }
+     P.packs = pack;
++    constexpr uint32_t T = 24;
++    const std::string kernel = std::string("spk_film_grain_visit_") + (R <= 2 ? "2" : R <= 3 ? "3" : "5") + (split || G.micro > 0.0 ? "s" : "");
++    if (!gpu_->fits(kernel.c_str(), T * T)) { declined = true; return true; }     // iOS app: as the scatter's tile
+ 
+     Blur::HalfSum sum;
+     P.cw = (in.w + 1) / 2; P.ch = (in.h + 1) / 2; P.cp = Blur::half_pad();
+@@ -376,8 +379,6 @@ bool Pipeline::grain_visit(const Image& in, Image& out, bool& declined, std::str
+     }
+ 
+     if (!out.buf && !alloc_like(in, out, error)) return false;
+-    constexpr uint32_t T = 24;
+-    const std::string kernel = std::string("spk_film_grain_visit_") + (R <= 2 ? "2" : R <= 3 ? "3" : "5") + (split || G.micro > 0.0 ? "s" : "");
+     return gpu_->dispatch_groups(kernel.c_str(),
+                                  {gpu::Arg::buf(in.buf), gpu::Arg::inline_bytes(&P, 1), gpu::Arg::buf(out.buf), gpu::Arg::buf(mean),
+                                   gpu::Arg::buf(dev), gpu::Arg::buf(P.wide ? sum.plane.buf : in.buf)},

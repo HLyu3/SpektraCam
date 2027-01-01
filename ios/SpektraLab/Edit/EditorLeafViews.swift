@@ -50,33 +50,6 @@ struct LookCapsuleText: View {
     }
 }
 
-/// The picture's film / paper / gate card.
-struct FilmCardText: View {
-    var model: ViewModel
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("[\(model.currentFilmName)]")
-                .font(.system(.caption2, design: .rounded, weight: .semibold))
-                .foregroundStyle(Color.labCream.opacity(0.94))
-                .lineLimit(1)
-            HStack(spacing: 5) {
-                Text(model.currentPaperName)
-                    .lineLimit(1)
-                if model.filmBorderEnabled {
-                    Text("·")
-                    Text(model.selectedGate.title)
-                    if model.stripOrientation != .automatic {
-                        Text("·")
-                        Text(model.stripOrientation.title)
-                    }
-                }
-            }
-            .font(.system(.caption2, design: .rounded, weight: .medium))
-            .foregroundStyle(Color.labCream.opacity(0.55))
-        }
-    }
-}
-
 /// Reading / rendering / exporting, once it takes more than a moment: a preview's render does not, and a held slider makes
 /// ten of them a second.
 struct BusyBadge: View {
@@ -131,3 +104,52 @@ struct UndoButtons: View {
     }
 }
 
+/// 原图: held, the imported photograph is there for as long (as by a hold on the picture); tapped, until the next tap or edit.
+/// It answered a hold alone, and a 48 MP RAW takes a moment to read: a tap was over before anything showed.
+struct OriginalButton: View {
+    var model: ViewModel
+    /// When the finger came down, and whether the original was up already.
+    @State private var press: (at: Date, wasUp: Bool)?
+
+    var body: some View {
+        let on = model.showingOriginal, reading = on && model.originalTexture == nil
+        HStack(spacing: 5) {
+            if reading {
+                ProgressView().controlSize(.mini).tint(.black)
+            } else {
+                Image(systemName: on ? "eye.fill" : "eye")
+            }
+            Text(String(localized: "原图"))
+        }
+        .font(.system(.caption2, weight: .semibold))
+        .foregroundStyle(on ? Color.black : Color.labCream)
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(on ? Color.labCream : Color.labInk.opacity(0.72), in: Capsule())
+        .labGlassInteractive(!on, in: Capsule())
+        .fixedSize()
+        .padding(7).contentShape(Rectangle()).padding(-7)          // 44 pt for the finger
+        .onLongPressGesture(minimumDuration: .infinity, maximumDistance: .infinity, perform: {}, onPressingChanged: pressed)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(String(localized: "看原图"))
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { model.setShowingOriginal(!model.showingOriginal) }
+        // A RAW's takes a second to develop: ready before it is asked for.
+        .task(id: model.editingPhotoID) {
+            guard model.editingPhoto?.isRAW == true, (try? await Task.sleep(for: .seconds(0.6))) != nil else { return }
+            model.makeOriginal()
+        }
+    }
+
+    private func pressed(_ down: Bool) {
+        if down {
+            press = (.now, model.showingOriginal)
+            model.setShowingOriginal(true)
+        } else if let was = press {
+            press = nil
+            // Let go before it could be read, it stays as after a tap: it was never seen.
+            let held = was.at.timeIntervalSinceNow < -0.35 && model.originalTexture != nil
+            if was.wasUp || held { model.setShowingOriginal(false) }
+        }
+    }
+}

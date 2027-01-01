@@ -34,22 +34,64 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
     func release() { lock.lock(); if sharpHold { frozen = false; sharpHold = false }; lock.unlock() }
 
     func push(_ pixels: CVPixelBuffer) {
-        let image = CIImage(cvPixelBuffer: pixels)
+        // A log frame keeps its codes: the system would read them as ordinary video.
+        let log = CVBufferCopyAttachment(pixels, kCVImageBufferLogTransferFunctionKey, nil) != nil
+        let image = log ? CIImage(cvPixelBuffer: pixels, options: [.colorSpace: NSNull()]) : CIImage(cvPixelBuffer: pixels)
         lock.lock()
         newestIsLandscape = image.extent.width > image.extent.height
-        if !frozen { frame = image }
+        if !frozen { frame = image; frameIsLog = log }
         lock.unlock()
     }
 
-    func setCube(_ data: Data?, size: Int) {
-        var filter: CIFilter?
-        if let data, let f = CIFilter(name: "CIColorCubeWithColorSpace") {
-            f.setValue(size, forKey: "inputCubeDimension")
-            f.setValue(data, forKey: "inputCubeData")
-            f.setValue(CGColorSpace(name: CGColorSpace.sRGB), forKey: "inputColorSpace")
-            filter = f
+    /// Whether the frame, and the colours the cube was made for, are a log curve's.
+    private var frameIsLog = false, cubeIsLog = false
+
+    /// A log frame exposed by a factor on the light it stands for.
+    private static let logExposure: CIColorKernel? = {
+        let source = """
+        #include <CoreImage/CoreImage.h>
+        using namespace metal;
+        static float light(float p) {
+            const float r0 = -0.05641088f, rt = 0.01f, c = 47.28711236f;
+            if (p >= c * (rt - r0) * (rt - r0)) return exp2((p - 0.69336945f) / 0.08550479f) - 0.00964052f;
+            return p > 0.0f ? sqrt(p / c) + r0 : r0;
         }
-        lock.lock(); cube = filter; cubeData = data.map { ($0, size) }; lock.unlock()
+        static float code(float r) {
+            const float r0 = -0.05641088f, c = 47.28711236f;
+            if (r >= 0.01f) return 0.08550479f * log2(r + 0.00964052f) + 0.69336945f;
+            return r > r0 ? c * (r - r0) * (r - r0) : 0.0f;
+        }
+        extern "C" float4 spkLogExposure(coreimage::sample_t s, float gain) {
+            return float4(code(light(s.r) * gain), code(light(s.g) * gain), code(light(s.b) * gain), 1.0f);
+        }
+        """
+        return (try? CIKernel.kernels(withMetalString: source))?.first as? CIColorKernel
+    }()
+
+    /// `image` exposed by `ev` and through the cube `filter`.
+    static func onFilm(_ image: CIImage, ev: Float, log: Bool, cube filter: CIFilter) -> CIImage? {
+        let moved = abs(ev) > 0.02
+        guard log else {
+            filter.setValue(moved ? image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) : image, forKey: kCIInputImageKey)
+            return filter.outputImage
+        }
+        filter.setValue(moved ? logExposure?.apply(extent: image.extent, arguments: [image, exp2(ev)]) ?? image : image, forKey: kCIInputImageKey)
+        return filter.outputImage?.matchedToWorkingSpace(from: CGColorSpace(name: CGColorSpace.sRGB)!)      // the cube's own answers
+    }
+
+    static func filter(_ data: Data, size: Int, log: Bool) -> CIFilter? {
+        // For log codes the plain cube: its colours in are numbers, not a colour space's.
+        guard let f = CIFilter(name: log ? "CIColorCube" : "CIColorCubeWithColorSpace") else { return nil }
+        f.setValue(size, forKey: "inputCubeDimension")
+        f.setValue(data, forKey: "inputCubeData")
+        if !log { f.setValue(CGColorSpace(name: CGColorSpace.sRGB), forKey: "inputColorSpace") }
+        return f
+    }
+
+    /// `log`: made for the codes of a log curve (`ViewModel.viewfinderLUT`).
+    func setCube(_ data: Data?, size: Int, log: Bool = false) {
+        let filter = data.flatMap { Self.filter($0, size: size, log: log) }
+        lock.lock(); cube = filter; cubeIsLog = log; cubeData = data.map { ($0, size) }; lock.unlock()
     }
 
     private var cubeData: (Data, Int)?
@@ -57,18 +99,13 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
     /// What a recorded frame goes through (`FilmVideoRecorder`): the roll's cube and the viewfinder's exposure, as the
     /// film view draws them. Its own filter: it runs on the video queue while `draw` runs on the main one. nil = no film.
     func recordingLook() -> ((CIImage) -> CIImage)? {
-        guard !plain, let (data, size) = lock.withLock({ cubeData }), let f = CIFilter(name: "CIColorCubeWithColorSpace") else { return nil }
-        f.setValue(size, forKey: "inputCubeDimension")
-        f.setValue(data, forKey: "inputCubeData")
-        f.setValue(CGColorSpace(name: CGColorSpace.sRGB), forKey: "inputColorSpace")
+        guard !plain, let (data, size) = lock.withLock({ cubeIsLog ? nil : cubeData }), let f = Self.filter(data, size: size, log: false) else { return nil }
         nonisolated(unsafe) let filter = f
-        return { [weak self] image in
-            let ev = self?.lock.withLock { self?.shownEV ?? 0 } ?? 0
-            let exposed = abs(ev) > 0.02 ? image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) : image
-            filter.setValue(exposed, forKey: kCIInputImageKey)
-            return filter.outputImage ?? exposed
-        }
+        return { [weak self] image in Self.onFilm(image, ev: self?.exposureShown ?? 0, log: false, cube: filter) ?? image }
     }
+
+    /// The exposure the film view is drawn with now.
+    var exposureShown: Float { lock.withLock { shownEV } }
 
     /// The meter the roll's develop uses (`PhotoRecipe.exposureMethod`) and the exposure dragged in the viewfinder:
     /// the film view is exposed as the shot will be developed, not as the camera exposed the video
@@ -99,8 +136,13 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
     /// 视频: the whole 16:9 frame inside the box (black bars), as the preview layer's resizeAspect.
     var fit = false
 
+    /// 一卷's rangefinder: the middle of the picture (`size`, a share of the view) drawn a second time `beside` itself, half
+    /// through; the two meet where the lens is in focus. Written and read on the main thread.
+    var double: (beside: CGVector, size: CGSize)?
+
     func draw(in view: MTKView) {
-        lock.lock(); let image = frame; let cube = plain ? nil : cube; let frozen = frozen && !sharpHold; let clearsAt = clearsAt
+        // A frame the cube was not made for (the camera is changing over to a log curve or back): the last picture stands.
+        lock.lock(); let image = plain || cube == nil || frameIsLog == cubeIsLog ? frame : nil, log = frameIsLog; let cube = plain ? nil : cube; let frozen = frozen && !sharpHold; let clearsAt = clearsAt
         shownEV += (targetEV - shownEV) * 0.12          // eased: the meter moves smoothly, as a camera's does
         let ev = shownEV
         lock.unlock()
@@ -114,10 +156,17 @@ final class FilmViewfinderRenderer: NSObject, MTKViewDelegate, @unchecked Sendab
         var scaled = image.transformed(by: CGAffineTransform(scaleX: k, y: k))
         scaled = scaled.transformed(by: CGAffineTransform(translationX: (target.width - scaled.extent.width) / 2 - scaled.extent.minX,
                                                           y: (target.height - scaled.extent.height) / 2 - scaled.extent.minY))
-        if cube != nil, abs(ev) > 0.02 { scaled = scaled.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) }
-        cube?.setValue(scaled, forKey: kCIInputImageKey)
-        guard var out = cube.map({ $0.outputImage }) ?? scaled else { return }
+        guard var out = cube.map({ Self.onFilm(scaled, ev: ev, log: log, cube: $0) }) ?? scaled else { return }
         if fit { out = out.composited(over: CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: target))) }
+        if let double {
+            let w = target.width * double.size.width, h = target.height * double.size.height
+            let patch = CGRect(x: ((target.width - w) / 2).rounded(), y: ((target.height - h) / 2).rounded(), width: w.rounded(), height: h.rounded())
+            // Core Image counts up from the foot.
+            let second = out.transformed(by: CGAffineTransform(translationX: target.width * double.beside.dx, y: -target.height * double.beside.dy))
+            let both = second.applyingFilter("CIDissolveTransition", parameters: [kCIInputTargetImageKey: out, kCIInputTimeKey: 0.5])
+                .applyingFilter("CIColorMatrix", parameters: ["inputRVector": CIVector(x: 1.12, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 1.08, z: 0, w: 0), "inputBVector": CIVector(x: 0, y: 0, z: 0.84, w: 0)])
+            out = both.cropped(to: patch).composited(over: out)
+        }
         if sigma > 0.5 {
             out = out.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: CGRect(origin: .zero, size: target))
         }

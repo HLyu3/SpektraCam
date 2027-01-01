@@ -311,7 +311,7 @@ struct FinishSlider: View {
             }
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { value = rest }
-            Slider(value: $value, in: range)
+            LabSlider(value: $value, range: range)
                 .tint(Color.labRed)
                 .background(alignment: .center) {
                     if let track { Capsule().fill(track).frame(height: 3).opacity(0.7) }

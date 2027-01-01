@@ -24,7 +24,7 @@ struct ParamSlider: View {
             }
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { value = control.defaultValue }        // as every slider of 后期
-            Slider(value: $value, in: control.range)
+            LabSlider(value: $value, range: control.range, neutral: control.key == FilmParam.densityCurveGamma.key ? control.defaultValue : nil)
                 .tint(Color.labRed)
         }
         .accessibilityElement(children: .combine)
@@ -54,6 +54,8 @@ struct ParamSlider: View {
 /// A measured profile, shown on the user's own photo. The tint is only a
 /// navigation cue: the picture itself is always rendered by the engine.
 struct StockTile: View, Equatable {
+    /// In the strip; a grid stretches it.
+    static let width: CGFloat = 168
     let stock: Stock
     let selected: Bool
     /// A paper that is a classic pair for the photo's film (`StockCatalog.recommendedPapers`).
@@ -89,17 +91,18 @@ struct StockTile: View, Equatable {
                         .minimumScaleFactor(0.9)
                         .multilineTextAlignment(.leading)
 
-                    Text(typeLabel)
+                    Text(words)
                         .font(.system(.caption2, design: .rounded, weight: .semibold))
                         .tracking(0.5)
                         .foregroundStyle(selected ? Color.labRed : Color.labDim)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
-                .frame(width: 108, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 5)
             .padding(.vertical, 5)
-            .frame(width: 168, height: 58, alignment: .leading)
+            .frame(minWidth: Self.width, idealWidth: Self.width, maxWidth: .infinity, minHeight: 58, maxHeight: 58, alignment: .leading)
             .background(selected ? Color.labRed.opacity(0.12) : Color.white.opacity(0.035),
                         in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .overlay {
@@ -110,14 +113,14 @@ struct StockTile: View, Equatable {
         }
         .buttonStyle(.plain)
         .animation(.easeOut(duration: 0.14), value: selected)
-        .accessibilityLabel("\(stock.name)，\(typeLabel)")
+        .accessibilityLabel([stock.name, kindLabel, stock.character].compactMap { $0 }.joined(separator: "，"))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private var typeLabel: String {
-        if stock.support == .paper { return stock.monochrome ? String(localized: "黑白相纸") : recommended ? String(localized: "相纸 · 推荐") : String(localized: "相纸") }
-        if stock.monochrome { return String(localized: "黑白负片") }
-        if stock.isCine { return String(localized: "电影负片") }
-        return stock.type == .positive ? String(localized: "反转片") : String(localized: "负片")
+    private var words: String {
+        guard let character = stock.character else { return kindLabel }
+        return recommended && !stock.monochrome ? String(localized: "推荐 · \(character)") : character
     }
+
+    private var kindLabel: String { recommended && !stock.monochrome ? String(localized: "相纸 · 推荐") : stock.kind }
 }

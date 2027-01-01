@@ -75,6 +75,7 @@ extension ViewModel {
     }
 
     func restore(_ target: EditSnapshot) {
+        setShowingOriginal(false)
         let now = editSnapshot
         settled = target
         // Only 后期 differs: re-run the GPU pass, no re-exposure.
@@ -102,6 +103,7 @@ extension ViewModel {
     /// Saved on the photo at once (not with the recipe), then the preview is re-exposed.
     func setCrop(_ new: FrameCrop) {
         guard new != crop, !exporting else { return }
+        setShowingOriginal(false)
         crop = new
         originalTexture = nil
         if let id = editingPhotoID, let index = library.firstIndex(where: { $0.id == id }) {
@@ -121,20 +123,32 @@ extension ViewModel {
             show(printTexture)
         } else if let originalTexture {
             showOriginal(originalTexture)
-        } else if !editor.makingOriginal {
-            editor.makingOriginal = true
-            Task { @MainActor in
-                defer { editor.makingOriginal = false }
-                while showingOriginal, originalTexture == nil {
-                    guard let data = originalData, let device = renderer?.device else { return }
-                    let of = sourceGeneration, crop = crop, hint = originalTypeHint
-                    let made = await Self.originalTexture(data, hint: hint, crop: crop, device: device)
-                    guard of == sourceGeneration, crop == self.crop else { continue }       // another photo or cut meanwhile
-                    guard let made else { statusText = String(localized: "无法读取原图"); return }
-                    originalTexture = made
+        } else {
+            makeOriginal()
+        }
+    }
+
+    /// The original's picture, shown as soon as it is there if it is asked for.
+    func makeOriginal() {
+        guard !editor.makingOriginal, originalTexture == nil else { return }
+        editor.makingOriginal = true
+        Task { @MainActor in
+            defer { editor.makingOriginal = false }
+            while originalTexture == nil {
+                guard let data = originalData, let device = renderer?.device else { return }
+                let of = sourceGeneration, crop = crop, hint = originalTypeHint
+                let made = await Self.originalTexture(data, hint: hint, crop: crop, device: device)
+                guard of == sourceGeneration, crop == self.crop else { continue }       // another photo or cut meanwhile
+                guard let made else {
+                    if showingOriginal {
+                        setShowingOriginal(false)
+                        libraryMessage = String(localized: "无法读取原图")
+                    }
+                    return
                 }
-                if showingOriginal, let originalTexture { showOriginal(originalTexture) }
+                originalTexture = made
             }
+            if showingOriginal, let originalTexture { showOriginal(originalTexture) }
         }
     }
 

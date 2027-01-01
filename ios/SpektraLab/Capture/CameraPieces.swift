@@ -181,17 +181,18 @@ struct GridLines: View {
     }
 }
 
-/// A horizon line that turns with the phone, and goes the app's red when it is level.
+/// A horizon line that turns with the phone, and goes the app's amber when it is level. It always lies as it really is:
+/// laid straight within 1° (until 2027-01-01), it called a picture up to 1° crooked level.
 struct LevelLine: View {
     let roll: Double
     var body: some View {
         // Nearest of the four ways to hold the phone.
         let target = (roll / 90).rounded() * 90
         let off = roll - target
-        let flat = abs(off) < 1
+        let flat = abs(off) < 0.5
         HStack(spacing: 6) {
             Rectangle().frame(width: 12, height: 1.5)
-            Rectangle().frame(width: 90, height: 1.5).rotationEffect(.degrees(flat ? 0 : -off))
+            Rectangle().frame(width: 90, height: 1.5).rotationEffect(.degrees(-off))
             Rectangle().frame(width: 12, height: 1.5)
         }
         .foregroundStyle(flat ? Color.labRed : Color.white.opacity(0.7))
@@ -222,9 +223,37 @@ struct HistogramFeedView: View {
     var body: some View { HistogramView(bins: feed.bins) }
 }
 
+/// The shutter's disc: dimmed with a spinner while the camera is busy with the last shot and takes no press. On its own,
+/// so the page is not drawn again for it.
+struct ShutterDisc: View {
+    let gate: ShutterGate
+    let film: Bool
+    let blink: Bool
+    /// The self-timer: its seconds stand on the disc, a cross while they run.
+    var delay = 0
+    var counting = false
+    var turn = 0.0
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.labCream.opacity(gate.busy ? 0.4 : 1)).frame(width: 62, height: 62)
+            if gate.busy {
+                ProgressView().tint(.white)
+            } else if delay > 0 {
+                Group { if counting { Image(systemName: "xmark") } else { Text("\(delay)") } }
+                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .foregroundStyle(.black)
+                    .rotationEffect(.degrees(turn))
+            } else {
+                Circle().fill(Color.labRed).frame(width: 10, height: 10).opacity(film ? 1 : 0).scaleEffect(blink ? 0.85 : 1)
+            }
+        }
+        .animation(.easeOut(duration: 0.15).delay(gate.busy ? 0.2 : 0), value: gate.busy)     // no flicker when it is over at once
+    }
+}
+
 struct LevelOverlay: View {
     @ObservedObject var level: LevelMeter
-    var body: some View { LevelLine(roll: level.roll) }
+    var body: some View { if let roll = level.roll { LevelLine(roll: roll) } }
 }
 
 /// The 相纸 chip: opens `PaperSheet`. Apart from the camera page and equal by what it shows, so the page's frequent
@@ -274,6 +303,9 @@ struct PaperMenu: View, @MainActor Equatable {
                        save: { open = false; save() })
                 .statusBarHidden(true)   // a sheet sets the status bar itself: keep the camera's hidden
         }
+        #if DEBUG
+        .task { if DebugHooks.papers { try? await Task.sleep(for: .seconds(2)); open = true } }
+        #endif
     }
 }
 
@@ -369,7 +401,10 @@ struct PaperSheet: View {
     private func row(_ paper: PaperMenu.Item) -> some View {
         Button { pick(paper.id) } label: {
             HStack {
-                Text(paper.name).foregroundStyle(Color.labCream)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(paper.name).foregroundStyle(Color.labCream)
+                    if let words = StockCatalog.shared.stock(paper.id)?.character { Text(words).font(.caption).foregroundStyle(Color.labDim) }
+                }
                 Spacer()
                 if paper.id == current { Image(systemName: "checkmark").foregroundStyle(Color.labRed) }
             }

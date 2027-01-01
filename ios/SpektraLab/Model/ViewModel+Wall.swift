@@ -72,13 +72,13 @@ extension ViewModel {
 
     func captureInfo(for id: UUID) async -> CaptureInfo? {
         guard let photo = library.first(where: { $0.id == id }), let data = try? await originalData(for: photo) else { return nil }
-        return await Task.detached(priority: .userInitiated) { Self.captureInfo(data) }.value
+        let type = photo.typeIdentifier.flatMap(UTType.init)
+        return await Task.detached(priority: .userInitiated) { Self.captureInfo(data, type: type) }.value
     }
 
-    nonisolated static func captureInfo(_ data: Data) -> CaptureInfo {
+    nonisolated static func captureInfo(_ data: Data, type: UTType? = nil) -> CaptureInfo {
         var info = CaptureInfo(bytes: Int64(data.count))
-        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] else { return info }
+        guard let props = ImageDecoder.properties(of: data, type: type) else { return info }
         let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
         let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
         let make = (tiff[kCGImagePropertyTIFFMake] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
@@ -104,6 +104,13 @@ extension ViewModel {
                                     focal: eq > 0 ? eq : exif[kCGImagePropertyExifFocalLength] as? Double)
         info.date = exifDate(in: props)
         return info
+    }
+
+    /// On this phone, not in iCloud alone.
+    func originalIsHere(_ photo: LibraryPhoto) async -> Bool {
+        guard let id = photo.assetID else { return true }
+        guard let asset = PhotoAssets.asset(id) else { return false }
+        return await !PhotoAssets.head(asset, bytes: 1).isEmpty
     }
 
     func originalData(for photo: LibraryPhoto) async throws -> Data {
@@ -169,14 +176,16 @@ extension ViewModel {
             return nil
         }
         let resource = PhotoAssets.originalResource(asset)
+        async let head = PhotoAssets.head(asset, bytes: CameraStars.head)
         let made = await PhotoAssets.thumbnail(asset, side: LibraryThumbnail.maxPixel) ?? LibraryThumbnail.placeholder
+        let stars = CameraStars.read(await head)
         let id = UUID()
         let thumbnail = (try? LibraryThumbnail.saveJPEG(made, to: thumbnailURL(for: id))) ?? made
         let w = max(asset.pixelWidth, 1), h = max(asset.pixelHeight, 1)
         let name = resource.map { ($0.originalFilename as NSString).deletingPathExtension } ?? String(localized: "相册照片")
         let photo = LibraryPhoto(id: id, name: name, fileName: "", typeIdentifier: resource?.uniformTypeIdentifier,
                                  pixelWidth: w, pixelHeight: h, sourceAspect: Double(w) / Double(h),
-                                 createdAt: asset.creationDate ?? Date(), recipe: newPhotoRecipe,
+                                 createdAt: asset.creationDate ?? Date(), recipe: newPhotoRecipe, rating: stars,
                                  frameNumber: CameraBody.takeFrame(), assetID: localIdentifier,
                                  isEdited: false, thumbnail: thumbnail)
         library.insert(photo, at: 0)
@@ -185,33 +194,27 @@ extension ViewModel {
         return id
     }
 
-    /// Drop the entries of system photos that were deleted in Photos (their look and thumbnail).
-    /// Only with full access: under limited access a photo outside the selection looks deleted.
+    /// Those of `photos` whose original is no longer in Photos. Only with full access: under limited access a photo
+    /// outside the selection looks deleted.
+    func vanished(_ photos: [LibraryPhoto]) -> Set<UUID> {
+        let linked = photos.compactMap(\.assetID)
+        guard !linked.isEmpty, PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else { return [] }
+        let alive = PhotoAssets.existing(linked)
+        return Set(photos.filter { $0.assetID.map { !alive.contains($0) } ?? false }.map(\.id))
+    }
+
+    /// Photos deleted or hidden in Photos leave the wall for 最近删除, never for good, and come back with their look once
+    /// they are in Photos again. The two look alike here: with the Hidden album locked, as it is by default,
+    /// `includeHiddenAssets` gives an app nothing.
     func pruneDeletedAssets() {
         guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else { return }
-        let linked = (library + trash.map(\.photo)).compactMap(\.assetID)
-        guard !linked.isEmpty else { return }
-        let alive = PhotoAssets.existing(linked)
-        // In 最近删除 too: restored, such an entry would never open.
-        let goneTrash = Set(trash.filter { $0.photo.assetID.map { !alive.contains($0) } ?? false }.map(\.id))
-        if !goneTrash.isEmpty { purgeTrash(goneTrash) }
-        let gone = Set(library.filter { $0.assetID.map { !alive.contains($0) } ?? false }.map(\.id))
-            .subtracting(editingPhotoID.map { [$0] } ?? [])
+        let left = trash.filter(\.vanished).map(\.photo)
+        let back = Set(left.map(\.id)).subtracting(vanished(left))
+        if !back.isEmpty { restoreFromTrash(back) }
+        let gone = vanished(library).subtracting(editingPhotoID.map { [$0] } ?? [])
         guard !gone.isEmpty else { return }
-        for id in gone {
-            try? FileManager.default.removeItem(at: thumbnailURL(for: id))
-            try? FileManager.default.removeItem(at: largeDevelopURL(for: id))
-            try? FileManager.default.removeItem(at: previewFrameURL(for: id))
-            try? FileManager.default.removeItem(at: historyURL(for: id))
-        }
-        resetLightTableScales(Array(gone))
-        if let source = recipeSourcePhotoID, gone.contains(source) {
-            recipeSourcePhotoID = nil
-            UserDefaults.standard.removeObject(forKey: Self.clipboardRecipeSourceKey)
-        }
-        library.removeAll { gone.contains($0.id) }
-        saveLibraryManifest()
-        NSLog("SpektraLab library: dropped %d photos deleted in Photos", gone.count)
+        trashPhotos(gone, vanished: true)
+        NSLog("SpektraLab library: %d photos no longer in Photos, to the trash", gone.count)
     }
 
     // MARK: - negatives
@@ -247,19 +250,17 @@ extension ViewModel {
         }
     }
 
-    /// Remove expired negatives (on becoming active). Their prints stay in Photos. Shots never
-    /// exported go only if the person chose an age for them (Settings › 未导出的照片).
+    /// Expired negatives into 最近删除 (on becoming active). Their prints stay in Photos. Shots never
+    /// exported go only if the person chose an age for them (Settings › 没导出的照片).
     func pruneExpiredNegatives() {
         let days = Self.negativeKeepDays
-        let old = days > 0 ? expendableNegatives(olderThanDays: days) : []
+        let old = days > 0 ? expendableNegatives(olderThanDays: days).filter { !$0.spared } : []
         let unexportedDays = Self.unexportedDeleteDays
-        let forgotten = unexportedDays > 0 ? unexportedShots(olderThanDays: unexportedDays) : []
+        let forgotten = unexportedDays > 0 ? unexportedShots(olderThanDays: unexportedDays).filter { !$0.spared } : []
         guard !old.isEmpty || !forgotten.isEmpty else { return }
-        NSLog("SpektraLab negatives: removing %d exported, %d never exported", old.count, forgotten.count)
-        deletePhotos(Set((old + forgotten).map(\.id)))
-        libraryMessage = forgotten.isEmpty
-            ? String(localized: "已清理 \(old.count) 张超过 \(days) 天、已导出的底片")
-            : String(localized: "已清理 \(old.count + forgotten.count) 张底片（其中 \(forgotten.count) 张超过 \(unexportedDays) 天未导出）")
+        NSLog("SpektraLab negatives: to 最近删除 %d exported, %d never exported", old.count, forgotten.count)
+        guard trashPhotos(Set((old + forgotten).map(\.id))) else { return }
+        libraryMessage = String(localized: "已把 \(old.count + forgotten.count) 张到期的底片移到“最近删除”，\(Self.trashKeepDays) 天内可恢复")
     }
 
     // MARK: - culling
@@ -292,7 +293,7 @@ extension ViewModel {
         let waiting = unexportedShots(olderThanDays: Self.cullReminderDays)
         guard !waiting.isEmpty else { return nil }
         let days = Self.unexportedDeleteDays
-        let soon = days > 0 ? unexportedShots(olderThanDays: days - 1).count : 0
+        let soon = days > 0 ? unexportedShots(olderThanDays: days - 1).count { !$0.spared } : 0
         let bytes = negativeBytes(waiting)
         guard bytes >= 1_073_741_824 || soon > 0 else { return nil }
         return (waiting.count, bytes, soon)

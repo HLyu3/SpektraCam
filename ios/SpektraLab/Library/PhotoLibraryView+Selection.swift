@@ -236,3 +236,52 @@ extension PhotoLibraryView {
         }
     }
 }
+
+extension View {
+    /// 删除's question, on the button or the picture it is about: off 底片 only, or out of Photos too. `gone` once they are.
+    func askingDelete(_ ids: Set<UUID>, _ model: ViewModel, isPresented: Binding<Bool>, gone: @escaping () -> Void) -> some View {
+        // From Photos first (iOS asks once more), then from the library.
+        func withPhotos(_ assets: [String]) {
+            Task { @MainActor in
+                guard await model.deleteFromPhotos(assets) else { return }
+                model.trashPhotos(ids)
+                gone()
+            }
+        }
+        return self
+        .confirmationDialog(ids.count == 1 ? String(localized: "删除这张照片？") : String(localized: "删除这些照片？"),
+                            isPresented: isPresented,
+                            titleVisibility: .visible) {
+            let inPhotos = model.photosAssets(of: ids)
+            Button(String(localized: "只从底片删除 \(ids.count) 张"), role: .destructive) {
+                isPresented.wrappedValue = false       // before the selection goes, or the wall would ask as well
+                model.trashPhotos(ids)
+                gone()
+            }
+            let prints = model.printAssets(of: ids)
+            // Only the exported prints, the originals left in Photos (an imported photo's original is the owner's own
+            // picture; deleting both took it too).
+            if !prints.isEmpty, prints.count < inPhotos.count {
+                Button(String(localized: "同时删除导出的成片（\(prints.count) 张），保留原片"), role: .destructive) {
+                    withPhotos(prints)
+                }
+            }
+            if !inPhotos.isEmpty {
+                // Also the originals / prints these have in Photos (iOS asks once more).
+                Button(prints.isEmpty || prints.count == inPhotos.count
+                       ? String(localized: "同时从“照片”删除（\(inPhotos.count) 张）")
+                       : String(localized: "同时删除原片和成片（\(inPhotos.count) 张）"), role: .destructive) {
+                    withPhotos(inPhotos)
+                }
+            }
+            Button(String(localized: "取消"), role: .cancel) {}
+        } message: {
+            let inPhotos = model.photosAssets(of: ids), prints = model.printAssets(of: ids)
+            Text(inPhotos.isEmpty
+                 ? String(localized: "照片会移到底片的“最近删除”，\(ViewModel.trashKeepDays) 天内可以恢复，不影响系统相册。")
+                 : prints.isEmpty || prints.count == inPhotos.count
+                 ? String(localized: "这些照片在“照片”里还有原片或冲洗好的成片。“只从底片删除”不动“照片”，底片里的会移到“最近删除”；“同时从‘照片’删除”会把它们也移到“照片”的“最近删除”（iOS 会再确认一次，30 天内可恢复）。")
+                 : String(localized: "这些照片在“照片”里还有原片或冲洗好的成片。“只从底片删除”不动“照片”，底片里的会移到“最近删除”；“保留原片”只删导出的成片；“同时删除”会把它们移到“最近删除”（iOS 会再确认一次，30 天内可恢复）。"))
+        }
+    }
+}

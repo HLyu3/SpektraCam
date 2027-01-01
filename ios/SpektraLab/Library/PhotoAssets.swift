@@ -19,6 +19,7 @@ enum PhotoAssets {
     /// Those of `ids` that are in Photos, as far as the app may look; one in Photos' Recently Deleted is not.
     static func existing(_ ids: [String]) -> Set<String> {
         var there = Set<String>()
+        guard !ids.isEmpty else { return there }        // asking Photos anything can bring up its question for access
         PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { a, _, _ in there.insert(a.localIdentifier) }
         return there
     }
@@ -49,6 +50,22 @@ enum PhotoAssets {
             })
         }
         return (data, resource.uniformTypeIdentifier)
+    }
+
+    /// The beginning of the original, where a camera writes about the picture. Nothing when the original is in iCloud only.
+    static func head(_ asset: PHAsset, bytes: Int) async -> Data {
+        guard let resource = originalResource(asset) else { return Data() }
+        let pieces = AsyncStream<Data> { out in
+            let request = PHAssetResourceManager.default().requestData(for: resource, options: nil, dataReceivedHandler: { out.yield($0) },
+                                                                       completionHandler: { _ in out.finish() })
+            out.onTermination = { _ in PHAssetResourceManager.default().cancelDataRequest(request) }
+        }
+        var data = Data()
+        for await piece in pieces {
+            data.append(piece)
+            if data.count >= bytes { break }
+        }
+        return data
     }
 
     /// Save a file into Photos as it is (a DNG stays a DNG). Returns the new asset's identifier.

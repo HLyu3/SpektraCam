@@ -81,6 +81,7 @@ extension ViewModel {
             statusText = String(localized: "还没有可导出的照片")
             return
         }
+        setShowingOriginal(false)
         exporting = true
         estimateTask?.cancel()
         await estimateTask?.value                   // a decode under way holds memory
@@ -245,7 +246,7 @@ extension ViewModel {
                 let picture = cgImage
                 gainMap = await Task.detached(priority: .userInitiated) { HDRExport.attachment(for: picture, curve: hdrCurve) }.value
             }
-            let url = try await Self.write(cgImage, options: options, source: source, gainMap: gainMap, name: exportFileName(options))
+            let url = try await Self.write(cgImage, options: options, source: source, type: hint, gainMap: gainMap, name: exportFileName(options))
             if let map = gainMap, let src = CGImageSourceCreateWithURL(url as CFURL, nil) {
                 let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any]
                 NSLog("SpektraLab export: gain map %dx%d written %@, depth %@", map.map.width, map.map.height,
@@ -400,7 +401,9 @@ extension ViewModel {
         guard let source = exportSource() else { exportEstimate = nil; return }
         let options = exportOptions, size = exportPrintSize(source: source), picture = exportOutputSize(source: source)
         exportEstimate = ExportEstimate(width: size.width, height: size.height, options: options)
-        let key = "\(identityOfOriginal)|\(source.width)|\(options.colorSpace.rawValue)|" + exportLookKey(recipe: recipe, crop: crop)
+        let key = "\(identityOfOriginal)|\(source.width)|\(options.colorSpace.rawValue)|\(editor.printScale?.width ?? 0)|" + exportLookKey(recipe: recipe, crop: crop)
+        // The edge is measured from the canvas: wait for a picture that has it (`ExportSheet` asks again then).
+        if filmBorderEnabled, editor.printScale == nil { return }
         estimateTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled, let self else { return }

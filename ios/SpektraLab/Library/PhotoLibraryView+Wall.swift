@@ -31,6 +31,7 @@ extension PhotoLibraryView {
                         if count("pair") > 0 { chip(String(localized: "双拼"), "pair") }
                         starChip.id("stars")
                         filmChip.id("film")
+                        if !model.capture.recorded.isEmpty { clipsChip }
                         if !model.trash.isEmpty { trashChip }
                     }
                 }
@@ -84,17 +85,7 @@ extension PhotoLibraryView {
         let on = filter == value
         return Button {
             withAnimation(.snappy(duration: 0.2)) { filter = value }
-        } label: {
-            HStack(spacing: 4) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .semibold)) }
-                Text(title)
-            }
-            .font(.system(.caption, weight: .semibold))
-            .padding(.horizontal, 11)
-            .frame(height: 30)
-            .foregroundStyle(on ? Color.black : Color.labCream.opacity(0.8))
-            .background(on ? AnyShapeStyle(Color.labRed) : AnyShapeStyle(Color.white.opacity(0.07)), in: Capsule())
-        }
+        } label: { ChipLabel(title: title, symbol: symbol, on: on) }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
         .id(value)
@@ -102,17 +93,13 @@ extension PhotoLibraryView {
 
     /// 最近删除 (a sheet, not a filter), while anything is in it.
     var trashChip: some View {
-        Button { showingTrash = true } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "trash").font(.system(size: 10, weight: .semibold))
-                Text(String(localized: "最近删除 \(model.trash.count)"))
-            }
-            .font(.system(.caption, weight: .semibold))
-            .padding(.horizontal, 11)
-            .frame(height: 30)
-            .foregroundStyle(Color.labCream.opacity(0.8))
-            .background(Color.white.opacity(0.07), in: Capsule())
-        }
+        Button { showingTrash = true } label: { ChipLabel(title: String(localized: "最近删除 \(model.trash.count)"), symbol: "trash") }
+        .buttonStyle(.plain)
+    }
+
+    /// 视频冲洗 (a sheet, not a filter), while there are originals.
+    var clipsChip: some View {
+        Button { model.capture.clipsRequested = true } label: { ChipLabel(title: String(localized: "视频 \(model.capture.recorded.count)"), symbol: "film") }
         .buttonStyle(.plain)
     }
 
@@ -144,18 +131,7 @@ extension PhotoLibraryView {
     }
 
     private func menuChip(_ title: String, _ symbol: String, on: Bool, @ViewBuilder items: () -> some View) -> some View {
-        Menu(content: items) {
-            HStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
-                Text(on ? filterTitle : title)
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
-            }
-            .font(.system(.caption, weight: .semibold))
-            .padding(.horizontal, 11)
-            .frame(height: 30)
-            .foregroundStyle(on ? Color.black : Color.labCream.opacity(0.8))
-            .background(on ? AnyShapeStyle(Color.labRed) : AnyShapeStyle(Color.white.opacity(0.07)), in: Capsule())
-        }
+        Menu(content: items) { ChipLabel(title: on ? filterTitle : title, symbol: symbol, on: on, opens: true) }
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -378,5 +354,25 @@ extension PhotoLibraryView {
             group([item(String(localized: "导出原片"), "doc.badge.arrow.up") { await model.shareOriginal(photo.id) }]),
             group([item(String(localized: "删除"), "trash", .destructive) { (deleteIDs, deleteFrom, showingDelete) = ([photo.id], frame, true) }])
         ])
+    }
+}
+
+/// A chip over a wall; the chosen filter's is lit in amber. `opens`: a menu.
+struct ChipLabel: View {
+    let title: String
+    var symbol: String?
+    var on = false, opens = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .semibold)) }
+            Text(title)
+            if opens { Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)) }
+        }
+        .font(.system(.caption, weight: .semibold))
+        .padding(.horizontal, 11)
+        .frame(height: 30)
+        .foregroundStyle(on ? Color.black : Color.labCream.opacity(0.8))
+        .background(on ? Color.labRed : Color.white.opacity(0.07), in: Capsule())
     }
 }

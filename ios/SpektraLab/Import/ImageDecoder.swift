@@ -116,7 +116,7 @@ enum ImageDecoder {
             NSLog("SpektraLab Core Image RAW returned black; using LibRaw")
             return nil
         }
-        return try pixels(from: image, drawn: drawn)
+        return try pixels(from: SonyLens.corrected(image, data: data), drawn: drawn)
     }
 
     /// LibRaw's develop, scaled by Core Image's exposure so both decoders agree (upstream's `--scale`): the file's
@@ -212,6 +212,50 @@ enum ImageDecoder {
         data.starts(with: [0x49, 0x49, 0x2A, 0x00]) || data.starts(with: [0x4D, 0x4D, 0x00, 0x2A])
     }
 
+    /// A RAW in memory the system takes for a TIFF until it is told whose it is: Sony's, Pentax's and Samsung's then have no picture and no
+    /// EXIF at all, Nikon's its small preview. `type`: as the library knows it; without one it is guessed. Nil for everything
+    /// else, a real TIFF made from such a RAW too.
+    private static func untoldRAW(_ data: Data, _ type: UTType?) -> (source: CGImageSource, type: UTType, props: [CFString: Any])? {
+        guard isTIFF(data), let plain = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetType(plain) as String? == UTType.tiff.identifier
+        else { return nil }
+        for type in [type, inferredRAWTypeHint(for: data)].compactMap({ $0 }) where type.conforms(to: .rawImage) {
+            if let told = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceTypeIdentifierHint: type.identifier] as CFDictionary),
+               let props = CGImageSourceCopyPropertiesAtIndex(told, 0, nil) as? [CFString: Any] { return (told, type, props) }
+        }
+        return nil
+    }
+
+    /// What the file says of itself (EXIF, GPS, maker).
+    static func properties(of data: Data, type: UTType? = nil) -> [CFString: Any]? {
+        let plain = CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] }
+        guard let told = untoldRAW(data, type)?.props else { return plain }
+        func exif(_ p: [CFString: Any]?) -> Int { (p?[kCGImagePropertyExifDictionary] as? [CFString: Any])?.count ?? 0 }
+        // A Kodak's has its EXIF when told, though still no size.
+        return told[kCGImagePropertyPixelWidth] != nil || exif(told) > exif(plain) ? told : plain
+    }
+
+    /// The photograph as the system shows it, upright: a RAW with Apple's look.
+    static func systemPicture(_ data: Data, type: UTType? = nil) -> CIImage? {
+        if let told = untoldRAW(data, type), told.props[kCGImagePropertyPixelWidth] != nil {
+            return CIRAWFilter(imageData: data, identifierHint: told.type.identifier)?.outputImage
+        }
+        return CIImage(data: data, options: [.applyOrientationProperty: true])
+    }
+
+    /// The camera's own picture inside such a RAW, upright: there in no time, where a develop takes a second and a half. Nil when it does
+    /// not show the whole photograph: another shape, or black bars where the camera was set to one (16:9, 1:1).
+    static func ownPreview(of data: Data, type: UTType?, maxPixel: CGFloat) -> CGImage? {
+        guard let told = untoldRAW(data, type), let size = ExportWriter.pixelSize(of: data),
+              let image = CGImageSourceCreateThumbnailAtIndex(told.source, 0, [
+                kCGImageSourceCreateThumbnailFromImageIfAbsent: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: Int(maxPixel)] as CFDictionary) else { return nil }
+        func shape(_ w: Int, _ h: Int) -> Double { Double(max(w, h)) / Double(max(min(w, h), 1)) }
+        guard abs(shape(image.width, image.height) / shape(size.width, size.height) - 1) < 0.02 else { return nil }
+        let w = CGFloat(image.width), h = CGFloat(image.height), picture = CIImage(cgImage: image)
+        let edges = [CGRect(x: 0, y: 0, width: w, height: 4), CGRect(x: 0, y: 0, width: 4, height: h)]
+        return edges.contains { isBlack(picture.cropped(to: $0)) } ? nil : image
+    }
+
     /// 相机测光: the EV between the camera's own develop of a file (Core Image's default rendering — what Photos
     /// shows, the brightness the camera metered for) and this decoder's linear decode of it, by log-average
     /// luminance at a small size. Developing the linear frame this much brighter, without the engine's own meter, puts
@@ -219,7 +263,7 @@ enum ImageDecoder {
     /// where re-metering blew the kitchen out). Nil when either side cannot be read.
     nonisolated static func cameraExposureEV(data: Data, typeHint: UTType?) -> Double? {
         guard let space = linearProPhoto,
-              var apple = CIImage(data: data, options: [.applyOrientationProperty: true]),
+              var apple = systemPicture(data, type: typeHint),
               let ours = try? decode(data: data, maxLongEdge: 512, typeHint: typeHint) else { return nil }
         let long = max(apple.extent.width, apple.extent.height)
         if long > 512 { apple = apple.transformed(by: CGAffineTransform(scaleX: 512 / long, y: 512 / long)) }

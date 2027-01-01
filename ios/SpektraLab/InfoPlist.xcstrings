@@ -65,6 +65,23 @@
           }
         }
       }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With “Record Location” on, Spektra Cam looks up where you are while the camera is open and writes it into the photos you take. It is sent nowhere."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开“记录拍摄地点”后，Spektra Cam 在相机打开时定位，把地点写进你拍的照片文件里，不会发到别处。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

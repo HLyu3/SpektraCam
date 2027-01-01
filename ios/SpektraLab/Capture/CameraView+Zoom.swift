@@ -197,7 +197,9 @@ extension CameraView {
         }
     }
 
+    /// One press, one picture of that moment: while the camera cannot expose yet the press is not taken (`ShutterGate`).
     func shoot() {
+        guard let ticket = camera.gate.take() else { return }
         pending += 1
         withAnimation(.easeOut(duration: 0.06)) { blink = true }
         withAnimation(.easeIn(duration: 0.2).delay(0.06)) { blink = false }
@@ -215,7 +217,7 @@ extension CameraView {
 #endif
         let format = chosen, film = roll, look = shotLook, develop = true, flashMode = CameraController.Flash(rawValue: flash) ?? .off, save = toPhotos
         Task {
-            defer { pending -= 1 }
+            defer { pending -= 1; camera.gate.release(ticket) }      // however the shot ended, the shutter opens again
             do {
                 let result = try await camera.capture(format, flash: flashMode)
 #if DEBUG

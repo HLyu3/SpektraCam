@@ -131,6 +131,10 @@ final class EditorSessionStore {
     /// The large develops being made (`largeDevelop`), by photo.
     @ObservationIgnored var largeDevelops: [UUID: Task<UIImage?, Never>] = [:]
 
+    /// 片边 is on but left off the canvas while 修复 or the eyedropper works on the bare picture (`setEdgeAside`).
+    var edgeAside = false
+    /// Set aside, and still in the picture on the canvas.
+    var edgeLeaving = false
     /// The eyedropper is out: the next tap on the picture is a grey to balance on.
     var pickingNeutral = false
     /// 修复 is open: one finger on the picture is its own.

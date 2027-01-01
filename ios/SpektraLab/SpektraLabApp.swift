@@ -1,6 +1,7 @@
 //  SpektraLabApp.swift — the app: one window, one `ViewModel` (which owns the one engine), and the root view that
 //  shows the editor while a photo is open and the 底片 / camera / light table pages otherwise.
 
+import Security
 import SwiftUI
 
 @main
@@ -11,6 +12,19 @@ struct SpektraLabApp: App {
     init() {
         CrashLog.install()          // first: a crash anywhere after this leaves a note for the next launch
         GPUWork.watch()
+        Self.forgetCameraLink()
+    }
+
+    /// The connection to a Sony camera was taken out again (2026-12-30): its user name and password leave the Keychain, where
+    /// even deleting the app would have left them, and its settings go with them. Once.
+    private static func forgetCameraLink() {
+        let settings = UserDefaults.standard, done = "SpektraLab.cameraLinkForgotten"
+        guard !settings.bool(forKey: done) else { return }
+        let status = SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: "SpektraLab.camera"] as CFDictionary)
+        NSLog("SpektraLab camera login: %@", status == errSecSuccess ? "deleted" : status == errSecItemNotFound ? "none kept" : "not deleted (\(status))")
+        guard status == errSecSuccess || status == errSecItemNotFound else { return }      // tried again at the next launch
+        for key in ["ImportTo", "Saved", "Shortcut", "Columns", "ImportRaw", "ImportRawAlbum"] { settings.removeObject(forKey: "SpektraLab.camera" + key) }
+        settings.set(true, forKey: done)
     }
 
     var body: some Scene {
@@ -42,8 +56,8 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.22), value: model.editingPhotoID)
-        // A long export or import: the screen does not lock over it.
-        .onChange(of: model.exporting || model.batchExporting || model.libraryBusy != nil) { _, busy in
+        // A long export or import, a film in its bath: the screen does not lock over it.
+        .onChange(of: model.exporting || model.batchExporting || model.libraryBusy != nil || model.capture.inDarkroom || model.capture.atLab != nil || !model.capture.clipQueue.isEmpty) { _, busy in
             UIApplication.shared.isIdleTimerDisabled = busy
         }
         // A file sent from another app ("Open in Spektra Cam"): imported, then its Inbox copy removed.

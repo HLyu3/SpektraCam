@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 import ImageIO
 import CoreImage
 import Observation
+import simd
 
 extension ViewModel {
     /// Develop this shot with its look, in the app, after the ones before it: its wall thumbnail and the 3072 px
@@ -136,12 +137,12 @@ extension ViewModel {
 
     /// A frame from the camera, onto the wall with its roll's film and that film's paper.
     /// Returns the wall thumbnail, nil when it could not be kept.
+    /// `own`: what else is this photo's (一卷's frame and number), set before it is first saved and developed.
     func addCapturedShot(_ data: Data, isRAW: Bool, look: PhotoRecipe, toPhotos: Bool = false,
-
-                         develop: Bool = false, zoom: Double = 1, askedLongEdge: Int = 0) async -> UIImage? {
+                         develop: Bool = false, zoom: Double = 1, askedLongEdge: Int = 0, frame: Int? = nil, file: URL? = nil, own: (inout LibraryPhoto) -> Void = { _ in }) async -> UIImage? {
         let type: UTType = isRAW ? (UTType("com.adobe.raw-image") ?? .rawImage) : .heic
         do {
-            let id = try await addPhoto(data: data, name: "", typeHint: type)
+            let id = try await addPhoto(data: data, name: "", typeHint: type, frame: frame, file: file)
             guard let index = library.firstIndex(where: { $0.id == id }) else { return nil }
             // Numbered once it is on the wall, with no await in between: shots in quick succession took the same number.
             library[index].name = String(format: String(localized: "胶卷 %03d"), highestNumber(after: ["胶卷 ", "Roll "]) + 1)
@@ -155,6 +156,7 @@ extension ViewModel {
                 library[index].crop = FrameCrop(width: 1 / zoom, height: 1 / zoom)
                 NSLog("SpektraLab capture: RAW at %.2fx kept whole (%d px), cropped in the library", zoom, long)
             }
+            own(&library[index])
             saveLibraryManifest()
             let thumbnail = library[index].thumbnail     // before the await below: a shot landing meanwhile moves indices
             if develop { queueDevelop(id) }
@@ -194,9 +196,10 @@ extension ViewModel {
     /// the engine. Colour and tone only — the chart is developed with every spatial effect off
     /// (grain, halation, glare, lens, leaks, edge), on a 300 mm "film" so the couplers' 20–200 µm
     /// diffusion stays inside one sample's 8 × 8 block.
-    func viewfinderLUT(roll: String, paper: String? = nil) async -> Data? {
+    /// `log`: for frames in Apple Log or Log 2 (拍完再冲): their codes in, not sRGB's.
+    func viewfinderLUT(roll: String, paper: String? = nil, log: VideoSettings.Space? = nil) async -> Data? {
         guard var look = rollRecipe(roll, paper: paper) else { return nil }
-        let key = exportLookKey(recipe: look, crop: nil)     // sorted: a plain encode orders `params` anew every time
+        let key = exportLookKey(recipe: look, crop: nil) + (log.map { "|" + $0.rawValue } ?? "")     // sorted: a plain encode orders `params` anew every time
         if let cached = viewfinderLUTs[key] { return cached }
         // A shot being developed holds the engine, and so does a photo being opened: the chart waits its turn (another roll
         // picked meanwhile ends the wait).
@@ -213,13 +216,19 @@ extension ViewModel {
         let n = Self.viewfinderLUTSize, tiles = 5, block = 8
         let side = tiles * n * block
         var chart = [Float](repeating: 0, count: side * side * 3)
+        let fromLog = AppleLog.toProPhoto(wide: log == .log2)
         for b in 0..<n {
             let tx = (b % tiles) * n, ty = (b / tiles) * n
             for g in 0..<n {
                 for r in 0..<n {
                     // The video frame's colour as the scene the RAW sees (ViewfinderCalibration).
-                    let scene = ViewfinderCalibration.scene((Float(r) / Float(n - 1), Float(g) / Float(n - 1), Float(b) / Float(n - 1)))
-                    let rgb = [scene.0, scene.1, scene.2]
+                    let code = SIMD3(Float(r), Float(g), Float(b)) / Float(n - 1)
+                    let scene = ViewfinderCalibration.scene((code.x, code.y, code.z))
+                    var rgb = [scene.0, scene.1, scene.2]
+                    if log != nil {
+                        let light = simd_max(fromLog * SIMD3(AppleLog.linear(code.x), AppleLog.linear(code.y), AppleLog.linear(code.z)), .zero)
+                        rgb = [light.x, light.y, light.z]
+                    }
                     for dy in 0..<block {
                         let row = ((ty + g) * block + dy) * side
                         for dx in 0..<block {

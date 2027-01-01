@@ -17,6 +17,12 @@ struct RepairPanel: View {
         ToolScroll {
             if let refusal {
                 Note(refusal)
+                if model.edgeInTheWay && model.recipe.noFilm != true {
+                    PanelButton(title: model.editor.edgeLeaving ? String(localized: "正在收起片边…") : String(localized: "收起片边，开始修复"), symbol: "bandage") {
+                        model.setEdgeAside(true)
+                    }
+                    .disabled(model.editor.edgeLeaving)
+                }
             } else {
                 HStack(spacing: 10) {
                     Picker(String(localized: "方式"), selection: mode(picked)) {
@@ -49,6 +55,7 @@ struct RepairPanel: View {
         // The next one is another kind than the picked one: let that go, or its controls would seem to be the next one's.
         .onChange(of: line) { _, _ in model.editor.repairPicked = nil }
         .onDisappear {
+            model.setEdgeAside(false)
             model.pickingRepair = false
             model.editor.repairPicked = nil
             model.editor.repairHeld = nil

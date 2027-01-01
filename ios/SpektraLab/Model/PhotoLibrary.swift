@@ -52,6 +52,8 @@ struct LibraryPhoto: Identifiable {
     var exportedLook: String? = nil
     /// 虚拟副本: the photo whose original this shares.
     var variantOf: UUID? = nil
+    /// Brought back from 最近删除: the automatic cleaning leaves it alone from then on.
+    var spared = false
     var isEdited: Bool
     var thumbnail: UIImage
 
@@ -91,6 +93,7 @@ struct LibraryManifestEntry: Codable {
     var exportedAssetID: String? = nil
     var exportedLook: String? = nil
     var variantOf: UUID? = nil
+    var spared: Bool? = nil
     var isEdited: Bool
 }
 

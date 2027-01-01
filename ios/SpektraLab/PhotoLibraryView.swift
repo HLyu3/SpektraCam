@@ -58,6 +58,8 @@ struct PhotoLibraryView: View {
     @State var going: (id: UUID, turn: Int)?
     /// 照片信息 open for this photo.
     @State var infoFor: UUID?
+    /// The roll that is asked about before it is thrown away.
+    @State var throwing: UUID?
 
     var selectablePhotoIDs: Set<UUID> {
         Set(model.library.lazy.filter { matches($0, filter) }.map(\.id))
@@ -138,13 +140,23 @@ struct PhotoLibraryView: View {
 
     /// Header, banners and chips, and what is said where there are no photos: it scrolls with them.
     func top(_ photos: Int) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             AnyView(header)
             if let recipe = model.clipboardRecipe {
                 clipboardBanner(recipe)
             }
             if !selecting, let u = updates.available {
                 updateBanner(u)
+            }
+            if !selecting, let r = model.capture.roll {
+                rollBanner(r)
+            }
+            if !selecting {
+                // One roll waiting has its card; more of them stand on their shelf.
+                let waiting = model.capture.waiting
+                ForEach(waiting.count > 1 ? model.capture.rolls.filter { $0.id == model.capture.atLab } : model.capture.rolls) { filmBanner($0) }
+                if waiting.count > 1 { shelfBanner(waiting) }
+                ClipCard(model: model)
             }
             if !selecting, let r = model.cullReminder {
                 cullBanner(r)
@@ -196,6 +208,7 @@ struct PhotoLibraryView: View {
             }
             .sheet(isPresented: $showingSettings) { SettingsView(model: model) }
             .sheet(isPresented: $showingTrash) { TrashView(model: model) }
+            .sheet(isPresented: Binding(get: { model.capture.clipsRequested }, set: { model.capture.clipsRequested = $0 })) { ClipsView(model: model) }
             .sheet(isPresented: $choosingPasteParts) { PasteGroupsSheet(model: model) }
             .sheet(isPresented: $exportSettingsOpen) { ExportSettingsSheet(model: model) }
             .sheet(isPresented: Binding(get: { infoFor != nil }, set: { if !$0 { infoFor = nil } })) {
@@ -270,78 +283,37 @@ struct PhotoLibraryView: View {
 
     /// 删除's question: beside the selection's button, or the photo whose menu it was.
     func askingDelete(_ content: some View, whileSelecting: Bool) -> some View {
-        content
-        .confirmationDialog(deleteIDs.count == 1 ? String(localized: "删除这张照片？") : String(localized: "删除这些照片？"),
-                            isPresented: Binding(get: { showingDelete && selecting == whileSelecting }, set: { showingDelete = $0 }),
-                            titleVisibility: .visible) {
-            let inPhotos = model.photosAssets(of: deleteIDs)
-            Button(String(localized: "只从底片删除 \(deleteIDs.count) 张"), role: .destructive) {
-                showingDelete = false       // before `selecting` goes, or the page would ask as well
-                model.trashPhotos(deleteIDs)
-                deleteIDs = []
-                leaveSelecting()
-            }
-            let prints = model.printAssets(of: deleteIDs)
-            // Only the exported prints, the originals left in Photos (an imported photo's original is the owner's own
-            // picture; deleting both took it too).
-            if !prints.isEmpty, prints.count < inPhotos.count {
-                Button(String(localized: "同时删除导出的成片（\(prints.count) 张），保留原片"), role: .destructive) {
-                    deleteWithPhotos(prints)
-                }
-            }
-            if !inPhotos.isEmpty {
-                // Also the originals / prints these have in Photos (iOS asks once more).
-                Button(prints.isEmpty || prints.count == inPhotos.count
-                       ? String(localized: "同时从“照片”删除（\(inPhotos.count) 张）")
-                       : String(localized: "同时删除原片和成片（\(inPhotos.count) 张）"), role: .destructive) {
-                    deleteWithPhotos(inPhotos)
-                }
-            }
-            Button(String(localized: "取消"), role: .cancel) { deleteIDs = [] }
-        } message: {
-            let inPhotos = model.photosAssets(of: deleteIDs), prints = model.printAssets(of: deleteIDs)
-            Text(inPhotos.isEmpty
-                 ? String(localized: "照片会移到底片的“最近删除”，\(ViewModel.trashKeepDays) 天内可以恢复，不影响系统相册。")
-                 : prints.isEmpty || prints.count == inPhotos.count
-                 ? String(localized: "这些照片在“照片”里还有原片或冲洗好的成片。“只从底片删除”不动“照片”，底片里的会移到“最近删除”；“同时从‘照片’删除”会把它们也移到“照片”的“最近删除”（iOS 会再确认一次，30 天内可恢复）。")
-                 : String(localized: "这些照片在“照片”里还有原片或冲洗好的成片。“只从底片删除”不动“照片”，底片里的会移到“最近删除”；“保留原片”只删导出的成片；“同时删除”会把它们移到“最近删除”（iOS 会再确认一次，30 天内可恢复）。"))
+        content.askingDelete(deleteIDs, model, isPresented: Binding(get: { showingDelete && selecting == whileSelecting }, set: { showingDelete = $0 })) {
+            leaveSelecting()
         }
     }
 
     // MARK: - header
 
     var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-        // A line of its own: beside four buttons the English was cut short.
-        Text(String(localized: "SPEKTRA CAM · 暗房"))
-            .font(.system(.caption2, design: .monospaced, weight: .bold))
-            .tracking(1.6)
-            .foregroundStyle(Color.labRed.opacity(0.9))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
         HStack(spacing: 12) {
-            Text(selecting ? String(localized: "选择照片") : String(localized: "底片"))
-                .font(.system(.largeTitle, weight: .bold))
-                .tracking(-0.6)
-                .foregroundStyle(Color.labCream)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(selecting ? String(localized: "选择照片") : String(localized: "底片"))
+                    .font(.system(.largeTitle, weight: .bold))
+                    .tracking(-0.6)
+                    .foregroundStyle(Color.labCream)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                Text(subtitle)
+                    .font(.system(.caption, design: .monospaced, weight: .medium))
+                    .foregroundStyle(Color.labDim)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
             Spacer(minLength: 8)
             if !sideRail {
                 LabGlassGroup(spacing: 8) { HStack(spacing: 8) { headerButtons } }
             }
         }
-        // The stats on a line of their own, the full width: beside four buttons they were cut short.
-        Text(subtitle)
-            .font(.system(.caption, design: .monospaced, weight: .medium))
-            .foregroundStyle(Color.labCream.opacity(0.5))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-        }
-        .padding(.top, 2)
     }
 
-    /// Select, import, light table, settings: in the header, or down the side rail.
+    /// Select, import, and the other rooms by name (three icons of their own until 2027-01-01, and a drop told nobody
+    /// it was the darkroom): in the header, or down the side rail.
     @ViewBuilder var headerButtons: some View {
         if !model.library.isEmpty {
             headerButton(selecting ? "xmark" : "checkmark.circle", selecting ? String(localized: "结束选择") : String(localized: "选择照片")) {
@@ -357,15 +329,30 @@ struct PhotoLibraryView: View {
                 Button { showingPicker = true } label: { Label(String(localized: "从“照片”选…"), systemImage: "photo.on.rectangle") }
                 Button { showingFileImporter = true } label: { Label(String(localized: "从文件 / 存储卡导入…"), systemImage: "sdcard") }
             } label: {
-                Image(systemName: "plus")
-                    .font(.system(.callout, weight: .semibold))
-                    .foregroundStyle(Color.labCream)
-                    .frame(width: 44, height: 44)
-                    .labGlassInteractive(in: Circle())
+                headerLabel("plus")
             }
             .accessibilityLabel(String(localized: "导入照片"))
-            headerButton("light.panel", String(localized: "观片台")) { model.lightTableRequested = true }
-            headerButton("gearshape", String(localized: "设置")) { showingSettings = true }
+            let rolls = model.capture.waiting.count
+            Menu {
+                Button { model.capture.shelfRequested = true } label: {
+                    Label(String(localized: "暗房"), systemImage: rolls == 0 ? "drop" : "drop.fill")
+                    Text(rolls == 0 ? String(localized: "冲胶卷、印照片") : String(localized: "架子上有 \(rolls) 卷胶卷"))
+                }
+                Button { model.lightTableRequested = true } label: {
+                    Label(String(localized: "观片台"), systemImage: "light.panel")
+                    Text(String(localized: "把照片摆在灯箱上看"))
+                }
+                Divider()
+                Button { showingSettings = true } label: { Label(String(localized: "设置"), systemImage: "gearshape") }
+            } label: {
+                headerLabel("ellipsis")
+                    .overlay(alignment: .topTrailing) {
+                        // Rolls wait in the darkroom.
+                        if rolls > 0 { Circle().fill(Color.labRed).frame(width: 10, height: 10).offset(x: -3, y: 3) }
+                    }
+            }
+            .accessibilityLabel(String(localized: "更多"))
+            .accessibilityValue(rolls == 0 ? "" : String(localized: "架子上有 \(rolls) 卷胶卷"))
         }
     }
 
@@ -392,7 +379,7 @@ struct PhotoLibraryView: View {
 
     /// The way to the camera: a shutter at the wall's bottom-right corner (no tab bar since 2026-11-17).
     var cameraButton: some View {
-        Button { model.cameraRequested = true } label: {
+        Button { model.shootRequested = .ask } label: {
             ZStack {
                 Circle().strokeBorder(Color.labCream.opacity(0.9), lineWidth: 3)
                 Circle().fill(Color.labRed).padding(7)
@@ -407,26 +394,16 @@ struct PhotoLibraryView: View {
         .accessibilityLabel(String(localized: "拍摄"))
     }
 
-    /// Deletes these pictures from Photos (iOS asks once more), then the photos from the library.
-    func deleteWithPhotos(_ assets: [String]) {
-        let ids = deleteIDs
-        deleteIDs = []
-        Task { @MainActor in
-            if await model.deleteFromPhotos(assets) {
-                model.trashPhotos(ids)
-                leaveSelecting()
-            }
-        }
+    private func headerLabel(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(.callout, weight: .semibold))
+            .foregroundStyle(Color.labCream)
+            .frame(width: 44, height: 44)
+            .labGlassInteractive(in: Circle())
     }
 
-    func headerButton(_ symbol: String, _ label: String, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            Image(systemName: symbol)
-                .font(.system(.callout, weight: .semibold))
-                .foregroundStyle(Color.labCream)
-                .frame(width: 44, height: 44)
-                .labGlassInteractive(in: Circle())
-        }
+    private func headerButton(_ symbol: String, _ label: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) { headerLabel(symbol) }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityRemoveTraits(.isSelected)      // a checkmark symbol brings it along

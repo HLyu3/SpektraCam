@@ -381,8 +381,8 @@ struct CropScreen: View {
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { setAngle(0) }
             .accessibilityHidden(true)      // the slider says both
-            Slider(value: Binding(get: { shownAngle }, set: { setAngle((($0 * 10).rounded() / 10) * (flip ? -1 : 1)) }),
-                   in: -FrameCrop.maxAngle...FrameCrop.maxAngle)
+            LabSlider(value: Binding(get: { shownAngle }, set: { setAngle((($0 * 10).rounded() / 10) * (flip ? -1 : 1)) }),
+                      range: -FrameCrop.maxAngle...FrameCrop.maxAngle)
                 .tint(Color.labRed)
                 .accessibilityLabel(String(localized: "拉直"))
                 .accessibilityValue(String(format: "%.1f°", shownAngle))
@@ -456,7 +456,7 @@ struct CropScreen: View {
             Text(title).font(.footnote).lineLimit(1).minimumScaleFactor(0.6).frame(width: 64, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { set(0) }
-            Slider(value: Binding(get: { value }, set: { set(($0 * 100).rounded() / 100) }), in: -1...1)
+            LabSlider(value: Binding(get: { value }, set: { set(($0 * 100).rounded() / 100) }), range: -1...1)
                 .tint(Color.labRed)
             Text(String(format: "%+.0f", value * 100))
                 .font(.caption.monospacedDigit())

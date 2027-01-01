@@ -11,12 +11,6 @@ struct RecipesView: View {
     @State private var newName = ""
     @State private var toast: String?
 
-    private var kinds: [(String, [Stock])] {
-        [(String(localized: "彩色负片"), model.films.filter { !$0.monochrome && $0.type == .negative }),
-         (String(localized: "反转片"), model.films.filter { $0.type == .positive }),
-         (String(localized: "黑白负片"), model.films.filter(\.monochrome))].filter { !$0.1.isEmpty }
-    }
-
     var body: some View {
             List {
                 Section {
@@ -43,8 +37,8 @@ struct RecipesView: View {
                 if !favourites.isEmpty {
                     Section(String(localized: "收藏的胶片")) { ForEach(favourites) { film($0) } }
                 }
-                ForEach(kinds, id: \.0) { title, stocks in
-                    Section("\(title) · \(stocks.count)") { ForEach(stocks) { film($0) } }
+                ForEach(Array(Stock.grouped(model.films).enumerated()), id: \.offset) { _, group in
+                    Section("\(group.0) · \(group.1.count)") { ForEach(group.1) { film($0) } }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -70,7 +64,7 @@ struct RecipesView: View {
 
     private func film(_ stock: Stock) -> some View {
         let starred = model.favoriteFilms.contains(stock.id)
-        return row(title: stock.name, detail: nil, artwork: stock, loaded: roll == stock.id) { load(stock.id, stock.name) }
+        return row(title: stock.name, detail: stock.character, artwork: stock, loaded: roll == stock.id) { load(stock.id, stock.name) }
             .swipeActions(edge: .leading) {
                 Button { model.toggleFavoriteFilm(stock.id) } label: { Label(starred ? String(localized: "取消收藏") : String(localized: "加入收藏"), systemImage: starred ? "star.slash" : "star") }
                     .tint(Color.labRed)

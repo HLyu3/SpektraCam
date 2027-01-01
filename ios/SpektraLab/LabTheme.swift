@@ -26,8 +26,9 @@ extension View {
         modifier(LabGlassSurface(active: active, interactive: false, shape: shape))
     }
 
+    /// For buttons: the whole shape takes the tap, the gaps between its words too.
     nonisolated func labGlassInteractive<S: Shape>(_ active: Bool = true, in shape: S) -> some View {
-        modifier(LabGlassSurface(active: active, interactive: true, shape: shape))
+        modifier(LabGlassSurface(active: active, interactive: true, shape: shape)).contentShape(shape)
     }
 
     /// Words over a photo: the glass on a dark ground, so they read on a white sky too.
@@ -50,11 +51,12 @@ extension View {
 }
 
 extension View {
-    /// Sheets and popovers: the system's Liquid Glass on iOS 26 and later (the darkroom ink shows through it);
-    /// the opaque ink before it.
+    /// Sheets and popovers: the system's Liquid Glass on iOS 26 and later, on a dark ground: over the bare glass small words
+    /// had a contrast of 2.5 on a live viewfinder; the opaque ink before it.
+    /// Once per sheet (`anchoredPanel` does it for what it shows).
     @ViewBuilder
     func labSheetBackground() -> some View {
-        if #available(iOS 26.0, *) { self } else { presentationBackground(Color.labInk) }
+        if #available(iOS 26.0, *) { background(Color.labInk.opacity(0.72).ignoresSafeArea()) } else { presentationBackground(Color.labInk) }
     }
 }
 
@@ -177,6 +179,23 @@ struct AnchoredPanel<Panel: View>: ViewModifier {
                     .presentationDetents([.medium, .large])
                     .labSheetBackground()
             }
+    }
+}
+
+/// A slider filled from its neutral value (0 of −1…1), not from its left end: at 0 it then looks untouched. iOS 26's own; before
+/// that the plain slider.
+struct LabSlider: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    /// nil = 0 where the range reaches both ways, else the left end.
+    var neutral: Double? = nil
+
+    var body: some View {
+        if #available(iOS 26.0, *), let neutral = neutral ?? (range.lowerBound < 0 && range.upperBound > 0 ? 0 : nil) {
+            Slider(value: $value, in: range, neutralValue: neutral) { EmptyView() }
+        } else {
+            Slider(value: $value, in: range)
+        }
     }
 }
 

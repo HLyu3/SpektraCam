@@ -29,6 +29,25 @@ struct Note: View {
     }
 }
 
+/// A panel's one large button.
+struct PanelButton: View {
+    let title: String
+    let symbol: String
+    var on = false
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(on ? Color.labRed.opacity(0.35) : Color.white.opacity(0.08), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.labCream)
+    }
+}
+
 struct ToggleRow: View {
     let title: String
     var note: String?
@@ -147,10 +166,13 @@ struct StockPanel: View {
                     ChipRow(title: String(localized: "号数"), options: model.catalog.grades.map { ($0.name, $0.name) },
                             selected: model.paperGrade) { model.setPaperGrade($0) }
                 } else {
-                    Text(papers ? model.currentPaperName : model.currentLookName)
+                    // The film and the paper are named in the capsule at the top and on their own tiles: here, what they are.
+                    let stock = model.catalog.stock(selected)
+                    Text(stock.map { [$0.kind, $0.character].compactMap { $0 }.joined(separator: " · ") } ?? (papers ? model.currentPaperName : model.currentLookName))
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Color.labCream)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Spacer()
                 }
                 if !papers && model.recipe.noFilm != true {
@@ -206,6 +228,8 @@ struct StockPanel: View {
                     }
                 }
                 .onAppear { proxy.scrollTo(selected, anchor: .center) }
+                // Chosen elsewhere (全部, a paste, an undo): brought into view. One tapped here is in view and stays put.
+                .onChange(of: selected) { withAnimation(.snappy) { proxy.scrollTo(selected) } }
             }
         }
         .padding(.top, 6)

@@ -35,7 +35,7 @@ struct NoFilmTile: View {
             }
             .foregroundStyle(Color.labCream)
             .padding(.horizontal, 5)
-            .frame(width: 168, height: 58)
+            .frame(minWidth: StockTile.width, idealWidth: StockTile.width, maxWidth: .infinity, minHeight: 58, maxHeight: 58)
             .background(on ? Color.labRed.opacity(0.12) : Color.white.opacity(0.035),
                         in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
@@ -89,7 +89,7 @@ struct StockBrowser: View {
             }
             .foregroundStyle(Color.labCream)
             .padding(.horizontal, 5)
-            .frame(width: 168, height: 58)
+            .frame(minWidth: StockTile.width, idealWidth: StockTile.width, maxWidth: .infinity, minHeight: 58, maxHeight: 58)
             .background(on ? Color.labRed.opacity(0.12) : Color.white.opacity(0.035),
                         in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
@@ -109,7 +109,7 @@ struct StockBrowser: View {
         NavigationStack {
             ScrollView {
                 // Not lazy: a LazyVGrid with pinned headers jumped while scrolling back up.
-                TileFlow(spacing: 8) {
+                TileFlow(spacing: 8, tile: StockTile.width) {
                     // The camera's roll can also be no film at all; so can the photo in the editor.
                     if !papers {
                         let plain = pickFilm != nil ? current?.isEmpty == true : model.recipe.noFilm == true
@@ -191,7 +191,6 @@ struct StockBrowser: View {
         }
         .tint(Color.labRed)
         .presentationDetents([.medium, .large])
-        .labSheetBackground()
     }
 }
 
@@ -202,6 +201,8 @@ struct FullRow: LayoutValueKey { static let defaultValue = false }
 /// shortcut: lays out every tile at once, fine for the ~100 stocks there are.
 struct TileFlow: Layout {
     var spacing: CGFloat = 8
+    /// Tiles at least this wide, as many a row as fit and stretched to fill it; nil = every view as wide as it likes.
+    var tile: CGFloat? = nil
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 360
@@ -217,16 +218,24 @@ struct TileFlow: Layout {
 
     private func place(_ subviews: Subviews, width: CGFloat) -> (spots: [CGRect], height: CGFloat) {
         var spots: [CGRect] = [], x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
+        let even = tile.map { Self.width(of: $0, in: width, spacing: spacing) }
         for v in subviews {
             var size = v.sizeThatFits(.unspecified)
+            if let even { size = v.sizeThatFits(ProposedViewSize(width: even, height: nil)); size.width = even }
             let wide = v[FullRow.self]
             if wide { size = v.sizeThatFits(ProposedViewSize(width: width, height: nil)); size.width = width }
-            if x > 0 && (wide || x + size.width > width) { x = 0; y += row + spacing; row = 0 }
+            if x > 0 && (wide || x + size.width > width + 0.5) { x = 0; y += row + spacing; row = 0 }
             spots.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
             row = max(row, size.height)
             if wide { x = 0; y += row + spacing; row = 0 } else { x += size.width + spacing }
         }
         return (spots, y + row)
+    }
+
+    /// What `tile` is stretched to when as many as fit share the row.
+    static func width(of tile: CGFloat, in width: CGFloat, spacing: CGFloat) -> CGFloat {
+        let n = max(1, ((width + spacing) / (tile + spacing)).rounded(.down))
+        return (width - spacing * (n - 1)) / n
     }
 }
 

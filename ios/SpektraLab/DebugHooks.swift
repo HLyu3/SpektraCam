@@ -13,6 +13,24 @@
 //                          [{"w":8064,"h":5376,"delta":{"film_stock":"kodak_portra_400"},"save":"name"}, …]
 //                          "turns":20: so many exposure changes first, each with its picture, as a slider makes them;
 //                          "written": what iOS counts as written to disk meanwhile
+//    _FINDER=<file>        the camera page with that picture (in tmp/, upright, 3:4) in place of what the lens sees, for a
+//                          screenshot; the lenses are the phone's own, shutter and ISO made up, nothing is shot
+//    _PAPERS=1             the camera page with its shelf open and the 相纸 list over it
+//    _BURST=<n>            with _LIBRARY=scratch: the camera page, the shutter pressed n times 150 ms apart; the log has
+//                          each shot's exposure against its press; what was shot is removed again; _BURST_ON=front|13|100 another lens
+//    _PLACE=<lat>,<lon>    拍摄地点 as if the phone were there, without the permission (the setting itself by argument:
+//                          -SpektraLab.cameraPlace '<true/>'); what each shot's file then says is in the log of _BURST
+//    _TIMER=3|10           with _BURST: the self-timer set, so the press starts it
+//    _DARKROOM=1|play  the darkroom of the first roll waiting; play: gone through by itself, one print made; with _LIBRARY=scratch only
+//    _SHELF=1              the shelf with the rolls waiting
+//    _ROLL=1|play|shoot    一卷: opened; a roll of 12 going through by itself, frame times logged; with _LIBRARY=scratch a roll of 3 really
+//                          taken, each picture's file, size, exposure and look in the log
+//    _CLIP=<file>, _SHOOT_CLIP=<s>  拍完再冲 with a made-up recording, or a real one on a phone; see Video/ClipCheck.swift
+//    _VIDEO_MODES=1             the camera through every kind of 视频 and back, on every lens; nothing is recorded
+//    _ORIGINAL_CHECK=n     原图 of the first n photos, by the viewer's way and the editor's: size and time, or why not; changes nothing
+//    _LEVEL_CHECK=n        gravity (Apple's maker note) against the straight lines in n of the library's iPhone photos, and the motion
+//                          sensors at rest: is the level off? Reads only what is on the phone, logs angles, changes nothing
+//    _TILT=<x>,<y>         gravity along the screen's right and up, for the camera's level (0.0122,-0.9999 = 0.7° off; 0.1,-0.1 = flat)
 //    _FIND_CHECK=n         自动查找 over n photos of the library, dust then scratches: time, memory, how many; changes nothing
 //    _LIBRARY=scratch      an empty library in tmp/ in place of the owner's (a phone's photos stay out of it); with _PATH=<file in
 //                          tmp/> to bring a photo in, and _EXPORT, after which both are removed
@@ -28,15 +46,111 @@
 //    _DETAIL_CHECK=1|dump  the zoom's detail against the preview under it, block by block, in the log; dump: both into tmp/
 
 #if DEBUG
+import CoreLocation
+import CoreMotion
 import Photos
 import SwiftUI
 import UniformTypeIdentifiers
+import Vision
 
 private let testEnvironment = ProcessInfo.processInfo.environment
 
 enum DebugHooks {
+    /// _FINDER: the picture every camera frame is swapped for; the page then stands upright and reads as on a sunny day.
+    nonisolated(unsafe) static let finder: CVPixelBuffer? = test("FINDER").flatMap { pixels(of: .temporaryDirectory.appending(path: $0)) }
+    /// _PAPERS
+    static let papers = test("PAPERS") == "1"
+    /// _TILT: gravity along the screen's right and up, as the level is to read it.
+    static let tilt: [Double]? = test("TILT")?.split(separator: ",").compactMap { Double($0) }
+    /// The same picture as a file: what 一卷 takes with it.
+    static var finderFile: Data? { test("FINDER").flatMap { try? Data(contentsOf: .temporaryDirectory.appending(path: $0)) } }
     /// _LIBRARY=scratch: an empty library in tmp/ in place of the owner's, which is not even opened.
     static let scratchLibrary: URL? = test("LIBRARY") == "scratch" ? .temporaryDirectory.appending(path: "scratch-library", directoryHint: .isDirectory) : nil
+}
+
+extension DebugHooks {
+    /// Over the scratch library a finished video stays in tmp/ to be looked at, instead of going to Photos.
+    static func keep(_ print: URL) {
+        let to = URL.temporaryDirectory.appending(path: "clip-print.mov")
+        try? FileManager.default.removeItem(at: to)
+        try? FileManager.default.copyItem(at: print, to: to)
+    }
+
+    /// _ROLL=shoot: 1 = exposed and focused as the finder says, 2 = the same two stops over, 3 = the ring as far off as it goes, at f/2.
+    @MainActor static func setRings(_ s: RollStage) {
+        guard let m = s.meter, let n = s.state.frame else { return }
+        s.stop = n == 3 ? 0 : 3
+        let at = (0...100).map { Float($0) / 100 }.min { abs(RollMeter.nearness(ring: Double($0)) - m.subject) < abs(RollMeter.nearness(ring: Double($1)) - m.subject) } ?? 0
+        s.distance = n == 3 ? (m.subject > 0.7 ? 0 : 1) : at
+        let film = s.speedOfFilm, times = RollCamera.shutters.compactMap(Double.init)
+        let right = times.indices.min { abs(m.error(seconds: 1 / times[$0], stop: s.aperture, speed: film)) < abs(m.error(seconds: 1 / times[$1], stop: s.aperture, speed: film)) } ?? 3
+        s.speed = min(right + (n == 2 ? 2 : 0), times.count - 1)
+    }
+
+    /// The mean brightness of a picture (0…1) and how much neighbouring pixels differ in it (its sharpness).
+    private static func measure(_ picture: UIImage) -> (mean: Double, detail: Double) {
+        guard let cg = picture.cgImage else { return (0, 0) }
+        let w = cg.width, h = cg.height
+        var px = [UInt8](repeating: 0, count: w * h)
+        px.withUnsafeMutableBytes { b in
+            CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)?.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        var sum = 0, step = 0
+        for y in 0..<h { for x in 1..<w { let v = Int(px[y * w + x]); sum += v; step += abs(v - Int(px[y * w + x - 1])) } }
+        return (Double(sum) / Double(w * h) / 255, Double(step) / Double(w * h) / 255)
+    }
+
+    /// _ROLL=shoot: what the roll left on the (scratch) wall.
+    @MainActor static func rollDone(_ model: ViewModel?) async {
+        guard let model, scratchLibrary != nil else { return }
+        await pause(5)
+        for r in model.capture.rolls { await model.lab(r.id) }
+        while model.developPending > 0 { await pause(0.5) }
+        for p in model.library {
+            let props = CGImageSourceCreateWithURL(model.originalURL(for: p) as CFURL, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any]
+            let exif = props?[kCGImagePropertyExifDictionary] as? [CFString: Any]
+            let seen = measure(p.picture)
+            NSLog("SpektraLab roll: %@ mean %.3f, detail %.4f", p.name, seen.mean, seen.detail)
+            NSLog("SpektraLab roll: %@ %@ %dx%d aspect %.2f, %@ s ISO %@, crop %.3f x %.3f, %+.1f EV, frame %d, wall picture %.0fx%.0f", p.name, p.fileName.suffix(4).description, p.pixelWidth, p.pixelHeight, p.sourceAspect,
+                  "\(exif?[kCGImagePropertyExifExposureTime] ?? "?")", "\((exif?[kCGImagePropertyExifISOSpeedRatings] as? [Int])?.first ?? 0)", p.crop?.width ?? 1, p.crop?.height ?? 1,
+                  p.recipe.params[FilmParam.exposureCompensation.key] ?? 0, p.frameNumber ?? 0, p.thumbnail.size.width, p.thumbnail.size.height)
+        }
+        NSLog("SpektraLab roll: done, %d on the wall, %d left on the film", model.library.count, model.rollShots.count)
+    }
+
+    /// _TIMER
+    static var timer: Int { test("TIMER").flatMap(Int.init) ?? 0 }
+
+    /// _PLACE
+    static var place: CLLocation? {
+        guard let p = test("PLACE")?.split(separator: ",").compactMap({ Double($0) }), p.count == 2 else { return nil }
+        return CLLocation(coordinate: .init(latitude: p[0], longitude: p[1]), altitude: 12, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: .now)
+    }
+
+    /// _BURST: fast presses on the camera page.
+    @MainActor static func burst(_ model: ViewModel, flip: () -> Void, press: () -> Void) async {
+        guard let n = test("BURST").flatMap(Int.init), let scratch = scratchLibrary else { return }
+        let frame = CameraBody.nextFrame, camera = CameraController.shared
+        await pause(3)
+        let on = test("BURST_ON")
+        if on == "front" { flip() } else if let lens = camera.lenses.first(where: { "\($0.millimetres)" == on }) { camera.use(lens.device) }
+        await pause(1.5)
+        for i in 1...max(n, 1) {
+            NSLog("SpektraLab BURST press %d", i)
+            press()
+            await pause(0.15)
+        }
+        await pause(6 + Double(timer))
+        while model.developPending > 0 { await pause(1) }
+        NSLog("SpektraLab BURST done, %d on the wall", model.library.count)
+        for p in model.library {
+            let file = CGImageSourceCreateWithURL(model.originalURL(for: p) as CFURL, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] }
+            let gps = file?[kCGImagePropertyGPSDictionary] as? [String: Any] ?? [:]
+            NSLog("SpektraLab BURST %@ %dx%d place: %@", p.fileName, p.pixelWidth, p.pixelHeight, gps.map { "\($0.key) \($0.value)" }.sorted().joined(separator: ", "))
+        }
+        UserDefaults.standard.set(frame, forKey: "SpektraLab.nextFrame")
+        try? FileManager.default.removeItem(at: scratch)
+    }
 }
 
 private func test(_ name: String) -> String? {
@@ -61,6 +175,17 @@ private func logAverage(_ f: DecodedFrame) -> Double {
         }
         return s / Double(max(c, 1))
     }
+}
+
+/// A picture as a camera frame (FINDER).
+private func pixels(of file: URL) -> CVPixelBuffer? {
+    guard let picture = CIImage(contentsOf: file) else { return nil }
+    var buffer: CVPixelBuffer?
+    CVPixelBufferCreate(nil, Int(picture.extent.width), Int(picture.extent.height), kCVPixelFormatType_32BGRA,
+                        [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary, kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &buffer)
+    guard let buffer else { return nil }
+    CIContext().render(picture, to: buffer)
+    return buffer
 }
 
 private func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
@@ -91,7 +216,10 @@ extension ContentView {
         }
         let environment = testEnvironment
         if let json = test("BENCH") { await bench(json) }
+        if test("CLIP") != nil { await DebugHooks.clip(model) }
         if let n = test("FIND_CHECK").flatMap(Int.init) { await findCheck(n) }
+        if let n = test("LEVEL_CHECK").flatMap(Int.init) { await levelCheck(n) }
+        if let n = test("ORIGINAL_CHECK").flatMap(Int.init) { await originalCheck(n) }
         // LibRaw vs Core Image on the library's RAW photos: frame and exposure (log-average luminance), in the log.
         if let n = environment["SPEKTRAFILM_UI_TEST_LIBRAW_CHECK"].flatMap(Int.init) {
             var checked = 0
@@ -165,6 +293,7 @@ extension ContentView {
             camera.onFrame = nil
             NSLog("SpektraLab VF_SHOT %@", ImageDecoder.debugFitLook(pairs))
         }
+        if DebugHooks.finder != nil || DebugHooks.papers || test("BURST") != nil || test("SHOOT_CLIP") != nil || test("VIDEO_MODES") != nil { model.cameraRequested = true }
         // Timing: open the first N photos one after another (logs "SpektraLab timing open").
         if let n = environment["SPEKTRAFILM_UI_TEST_OPEN_EACH"].flatMap(Int.init) {
             let from = environment["SPEKTRAFILM_UI_TEST_OPEN_FROM"].flatMap(Int.init) ?? 0
@@ -184,6 +313,61 @@ extension ContentView {
 }
 
 extension ContentView {
+    /// The level against pictures: how far gravity says the phone was turned, and how far the picture's own lines are.
+    func levelCheck(_ n: Int) async {
+        let motion = CMMotionManager()
+        motion.startAccelerometerUpdates(); motion.startDeviceMotionUpdates()
+        try? await Task.sleep(for: .seconds(1))
+        for _ in 0..<5 {
+            if let a = motion.accelerometerData?.acceleration, let g = motion.deviceMotion?.gravity {
+                NSLog("SpektraLab LEVEL now: gravity %.4f %.4f %.4f, accelerometer %.4f %.4f %.4f", g.x, g.y, g.z, a.x, a.y, a.z)
+            }
+            try? await Task.sleep(for: .seconds(0.2))
+        }
+        motion.stopAccelerometerUpdates(); motion.stopDeviceMotionUpdates()
+        var seen = 0
+        for photo in model.library where seen < n {
+            if let id = photo.assetID {          // never fetched from iCloud for this
+                guard let asset = PhotoAssets.asset(id), await !PhotoAssets.head(asset, bytes: 1).isEmpty else { continue }
+            }
+            guard let data = try? await model.originalData(for: photo) else { continue }
+            let line = await Task.detached(priority: .userInitiated) { () -> String? in
+                guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      let all = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                      let g = (all[kCGImagePropertyMakerAppleDictionary] as? [String: Any])?["8"] as? [Double], g.count == 3,
+                      let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                          kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1024] as CFDictionary) else { return nil }
+                let exif = all[kCGImagePropertyExifDictionary] as? [CFString: Any], angle = atan2(g[0], -g[1]) * 180 / .pi
+                let fit = AutoUpright.fit(image, turns: 0), horizon = VNDetectHorizonRequest()
+                try? VNImageRequestHandler(cgImage: image).perform([horizon])
+                return String(format: "roll %.2f, lean %.2f, size %.2f, lines %.2f (%d) kv %.2f kh %.2f, horizon %@, %@, turned %d", angle - (angle / 90).rounded() * 90,
+                              hypot(g[0], g[1]), hypot(hypot(g[0], g[1]), g[2]), fit?.angle ?? .nan, fit?.guides ?? 0, fit?.keystoneV ?? 0, fit?.keystoneH ?? 0,
+                              horizon.results?.first.map { String(format: "%.2f", $0.angle * 180 / .pi) } ?? "-",
+                              exif?[kCGImagePropertyExifLensModel] as? String ?? "?", Int((angle / 90).rounded()) * 90)
+            }.value
+            guard let line else { continue }
+            seen += 1
+            NSLog("SpektraLab LEVEL photo: %@", line)
+        }
+        NSLog("SpektraLab LEVEL done, %d photos", seen)
+    }
+
+    /// 原图 as the viewer and the editor make it.
+    func originalCheck(_ n: Int) async {
+        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        for (i, photo) in model.library.prefix(n).enumerated() {
+            let what = "\(i) \(photo.typeIdentifier ?? "?")\(photo.assetID == nil ? "" : " linked")\(photo.pair == nil ? "" : " pair")\(photo.recipe.filmBorderEnabled ? " edge" : "")"
+            guard await model.originalIsHere(photo) else { NSLog("SpektraLab ORIGINAL %@: not in Photos, or in iCloud only", what); continue }
+            let t0 = CACurrentMediaTime(), data: Data
+            do { data = try await model.originalData(for: photo) } catch { NSLog("SpektraLab ORIGINAL %@: UNREADABLE %@", what, "\(error)"); continue }
+            let t1 = CACurrentMediaTime(), view = await model.originalPreview(for: photo.id), t2 = CACurrentMediaTime()
+            let edit = await ViewModel.originalTexture(data, hint: photo.typeIdentifier.flatMap(UTType.init), crop: photo.crop ?? FrameCrop(), device: device)
+            NSLog("SpektraLab ORIGINAL %@ (%@): %d MB read %.2f s, viewer %@ %.2f s, editor %@ %.2f s", what, ViewModel.captureInfo(data, type: photo.typeIdentifier.flatMap(UTType.init)).camera ?? "no EXIF", data.count >> 20, t1 - t0, view.map { "\($0.size)" } ?? "NONE",
+                  t2 - t1, edit.map { "\($0.width)x\($0.height)" } ?? "NONE", CACurrentMediaTime() - t2)
+        }
+        NSLog("SpektraLab ORIGINAL done")
+    }
+
     /// 自动查找 on the library's photos as `findRepairs` does it, without putting anything into a look.
     func findCheck(_ n: Int) async {
         for photo in model.library.prefix(n) {

@@ -7,7 +7,8 @@ struct SettingsView: View {
     var model: ViewModel
     @ObservedObject private var updates = UpdateCheck.shared
     @AppStorage(UpdateCheck.enabledKey) private var checkUpdates = true
-    @AppStorage(Experimental.key) private var experimental = false
+    @AppStorage(Experimental.videoKey) private var video = Experimental.video
+    @AppStorage(Experimental.filmsKey) private var moreFilms = Experimental.films
     @Environment(\.dismiss) private var dismiss
     @AppStorage("SpektraLab.cameraFormat") private var format = CameraController.Format.proRAW.rawValue
     @AppStorage("SpektraLab.cameraSizeMP") private var sizeMP = 12   // ProRAW 12 MP by default (48 MP files are ~75 MB and slow to develop)
@@ -23,6 +24,7 @@ struct SettingsView: View {
     @AppStorage("SpektraLab.libraryFilter") private var filter = "all"
     @State private var body_ = CameraBody.number
     @State private var nextFrame = CameraBody.nextFrame
+    @AppStorage(CameraMode.key) private var cameraMode = ""
     @State private var storage = ""
     @State private var cacheBytes: Int64 = 0
     @State private var backupSize = "…"
@@ -108,7 +110,7 @@ struct SettingsView: View {
         } header: {
             Text(String(localized: "机身与过片"))
         } footer: {
-            Text(String(localized: "机身号决定片边上和相机有关的细节；每张新照片按顺序占一格，片边印的就是这一格的帧号（1–36 循环）。“拍摄”里的尺寸，换到没有这个尺寸的镜头（如长焦）时用那颗镜头最大的尺寸；48 MP 照片可以全尺寸导出。"))
+            Text(String(localized: "片边上的帧号和机身细节从这里来。每张新照片占一格，1–36 循环。"))
         }
         Section {
             Picker(String(localized: "拍摄"), selection: Binding(get: { "\(format)-\(sizeMP == 0 ? 48 : sizeMP)" },
@@ -126,14 +128,20 @@ struct SettingsView: View {
                 }
             }
             .pickerStyle(.navigationLink)
+            Picker(String(localized: "点拍照时"), selection: $cameraMode) {
+                Text(String(localized: "每次都问")).tag(CameraMode.ask.rawValue)
+                Text(String(localized: "普通相机")).tag(CameraMode.phone.rawValue)
+                Text(String(localized: "胶片相机")).tag(CameraMode.film.rawValue)
+            }
             Picker(String(localized: "镜头显示"), selection: $lensLabel) {
                 Text(String(localized: "倍率")).tag("x")
                 Text(String(localized: "焦段")).tag("mm")
             }
+            PlaceRow()
         } header: {
             Text(String(localized: "拍摄"))
         } footer: {
-            Text(String(localized: "拍完自动冲洗：每张按装好的胶卷或配方在后台冲好，回到底片就能看和编辑；成片要存进“照片”时再导出。“无胶卷”不冲洗，原片直接存进“照片”。"))
+            Text(String(localized: "有的镜头没有选中的尺寸，就用它最大的。拍完在后台自动冲洗；“无胶卷”不冲洗，原片直接存进“照片”。"))
         }
         Section {
             Picker(String(localized: "重新打开时"), selection: $reopenTo) {
@@ -144,22 +152,22 @@ struct SettingsView: View {
         } header: {
             Text(String(localized: "打开 App"))
         } footer: {
-            Text(String(localized: "“重新打开时”在启动 App，或离开超过 2 分钟再回来时生效；正在编辑的照片会先保存。"))
+            Text(String(localized: "离开 2 分钟以内回来，还在原来的地方。"))
         }
         Section {
             Toggle(String(localized: "拍摄的照片也存入“照片”"), isOn: $toPhotos)
-            Picker(String(localized: "底片保留"), selection: $keepDays) {
-                ForEach([1, 3, 7, 14, 30, 60, 90], id: \.self) { Text(String(localized: "\($0) 天")).tag($0) }
+            Picker(String(localized: "已导出的原片"), selection: $keepDays) {
+                ForEach([1, 3, 7, 14, 30, 60, 90], id: \.self) { Text(String(localized: "\($0) 天后清理")).tag($0) }
                 Text(String(localized: "一直保留")).tag(0)
             }
-            Picker(String(localized: "未导出的照片"), selection: $unexportedDays) {
+            Picker(String(localized: "没导出的照片"), selection: $unexportedDays) {
                 Text(String(localized: "一直保留")).tag(0)
-                ForEach([7, 14, 30, 60, 90, 180, 365], id: \.self) { Text(String(localized: "\($0) 天后删除")).tag($0) }
+                ForEach([7, 14, 30, 60, 90, 180, 365], id: \.self) { Text(String(localized: "\($0) 天后清理")).tag($0) }
             }
         } header: {
             Text(String(localized: "底片"))
         } footer: {
-            Text(String(localized: "底片：用 Spektra Cam 相机拍的原片。导出到“照片”以后，过了保留期会自动删除，成片留在“照片”里。没导出过的照片默认一直保留，放了一周以上又占到 1 GB 时，照片库会提醒你挑片；选了“N 天后删除”才会自动删，删除前一天照片库会提醒。"))
+            Text(String(localized: "用这个 App 拍的原片，到期先移到“最近删除”，\(ViewModel.trashKeepDays) 天后才真正删掉。“照片”里的成片不受影响。"))
         }
     }
 
@@ -174,8 +182,8 @@ struct SettingsView: View {
             Text(String(localized: "新照片"))
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                Text(String(localized: "新照片：新导入的照片一开始用什么——无胶片（原图）、上次在编辑页调好的配方、你存的配方，或指定一卷胶片和相纸。拍照时胶片仍按装好的胶卷。"))
-                Text(String(localized: "相纸：选胶片时（拍照和编辑都一样）用这卷胶片的推荐相纸，没有推荐的用 Crystal Archive；黑白胶片用自己的黑白相纸。拍照页胶卷名下面的“相纸”按钮里选了推荐相纸中的另一张，以后这卷胶片就用它；选推荐以外的相纸只在这次拍摄有效，想固定请存成配方；编辑时换的相纸只影响那一张。"))
+                Text(String(localized: "新导入的照片一开始的样子。用相机拍的，按装好的胶卷来。"))
+                Text(String(localized: "选胶片时会自动配上推荐的相纸。在拍照页换了另一张推荐相纸，以后这卷就用它。"))
             }
         }
         Section {
@@ -185,12 +193,13 @@ struct SettingsView: View {
         } header: {
             Text(String(localized: "预览"))
         } footer: {
-            Text(String(localized: "预览尺寸：编辑时画面的长边；越大越清楚，拖动时越慢，下次打开照片时生效。导出始终是全尺寸。"))
+            Text(String(localized: "编辑时的画面大小：越大越清楚，拖动越慢，下次打开照片时生效。导出始终是全尺寸。"))
         }
         Section {
             Toggle(String(localized: "镜头校正"), isOn: $lensCorrection)
+                .onChange(of: lensCorrection) { DevelopCache.prune(in: model.libraryRootURL, olderThanDays: nil) }     // decoded the other way
         } footer: {
-            Text(String(localized: "镜头校正：只对 RAW，按照片里记录的相机数据校正畸变和暗角；ProRAW 和大多数 DNG 都带这份数据。"))
+            Text(String(localized: "只对 RAW：按相机记在照片里的数据校正畸变和暗角。"))
         }
     }
 
@@ -206,9 +215,8 @@ struct SettingsView: View {
             Text(String(localized: "来源"))
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                Text(String(localized: "从相册添加照片时，只关联不复制，原图留在相册里。"))
-                Text(String(localized: "相册权限选了“部分照片”时，只能冲洗你选过的那些；改成“完全访问”要到系统设置 › Spektra Cam › 照片。"))
-                Text(String(localized: "“系统相册”：照片库里多一个“系统相册”视图，直接冲洗相册里的照片——原图留在相册里不动，Spektra Cam 只记下配方和冲洗后的缩略图；RAW + JPEG 的照片按 RAW 冲洗。"))
+                Text(String(localized: "从“照片”添加的只是链接，原图留在那里，不占两份空间。"))
+                Text(String(localized: "选“系统相册”，底片页会多出一栏，可以直接冲洗那里的照片。"))
             }
         }
         Section {
@@ -227,7 +235,7 @@ struct SettingsView: View {
         } header: {
             Text(String(localized: "存储空间"))
         } footer: {
-            Text(String(localized: "冲洗缓存：每张冲过的照片会留一份清晰版和编辑用的画面（每张约 30–50 MB），让查看和编辑能马上打开；超过设定天数没看过的会自动删除，需要时会重新冲洗，删掉不会丢照片。"))
+            Text(String(localized: "缓存让查看和编辑马上打开，每张约 30–50 MB。删掉不会丢照片，用到时会重新冲洗。"))
         }
         Section {
             Button(cleanable.count == 0 ? String(localized: "没有可清理的底片")
@@ -295,7 +303,7 @@ struct SettingsView: View {
         } header: {
             Text(String(localized: "备份"))
         } footer: {
-            Text(String(localized: "选一个文件夹（推荐 iCloud 云盘），之后每次离开 App 都会自动把新增和改过的照片、配方、编辑记录、观片台、水印和设置同步过去，只传变化的部分。用免费 Apple ID 安装时，App 过期或删掉重装会丢掉底片库，可以从这里恢复；换手机也能用。冲洗缓存不备份，恢复后会重新冲洗。从系统相册关联的照片只记了链接，原图本来就在“照片”里。"))
+            Text(String(localized: "每次离开 App，把新增和改过的内容同步到你选的文件夹（推荐 iCloud 云盘），换手机也能用。用免费 Apple ID 安装时，App 过期或重装会丢掉底片库，可以从这里恢复。从“照片”添加的只备份链接。"))
         }
         .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }
@@ -325,11 +333,16 @@ struct SettingsView: View {
             Toggle(String(localized: "触感反馈"), isOn: $haptics)
         }
         Section {
-            Toggle(String(localized: "实验性功能"), isOn: $experimental)
+            Toggle(String(localized: "视频"), isOn: $video)
         } header: {
             Text(String(localized: "实验性功能"))
         } footer: {
-            Text(String(localized: "打开后多出两样还没做完的东西：相机里的「照片 · 视频」切换（录像带胶卷的颜色，没有颗粒，第一次会要麦克风权限），和新引擎新加的 92 款胶片。可能不稳定，用着不顺随时关掉。"))
+            Text(String(localized: "相机里多出「照片 · 视频」切换。装着胶卷录像，可以拍完再冲（有颗粒和光晕），也可以边录边套颜色。第一次会要麦克风权限。"))
+        }
+        Section {
+            Toggle(String(localized: "更多胶片"), isOn: $moreFilms)
+        } footer: {
+            Text(String(localized: "再多 80 款，很多彼此很像，颜色还没有逐款核对过。"))
         }
         Section(String(localized: "关于")) {
             LabeledContent("Spektra Cam",
@@ -353,11 +366,11 @@ struct SettingsView: View {
     private func refreshStorage() {
         let negatives = model.expendableNegatives(olderThanDays: nil)
         cleanable = (negatives.count, model.negativeBytes(negatives))
-        let root = model.libraryRootURL
+        let root = model.libraryRootURL, videos = model.clipBytes
         Task {
             let (kept, cache) = await Task.detached { (LibraryBackup.size(), DevelopCache.bytes(in: root)) }.value
             cacheBytes = cache
-            storage = String(format: String(localized: "%@ · %d 张"), ExportSheet.format(bytes: kept + cache), model.library.count)
+            storage = String(format: String(localized: "%@ · %d 张"), ExportSheet.format(bytes: kept + cache + videos), model.library.count)
             backupSize = ExportSheet.format(bytes: kept)
         }
     }
@@ -390,6 +403,34 @@ struct SettingsView: View {
             backingUp = nil
             model.libraryMessage = String(localized: "恢复失败：\(error.localizedDescription)")
         }
+    }
+}
+
+/// 拍摄地点: turning it on asks for the permission there and then, not over the viewfinder.
+struct PlaceRow: View {
+    @AppStorage(ShotPlace.key) private var on = false
+    @State private var refused = false
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        Toggle(isOn: $on) {
+            Text(String(localized: "记录拍摄地点"))
+            Text(String(localized: "写进照片文件里，只在相机打开时定位"))
+        }
+        .task(id: on) { await check() }
+        // Back from Settings, where it may have been allowed or taken away. Not one task for both: iOS's question makes the app
+        // inactive, and a task ended by that would take the question off the screen.
+        .onChange(of: phase) { _, p in if p == .active { Task { await check() } } }
+        if on && refused {
+            Button(String(localized: "没有定位权限，到系统设置里打开")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+        }
+    }
+
+    private func check() async {
+        refused = on ? await !ShotPlace.ask() : false
+        ShotPlace.refresh()
     }
 }
 

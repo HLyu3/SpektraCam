@@ -23,6 +23,7 @@ extension ViewModel {
         change(&next)
         next = normalized(next)
         guard next != recipe else { return }
+        setShowingOriginal(false)          // what is changed is to be seen
         let before = recipe
         recipe = next
         respond(from: before, to: next)
@@ -165,7 +166,20 @@ extension ViewModel {
 
     var lensAmount: Double { recipe.lensAmount ?? 1 }
 
-    var filmBorderEnabled: Bool { recipe.filmBorderEnabled }
+    /// As the canvas has it; the look itself keeps 片边 on while it is set aside.
+    var filmBorderEnabled: Bool { recipe.filmBorderEnabled && !editor.edgeAside }
+
+    /// Takes the film edge off the canvas for a tool that works on the bare picture, and puts it back when that closes. Not an
+    /// edit: nothing in the history, and closing the photo or losing the app in between leaves 片边 on.
+    func setEdgeAside(_ aside: Bool) {
+        guard editor.edgeAside != aside, recipe.filmBorderEnabled || !aside, !exporting else { return }
+        (editor.edgeAside, editor.edgeLeaving) = (aside, aside)
+        editor.printScale = nil             // the canvas's picture is the other one's until the next is drawn
+        if editingPhotoID != nil { reloadPreviewForFilmEffect() }
+    }
+
+    /// 片边 is on, or still in the picture on the canvas: no place on it is the photograph's yet.
+    var edgeInTheWay: Bool { filmBorderEnabled || editor.edgeLeaving }
 
     var overscanFormat: String { recipe.overscanFormat }
 
@@ -297,6 +311,7 @@ extension ViewModel {
         while editor.thumbnailRenders > 0 { try? await Task.sleep(nanoseconds: 15_000_000) }
         lap("engine free")
         await ensureCameraEV(id)
+        (editor.edgeAside, editor.edgeLeaving) = (false, false)
         apply(photo.recipe)
         crop = photo.crop ?? FrameCrop()
         do {
@@ -327,6 +342,7 @@ extension ViewModel {
     /// returning never waits for a second render.
     func closeEditor() {
         guard let id = editingPhotoID else { return }
+        (editor.edgeAside, editor.edgeLeaving) = (false, false)
         // An edit made in the last 0.6 s before closing becomes its history step now (it was dropped otherwise).
         settleTask?.cancel()
         settle()

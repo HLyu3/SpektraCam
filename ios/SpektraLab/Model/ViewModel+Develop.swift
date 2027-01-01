@@ -25,8 +25,8 @@ extension ViewModel {
         library.filter { ids.contains($0.id) }.compactMap(\.exportedAssetID)
     }
 
-    /// Deletes pictures from Photos (iOS asks first; they go to Recently Deleted for 30 days), and drops the library
-    /// entries that only pointed at them. False when refused, or nothing was found.
+    /// Deletes pictures from Photos (iOS asks first; they go to Recently Deleted for 30 days); the library
+    /// entries that only pointed at them go to 最近删除, for as long. False when refused, or nothing was found.
     @discardableResult
     func deleteFromPhotos(_ assetIDs: [String]) async -> Bool {
         guard !assetIDs.isEmpty, await PhotoAssets.authorize() else {
@@ -41,7 +41,7 @@ extension ViewModel {
             return false        // none found, or the person said no in iOS's own prompt
         }
         let gone = Set(assetIDs)
-        deletePhotos(Set(library.filter { $0.assetID.map(gone.contains) ?? false }.map(\.id)))
+        trashPhotos(Set(library.filter { $0.assetID.map(gone.contains) ?? false }.map(\.id)), vanished: true)
         for i in library.indices where library[i].exportedAssetID.map(gone.contains) ?? false {
             library[i].exportedAssetID = nil
         }
@@ -87,6 +87,7 @@ extension ViewModel {
     func loadLibrary() {
         prepareLibraryRoot()
         loadTrash()
+        loadClips()
         let url = libraryRoot.appendingPathComponent("library.json")
         guard let data = try? Data(contentsOf: url) else { return }
         guard let entries = try? JSONDecoder().decode([LibraryManifestEntry].self, from: data) else {
@@ -262,6 +263,7 @@ extension ViewModel {
                      exportedAssetID: entry.exportedAssetID,
                      exportedLook: entry.exportedLook,
                      variantOf: entry.variantOf,
+                     spared: entry.spared ?? false,
                      isEdited: entry.isEdited,
                      thumbnail: thumbnail)
     }
@@ -292,6 +294,7 @@ extension ViewModel {
                              exportedAssetID: photo.exportedAssetID,
                              exportedLook: photo.exportedLook,
                              variantOf: photo.variantOf,
+                             spared: photo.spared ? true : nil,
                              isEdited: photo.isEdited)
     }
 

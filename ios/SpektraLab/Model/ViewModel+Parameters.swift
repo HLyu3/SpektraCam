@@ -164,7 +164,7 @@ extension ViewModel {
     /// cut by the photo's crop, in `space`, 16-bit. `tiles`: parts of that alone (`ExportWriter.mosaic`).
     nonisolated static func plainPicture(_ data: Data, maxLongEdge: Int, crop: FrameCrop?, space: CGColorSpace,
                                          typeHint: UTType? = nil, tiles: Bool = false) throws -> CGImage {
-        var image = CIImage(data: data, options: [.applyOrientationProperty: true])
+        var image = ImageDecoder.systemPicture(data, type: typeHint)
         // A RAW Core Image cannot develop comes back nil or as its embedded preview.
         let declared = ExportWriter.pixelSize(of: data).map { max($0.width, $0.height) } ?? 0
         let isRAW = typeHint?.conforms(to: .rawImage) == true
@@ -172,6 +172,8 @@ extension ViewModel {
         if image.map({ let long = Int(max($0.extent.width, $0.extent.height))
             return long * 2 < declared || (isRAW && (long < 1024 || ImageDecoder.isBlack($0))) }) ?? true {
             image = try linearImage(ImageDecoder.decode(data: data, maxLongEdge: maxLongEdge, typeHint: typeHint))
+        } else {
+            image = image.map { SonyLens.corrected($0, data: data) }        // the decoder's own comes corrected
         }
         guard var image else { throw DecodeError.unreadable(String(localized: "无法读取原图")) }
         image = image.noLonger(than: maxLongEdge)

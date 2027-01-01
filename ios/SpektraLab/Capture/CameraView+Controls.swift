@@ -36,9 +36,9 @@ extension CameraView {
     private func proTrack(_ c: ProControl) -> some View {
         switch c {
         case .exposure:
-            Slider(value: Binding(get: { Double(status.bias) },
-                                  set: { status.bias = Float($0); camera.setBias(Float($0)) }),
-                   in: Double(max(status.minBias, -3))...Double(min(status.maxBias, 3)), step: 0.1)
+            LabSlider(value: Binding(get: { Double(status.bias) },
+                                     set: { status.bias = Float(($0 * 10).rounded() / 10); camera.setBias(status.bias) }),
+                      range: Double(max(status.minBias, -3))...Double(min(status.maxBias, 3)))
         case .shutter:
             // Logarithmic: equal steps are equal stops.
             Slider(value: Binding(get: { log2(max(status.shutter, 1e-6)) },
@@ -318,9 +318,7 @@ extension CameraView {
                 } else if videoMode {
                     Circle().fill(Color.red).frame(width: 62, height: 62)
                 } else {
-                    Circle().fill(Color.labCream).frame(width: 62, height: 62)
-                    Circle().fill(Color.labRed).frame(width: 10, height: 10).opacity(noFilm ? 0 : 1)
-                        .scaleEffect(blink ? 0.85 : 1)
+                    ShutterDisc(gate: camera.gate, film: !noFilm, blink: blink, delay: delay, counting: countdown != nil, turn: turn)
                 }
             }
         }
@@ -350,50 +348,72 @@ extension CameraView {
         }
         .animation(.easeOut(duration: 0.2), value: videoMode)
         .animation(.easeOut(duration: 0.2), value: recordingSince)
-        .accessibilityLabel(videoMode ? (recordingSince == nil ? String(localized: "开始录像") : String(localized: "停止录像")) : String(localized: "拍摄"))
+        .accessibilityLabel(videoMode ? (recordingSince == nil ? String(localized: "开始录像") : String(localized: "停止录像")) : countdown != nil ? String(localized: "取消定时") : String(localized: "拍摄"))
+        .accessibilityValue(!videoMode && delay > 0 ? String(localized: "定时 \(delay) 秒") : "")
     }
 
     func pressShutter() {
         guard ready else { return }
-        if !videoMode { shoot() } else if recordingSince == nil { startVideo() } else { stopVideo() }
+        if videoMode { recordingSince == nil ? startVideo() : stopVideo() }
+        else if countdown != nil { stopCountdown() }
+        else if delay > 0 { startCountdown() }
+        else { shoot() }
     }
 
-    /// 照片 · 视频, as Camera's mode row (only with 实验性功能 on); locked while recording.
-    @ViewBuilder func modeSwitch(vertical: Bool = false) -> some View {
-        if experimental {
-            let items = [(false, String(localized: "照片")), (true, String(localized: "视频"))]
-            let layout = vertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 22))
-            layout {
-                ForEach(items, id: \.0) { video, title in
-                    Button {
-                        guard videoMode != video else { return }
-                        if haptics { UISelectionFeedbackGenerator().selectionChanged() }
-                        withAnimation(.snappy) { videoMode = video }
-                    } label: {
-                        Text(title)
-                            .font(.system(.footnote, weight: .semibold))
-                            .foregroundStyle(videoMode == video ? Color.labRed : Color.labCream.opacity(0.7))
-                            .frame(minWidth: 44, minHeight: 28)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(videoMode == video ? .isSelected : [])
-                }
+    /// 定时拍摄: a number a second over the picture, then the shot; a second press stops it.
+    func startCountdown() {
+        guard !camera.gate.busy else { return }
+        countdownTask = Task {
+            for left in stride(from: delay, to: 0, by: -1) {
+                withAnimation(.snappy) { countdown = left }
+                camera.blinkLight()
+                if haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                AccessibilityNotification.Announcement("\(left)").post()
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
+            stopCountdown()
+            shoot()
+        }
+    }
+
+    func stopCountdown() {
+        countdownTask?.cancel()
+        withAnimation(.easeOut(duration: 0.15)) { countdown = nil }
+    }
+
+    /// The two cameras, and 视频 with 实验性功能 on, as Camera's mode row; locked while recording.
+    func modeSwitch(vertical: Bool = false) -> some View {
+        func video(_ on: Bool) -> () -> Void {
+            {
+                if haptics { UISelectionFeedbackGenerator().selectionChanged() }
+                withAnimation(.snappy) { videoMode = on }
+            }
+        }
+        var items = [(title: experimental ? String(localized: "照片") : String(localized: "普通相机"), on: !videoMode, pick: video(false))]
+        if experimental { items.append((String(localized: "视频"), videoMode, video(true))) }
+        items.append((String(localized: "胶片相机"), false, openRoll))
+        return CameraModeRow(items: items, vertical: vertical)
             .disabled(recordingSince != nil)
             .opacity(recordingSince != nil ? 0.35 : 1)
-        }
     }
 
     func startVideo() {
         recordingSince = Date()
         if haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
-        // The film's colours only when the viewfinder shows them (a roll loaded and 胶片预览 on).
-        let look = filmLook && !noFilm ? finder.recordingLook() : nil
-        let settings = videoSettings
+        let settings = videoSettings, finder = finder
+        let look = settings.take == .later ? model.rollRecipe(roll, paper: rollPaper) : nil
         Task {
             let turn = await camera.recordingTurn()
-            if recordingSince != nil { Self.recorder.start(look: look, settings: settings, turn: turn) }      // not stopped again already
+            guard recordingSince != nil else { return }      // stopped again already
+            if let look {
+                guard let made = model.newClip(look, settings, turn: turn, ev: Double(finder.exposureShown)) else { stopVideo(); return }      // the phone is full
+                clip = made.id
+                Self.recorder.start(to: made.url, settings: settings, turn: turn, look: nil) { finder.exposureShown }
+            } else {
+                // The film's colours only when the viewfinder shows them (a roll loaded and 胶片预览 on).
+                Self.recorder.start(to: .temporaryDirectory.appending(path: "film-\(UUID().uuidString).mov"), settings: settings, turn: turn,
+                                    look: settings.take == .live ? finder.recordingLook() : nil, exposure: nil)
+            }
         }
     }
 
@@ -401,9 +421,18 @@ extension CameraView {
         recordingSince = nil
         let task = UIApplication.shared.beginBackgroundTask(withName: "video")      // the app may be on its way out
         Task {
-            let saved = await Self.recorder.finish()
+            let made = await Self.recorder.finish(), note: String
+            if let id = clip {
+                clip = nil
+                model.endClip(id, made)
+                note = made != nil ? String(localized: "原片录好了，回底片页冲洗") : String(localized: "视频没有录下来")
+            } else {
+                var saved = false
+                if let made { saved = await FilmVideoRecorder.saveToPhotos(made.url); try? FileManager.default.removeItem(at: made.url) }
+                note = saved ? String(localized: "视频已存到“照片”") : made != nil ? String(localized: "没能存进“照片”，请检查权限和空间") : String(localized: "视频没有录下来")
+            }
             UIApplication.shared.endBackgroundTask(task)
-            withAnimation { videoNote = saved ? String(localized: "视频已存到“照片”") : String(localized: "视频没有录下来") }
+            withAnimation { videoNote = note }
             try? await Task.sleep(for: .seconds(2.5))
             withAnimation { videoNote = nil }
         }

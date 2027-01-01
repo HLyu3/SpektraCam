@@ -137,6 +137,19 @@ extension CameraView {
                     .allowsHitTesting(false)
             }
         }
+        .overlay {
+            if let countdown {
+                Text("\(countdown)")
+                    .font(.system(size: 120, weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.5), radius: 12)
+                    .contentTransition(.numericText(countsDown: true))
+                    .rotationEffect(.degrees(turn))
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .overlay(Color.black.opacity(blink ? 0.9 : 0).allowsHitTesting(false))
         .clipped()
         .overlay {

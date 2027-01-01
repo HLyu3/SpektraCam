@@ -1,7 +1,7 @@
 //  ViewModel+Trash.swift — 最近删除 for 底片 (2026-12-06). A delete from the wall, the camera or 挑片 moves the photo
 //  here: off the wall, its original, thumbnail and look kept (develop caches dropped), for `keepDays`, then gone.
-//  Kept in `<library>/trash.json` (manifest rows + when), so library.json is as it always was. Automatic cleanups
-//  (expired negatives, photos deleted in Photos, old migrations) still delete outright.
+//  Kept in `<library>/trash.json` (manifest rows + when), so library.json is as it always was. Photos deleted in
+//  Photos come here too, and since 2027-01-01 the shots the automatic cleaning takes off the wall (`pruneExpiredNegatives`).
 
 import Foundation
 import UIKit
@@ -10,12 +10,15 @@ import UIKit
 struct TrashedPhoto: Identifiable {
     var photo: LibraryPhoto
     var deletedAt: Date
+    /// It left Photos (deleted or hidden there), nobody deleted it here: it comes back when its original does.
+    var vanished = false
     var id: UUID { photo.id }
 }
 
 private struct TrashEntry: Codable {
     var entry: LibraryManifestEntry
     var deletedAt: Date
+    var vanished: Bool?
 }
 
 extension ViewModel {
@@ -36,7 +39,7 @@ extension ViewModel {
             trashURL.keepAside()
             return
         }
-        trash = zip(libraryPhotos(from: rows.map(\.entry)), rows).map { TrashedPhoto(photo: $0, deletedAt: $1.deletedAt) }
+        trash = zip(libraryPhotos(from: rows.map(\.entry)), rows).map { TrashedPhoto(photo: $0, deletedAt: $1.deletedAt, vanished: $1.vanished ?? false) }
             .sorted { $0.deletedAt > $1.deletedAt }
     }
 
@@ -49,20 +52,21 @@ extension ViewModel {
 
     @discardableResult
     func saveTrash() -> Bool {
-        store(trash.map { TrashEntry(entry: Self.manifestEntry($0.photo), deletedAt: $0.deletedAt) }, at: trashURL)
+        store(trash.map { TrashEntry(entry: Self.manifestEntry($0.photo), deletedAt: $0.deletedAt, vanished: $0.vanished ? true : nil) }, at: trashURL)
     }
 
     /// Take photos off the wall into 最近删除. The trash is written before the manifest: a crash between them leaves
     /// a photo in both (restorable), never in neither.
-    func trashPhotos(_ ids: Set<UUID>) {
+    @discardableResult
+    func trashPhotos(_ ids: Set<UUID>, vanished: Bool = false) -> Bool {
         let moving = library.filter { ids.contains($0.id) }
-        guard !moving.isEmpty else { return }
+        guard !moving.isEmpty else { return false }
         let now = Date()
-        trash.insert(contentsOf: moving.map { TrashedPhoto(photo: $0, deletedAt: now) }, at: 0)
+        trash.insert(contentsOf: moving.map { TrashedPhoto(photo: $0, deletedAt: now, vanished: vanished) }, at: 0)
         guard saveTrash() else {                // off the wall it would be in neither list
             trash.removeFirst(moving.count)
             sayUnsaved()
-            return
+            return false
         }
         for p in moving {
             try? FileManager.default.removeItem(at: largeDevelopURL(for: p.id))
@@ -71,13 +75,23 @@ extension ViewModel {
         forgetOnWall(ids)
         library.removeAll { ids.contains($0.id) }
         saveLibraryManifest()
-        libraryMessage = String(localized: "已移到“最近删除” \(moving.count) 张，\(Self.trashKeepDays) 天内可恢复")
+        libraryMessage = vanished
+            ? String(localized: "\(moving.count) 张在“照片”里删除或隐藏了，已移到“最近删除”。\(Self.trashKeepDays) 天内在“照片”里恢复，它们会自动回来")
+            : String(localized: "已移到“最近删除” \(moving.count) 张，\(Self.trashKeepDays) 天内可恢复")
+        return true
     }
 
-    /// Back onto the wall, where their dates put them.
+    /// Back onto the wall, where their dates put them. One whose original is gone from Photos stays: on the wall it would
+    /// not open, and `pruneDeletedAssets` would bring it back here.
     func restoreFromTrash(_ ids: Set<UUID>) {
-        let back = trash.filter { ids.contains($0.id) }.map(\.photo)
-        guard !back.isEmpty else { return }
+        let wanted = trash.filter { ids.contains($0.id) }.map(\.photo), gone = vanished(wanted)
+        var back = wanted.filter { !gone.contains($0.id) }
+        for i in back.indices { back[i].spared = true }     // wanted: the next cleaning would take it again
+        let missing = String(localized: "\(gone.count) 张的原片在“照片”里删除或隐藏了，先到那里恢复")
+        guard !back.isEmpty else {
+            if !gone.isEmpty { libraryMessage = missing }
+            return
+        }
         let before = library
         library.append(contentsOf: back.filter { p in !library.contains { $0.id == p.id } })
         library.sort { $0.createdAt > $1.createdAt }
@@ -86,9 +100,9 @@ extension ViewModel {
             sayUnsaved()
             return
         }
-        trash.removeAll { ids.contains($0.id) }
+        trash.removeAll { ids.contains($0.id) && !gone.contains($0.id) }
         saveTrash()
-        libraryMessage = String(localized: "已恢复 \(back.count) 张")
+        libraryMessage = String(localized: "已恢复 \(back.count) 张") + (gone.isEmpty ? "" : String(localized: "，") + missing)
     }
 
     /// Delete for good: their files, then the rows.

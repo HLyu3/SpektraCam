@@ -90,7 +90,7 @@ struct ExportSheet: View {
                                 pixels: model.exportEstimate.map { ($0.width, $0.height) })
 
                 Section {
-                    Toggle(String(localized: "保留相机 EXIF 与定位"), isOn: $model.exportOptions.keepMetadata)
+                    MetadataRows(options: $model.exportOptions)
                     Picker(String(localized: "保存到"), selection: $model.exportOptions.destination) {
                         ForEach(ExportDestination.allCases) { Text($0.title).tag($0) }
                     }
@@ -141,9 +141,9 @@ struct ExportSheet: View {
         }
         .tint(Color.labRed)
         .presentationDetents([.medium, .large])
-        .labSheetBackground()
         .onAppear { model.refreshExportEstimate() }
         .onChange(of: model.exportOptions) { model.refreshExportEstimate() }
+        .onChange(of: model.editor.printScale) { model.refreshExportEstimate() }      // 片边 coming back from 修复
     }
 
     @ViewBuilder
@@ -278,7 +278,7 @@ struct ExportSettingsSheet: View {
                 ExportSizeAndNameSections(options: $model.exportOptions, fullSize: nil, context: .example)
                 PrintDPISection(dpi: $model.exportOptions.printDPI, pixels: nil)
                 Section {
-                    Toggle(String(localized: "保留相机 EXIF 与定位"), isOn: $model.exportOptions.keepMetadata)
+                    MetadataRows(options: $model.exportOptions)
                 } footer: {
                     Text(String(localized: "批量导出都存到“照片”，每张用它自己的配方冲洗。这些设置和编辑页“导出”里的是同一套。"))
                 }
@@ -293,6 +293,17 @@ struct ExportSettingsSheet: View {
         .presentationDetents([.medium, .large])
         .labSheetBackground()
         .preferredColorScheme(.dark)
+    }
+}
+
+/// What the file keeps of the original's data; where it was taken has a switch of its own, for a picture given to others.
+struct MetadataRows: View {
+    @Binding var options: ExportOptions
+    var body: some View {
+        Toggle(String(localized: "保留相机 EXIF"), isOn: $options.keepMetadata)
+        if options.keepMetadata {
+            Toggle(String(localized: "保留拍摄地点"), isOn: Binding(get: { options.keepLocation ?? true }, set: { options.keepLocation = $0; options.placeHiddenByPreset = nil }))
+        }
     }
 }
 

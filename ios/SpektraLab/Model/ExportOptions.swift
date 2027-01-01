@@ -68,20 +68,30 @@ struct ExportPreset: Identifiable {
     let format: ExportFormat
     let colorSpace: ExportColorSpace
     let quality: Double
+    /// The file does not say where the picture was taken.
+    var hidesPlace = false
 
     static let all: [ExportPreset] = [
         ExportPreset(id: "daily", title: String(localized: "日常（推荐）"), detail: "HEIF · P3 · 90", format: .heif, colorSpace: .displayP3, quality: 0.9),
-        ExportPreset(id: "share", title: String(localized: "发给别人 / 上网"), detail: "JPEG · sRGB · 90", format: .jpeg, colorSpace: .sRGB, quality: 0.9),
+        ExportPreset(id: "share", title: String(localized: "发给别人 / 上网"), detail: String(localized: "JPEG · sRGB · 90 · 不带拍摄地点"), format: .jpeg, colorSpace: .sRGB, quality: 0.9, hidesPlace: true),
         ExportPreset(id: "edit", title: String(localized: "再修图 / 打印"), detail: String(localized: "TIFF 16 位 · Adobe RGB"), format: .tiff16, colorSpace: .adobeRGB, quality: 1),
     ]
 
     func matches(_ o: ExportOptions) -> Bool {
         o.format == format && o.colorSpace == colorSpace && (!format.usesQuality || abs(o.quality - quality) < 0.005)
+            && (!hidesPlace || !o.keepMetadata || o.keepLocation == false)
     }
 
     func apply(to o: inout ExportOptions) {
         o.format = format; o.colorSpace = colorSpace
         if format.usesQuality { o.quality = quality }
+        if hidesPlace, o.keepLocation != false {
+            o.keepLocation = false
+            o.placeHiddenByPreset = true
+        } else if !hidesPlace, o.placeHiddenByPreset == true {     // switched off by hand it stays off
+            o.keepLocation = nil
+            o.placeHiddenByPreset = nil
+        }
     }
 }
 
@@ -164,6 +174,10 @@ struct ExportOptions: Codable, Equatable, Sendable {
     var destination: ExportDestination = .photos
     /// Copy the camera's EXIF, GPS and make/model from the original file.
     var keepMetadata: Bool = true
+    /// With them, where it was taken; nil = yes, as before there was a switch for it.
+    var keepLocation: Bool? = nil
+    /// A preset switched the place off, not the person: another preset brings it back.
+    var placeHiddenByPreset: Bool? = nil
     /// The picture's size; nil = the original's (the memory cap may still make it smaller).
     var size: ExportSize? = nil
     /// The file's name; nil = "SpektraCam_<date>".

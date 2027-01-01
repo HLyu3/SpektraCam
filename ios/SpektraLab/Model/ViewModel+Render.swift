@@ -110,6 +110,7 @@ extension ViewModel {
             if plain == nil, let frame, frame.width > 0, frame.height > 0 {
                 editor.printScale = CGSize(width: Double(result.width) / Double(frame.width),
                                            height: Double(result.height) / Double(frame.height))
+                if editor.edgeLeaving, let s = editor.printScale, max(s.width, s.height) < 1.01 { editor.edgeLeaving = false }
             }
             if !needsRender { refreshHDR() }        // a slider still moving: its last picture's
             renderIdentity = result.progressID.isEmpty
@@ -134,9 +135,9 @@ extension ViewModel {
     }
 
     /// The file written off the main actor.
-    nonisolated static func write(_ image: CGImage, options: ExportOptions, source: Data?,
+    nonisolated static func write(_ image: CGImage, options: ExportOptions, source: Data?, type: UTType?,
                                   gainMap: HDRGainMap.Attachment?, name: String?) async throws -> URL {
-        try GPUWork.run { try ExportWriter.write(image, options: options, sourceData: source, gainMap: gainMap, name: name) }
+        try GPUWork.run { try ExportWriter.write(image, options: options, sourceData: source, sourceType: type, gainMap: gainMap, name: name) }
     }
 
     // MARK: - Enable HDR

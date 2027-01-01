@@ -23,6 +23,9 @@ enum GPUWork {
         }
     }
 
+    /// How often the app was left so far.
+    static var leavings: Int { gate.withLock { times } }
+
     /// `work` with the app on screen: it waits for the app to come back, and is done again when the app was left meanwhile,
     /// however it ended. On the main thread, which is what brings the app back, it runs at once.
     static func run<T, E: Error>(_ work: () throws(E) -> T) throws(E) -> T {

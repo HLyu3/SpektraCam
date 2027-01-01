@@ -14,11 +14,12 @@ import SwiftUI
     var originals: [UUID: UIImage] = [:]
     /// Whose sharp picture could not be developed: the original is gone or cannot be read.
     var failed: Set<UUID> = []
+    var unreadable: Set<UUID> = []          // no original to hold up
 }
 
 struct PhotoViewer: View {
     var model: ViewModel
-    let ids: [UUID]
+    @State var ids: [UUID]
     /// The way back into the wall: into the tile of the photo this has come to.
     let opened: OpenedPhoto
     @State var current: UUID
@@ -28,6 +29,7 @@ struct PhotoViewer: View {
     @State private var exporting = false
     /// 照片信息 open for this photo.
     @State private var infoFor: UUID?
+    @State private var deleting = false
     // Paging is our own (a horizontal drag at 1×): a page TabView never swiped — the pictures' own gestures
     // (zoom, pan, hold) took every touch from its scroll view.
     @State private var dragX: CGFloat = 0
@@ -43,7 +45,7 @@ struct PhotoViewer: View {
     @State private var zoom: CGFloat = 1
     /// Bumped to put the current page back to 1× (a page change).
     @State private var unzoom = 0
-    @GestureState private var holding = false
+    @State private var holding = false
     @State private var pictures = PagePictures()
     @State private var opening = false
 
@@ -84,8 +86,10 @@ struct PhotoViewer: View {
             .contentShape(Rectangle())
             // SwiftUI's own drag tells nothing until the finger is up: it waits for the picture's recognizers.
             .gesture(PictureTouch(on: zoom <= 1.01, UIPanGestureRecognizer()) { dragged($0, from: $1, page: w, step: step) })
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.3).sequenced(before: DragGesture(minimumDistance: 0))
-                .updating($holding) { value, state, _ in if case .second(true, _) = value { state = true } })
+            // UIKit's too: as SwiftUI's, the drag took the finger over once it had wandered 10 pt, and the original went while it was held.
+            .gesture(PictureTouch({ let hold = UILongPressGestureRecognizer(); hold.minimumPressDuration = 0.3; return hold }()) { press, _ in
+                if press.state != .changed { holding = press.state == .began }
+            })
         }
         .ignoresSafeArea(edges: .vertical)      // zoomed, the picture runs under the bars, not to a line below the clock
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
@@ -110,7 +114,8 @@ struct PhotoViewer: View {
         }
         .overlay(alignment: .top) {
             if holding {
-                Text(pictures.originals[current] == nil ? String(localized: "原图载入中…") : String(localized: "原图"))
+                Text(pictures.originals[current] != nil ? String(localized: "原图")
+                     : pictures.unreadable.contains(current) ? String(localized: "无法读取原图") : String(localized: "原图载入中…"))
                     .font(.caption.weight(.semibold)).padding(.horizontal, 10).frame(height: 24)
                     .labGlassNote(in: Capsule()).padding(.top, 70)
             }
@@ -136,7 +141,13 @@ struct PhotoViewer: View {
         .onChange(of: current) { _, id in opened.id = id; resetZoom() }
         .onChange(of: holding) { _, on in
             let id = current
-            if on, pictures.originals[id] == nil { Task { pictures.originals[id] = await model.originalPreview(for: id) } }
+            guard on, pictures.originals[id] == nil else { return }
+            pictures.unreadable.remove(id)
+            Task {
+                let original = await model.originalPreview(for: id)
+                pictures.originals[id] = original
+                if original == nil { pictures.unreadable.insert(id) }
+            }
         }
         // The page shown first, then its neighbours, so a swipe lands on a sharp picture.
         .task(id: Page(id: current, picture: (photo?.thumbnail).map(ObjectIdentifier.init), idle: model.engineIdle)) {
@@ -158,6 +169,10 @@ struct PhotoViewer: View {
                 if near.contains(id) { pictures.large[id] = ready }
                 if Task.isCancelled { return }
             }
+            // A RAW's original takes a second to develop: ready before it is held up, but never fetched from iCloud for this.
+            guard let photo, photo.isRAW, pictures.originals[warm] == nil, await model.originalIsHere(photo), !Task.isCancelled else { return }
+            let original = await model.originalPreview(for: warm)
+            if !Task.isCancelled, let original { pictures.originals[warm] = original }
         }
         .sheet(isPresented: Binding(get: { infoFor != nil }, set: { if !$0 { infoFor = nil } })) {
             if let infoFor { InfoSheet(model: model, id: infoFor) }
@@ -232,6 +247,17 @@ struct PhotoViewer: View {
 
     private func resetZoom() { zoom = 1; unzoom += 1 }
 
+    /// The photo is deleted: on to the next, or the one before the last; back to the wall with none left.
+    private func gone(_ id: UUID) {
+        guard let i = ids.firstIndex(of: id) else { return }
+        guard ids.count > 1 else { return close() }
+        if current == id {
+            turning = nil; dragX = 0
+            current = ids[i + 1 < ids.count ? i + 1 : i - 1]
+        }
+        ids.remove(at: i)
+    }
+
     /// One photo: its develop (the thumbnail until the large one lands); the current one zoomed, or held for its original.
     @ViewBuilder private func page(_ id: UUID, size: CGSize, isCurrent: Bool) -> some View {
         let image = (isCurrent && holding ? pictures.originals[id] : nil) ?? pictures.large[id] ?? model.library.first { $0.id == id }?.picture
@@ -297,6 +323,8 @@ struct PhotoViewer: View {
     }
 
     @Environment(\.labWindowWidth) private var windowWidth
+    /// A small phone: five buttons beside the stars left these too narrow for a finger.
+    private var tight: Bool { windowWidth < 390 }
 
     /// Every photo of the run as a strip of thumbnails, as Photos has: a tap goes straight to one.
     private var filmstrip: some View {
@@ -348,8 +376,10 @@ struct PhotoViewer: View {
                     Image(systemName: p.favorite ? "heart.fill" : "heart").frame(width: 44, height: 44)
                 }
                 .accessibilityLabel(p.favorite ? String(localized: "取消收藏") : String(localized: "加入收藏"))
-                Button { infoFor = p.id } label: { Image(systemName: "info.circle").frame(width: 44, height: 44) }
-                    .accessibilityLabel(String(localized: "照片信息"))
+                if !tight {
+                    Button { infoFor = p.id } label: { Image(systemName: "info.circle").frame(width: 44, height: 44) }
+                        .accessibilityLabel(String(localized: "照片信息"))
+                }
                 }.labGlass(in: Capsule()) }
                 Spacer(minLength: 4)
                 VStack(spacing: 0) {
@@ -360,6 +390,7 @@ struct PhotoViewer: View {
                 Spacer(minLength: 4)
                 LabGlassGroup(spacing: 0) { HStack(spacing: 0) {
                 Menu {
+                    if tight { Button { infoFor = p.id } label: { Label(String(localized: "照片信息"), systemImage: "info.circle") } }
                     Button { model.copyRecipe(from: p.id) } label: { Label(String(localized: "复制配方"), systemImage: "doc.on.doc") }
                     if let r = model.clipboardRecipe, model.recipeSourcePhotoID != p.id {
                         Button { Task { @MainActor in await model.pasteRecipe(to: [p.id]) } } label: {
@@ -395,6 +426,10 @@ struct PhotoViewer: View {
                     Text((before.count == 0 ? String(localized: "还没导出过。") : before.changed > 0 ? String(localized: "已经导出过，之后又改过，新成片会和旧的不一样。") : String(localized: "已经导出过，之后没改过。"))
                          + String(localized: "存到“照片”，格式：\(model.exportOptions.format.title) · \(model.exportOptions.colorSpace.title + size)。"))
                 }
+                Button { deleting = true } label: { Image(systemName: "trash").frame(width: 44, height: 44) }
+                    .accessibilityLabel(String(localized: "删除"))
+                    .disabled(exporting || opening)
+                    .askingDelete([p.id], model, isPresented: $deleting) { gone(p.id) }
                 }.labGlass(in: Capsule()) }
             }
         }

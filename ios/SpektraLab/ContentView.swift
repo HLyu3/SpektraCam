@@ -52,6 +52,7 @@ struct EditorView: View {
         }
         .libraryNote(model)
         .animation(.snappy(duration: 0.24), value: immersive)
+        .onChange(of: immersive) { model.setShowingOriginal(false) }       // its button goes with the rest
         .statusBarHidden(immersive)
         .preferredColorScheme(.dark)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // the editor's deck is a fixed-height tool strip
@@ -67,7 +68,7 @@ struct EditorView: View {
             Text(String(localized: "胶片、相纸、曝光、效果、片边、日期和后期都会存进去；裁剪和修复不会。"))
         }
         .sheet(item: Binding(get: { browsingPapers.map(BrowseStocks.init) }, set: { browsingPapers = $0?.papers })) {
-            StockBrowser(model: model, papers: $0.papers)
+            StockBrowser(model: model, papers: $0.papers).labSheetBackground()
         }
         .fullScreenCover(item: $cropImage) { item in
             CropScreen(image: item.image,
@@ -111,6 +112,7 @@ struct EditorView: View {
                                         openingCrop = false
                                     }
                                 },
+                                goTo: { s, tool in withAnimation(.easeOut(duration: 0.18)) { stage = s; chosenTool[s] = tool } },
                                 browseStocks: { browsingPapers = $0 }),
                                stage: $stage, chosen: $chosenTool, sidebar: wide)
                         .disabled(model.exporting)
@@ -228,7 +230,7 @@ struct EditorView: View {
             UndoButtons(model: model)
             .labGlassInteractive(in: Capsule())
 
-            Button { showingExport = true } label: {
+            Button { model.setEdgeAside(false); showingExport = true } label: {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(.subheadline, weight: .semibold))
                     .frame(width: 40, height: 40)
@@ -246,6 +248,11 @@ struct EditorView: View {
                     Button { model.copyRecipe(from: id) } label: {
                         Label(String(localized: "复制这张照片的配方"), systemImage: "doc.on.doc")
                     }
+                    if let copied = model.clipboardRecipe, model.recipeSourcePhotoID != id {
+                        Button { model.pasteRecipeHere() } label: {
+                            Label(String(localized: "粘贴配方 · \(model.filmName(for: copied.filmID))"), systemImage: "doc.on.clipboard")
+                        }
+                    }
                 }
                 Button { recipeName = model.currentLookName; savingRecipe = true } label: {
                     Label(String(localized: "存为配方…"), systemImage: "wand.and.stars")
@@ -254,6 +261,11 @@ struct EditorView: View {
                 Section {
                 Button { showingHistory = true } label: {
                     Label(String(localized: "编辑历史"), systemImage: "clock.arrow.circlepath")
+                }
+                // The history's first step; the later ones stay there, and undo brings them back.
+                Button { model.goBack(to: 0) } label: {
+                    Label(String(localized: "全部还原"), systemImage: "arrow.counterclockwise")
+                    Text(String(localized: "回到第一次打开时的样子"))
                 }
                 Toggle(isOn: Binding(get: { showHistogram }, set: { showHistogram = $0; model.refreshHistogram() })) {
                     Label(String(localized: "直方图"), systemImage: "chart.bar.xaxis")

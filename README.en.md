@@ -6,9 +6,9 @@
 
 <p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
 
-<p align="center"><b>Current version:</b> 2.2.5 (Build 25) · <b>Requires:</b> iOS 18+</p>
+<p align="center"><b>Current version:</b> 2.2.6 (Build 26) · <b>Requires:</b> iOS 18+</p>
 
-<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/Engine-SpektraLab%202.5.0-8e44ad?style=flat-square" alt="Engine SpektraLab 2.5.0"> <img src="https://img.shields.io/badge/Version-2.2.5-555555?style=flat-square" alt="Version 2.2.5"> <img src="https://img.shields.io/badge/License-GPL--3.0-2e7d32?style=flat-square" alt="License GPL-3.0"></p>
+<p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/Engine-SpektraLab%202.5.1-8e44ad?style=flat-square" alt="Engine SpektraLab 2.5.1"> <img src="https://img.shields.io/badge/Version-2.2.6-555555?style=flat-square" alt="Version 2.2.6"> <img src="https://img.shields.io/badge/License-GPL--3.0-2e7d32?style=flat-square" alt="License GPL-3.0"></p>
 
 <p align="center"><a href="../../releases/latest">Download</a> · <a href="#supported-devices">Devices</a> · <a href="#installation">Install guide</a> · <a href="#5-add-the-spektra-cam-source">Source</a> · <a href="#building-from-source">Build from source</a></p>
 
@@ -17,10 +17,10 @@ If the project helps you, a **Star** is welcome; found a problem or have an idea
 
 ## Status
 
-- Current version **2.2.5 (Build 25)**, distributed as an unsigned IPA in GitHub Releases and installed by self-signing with SideStore; or add the [source](#5-add-the-spektra-cam-source) and update from inside SideStore.
+- Current version **2.2.6 (Build 26)**, distributed as an unsigned IPA in GitHub Releases and installed by self-signing with SideStore; or add the [source](#5-add-the-spektra-cam-source) and update from inside SideStore.
 - What changed in each version: see the [changelog](CHANGELOG.md).
-- The film engine is upstream SpektraLab **2.5.0** (commit `364c505`, a few days before the release; the film computation is the release's). On 2.4.3 the same RAW developed to the same colour in the Mac app and in Spektra Cam (compared photo by photo); 2.5.0 has not been compared photo by photo again.
-- Done: camera, a darkroom editor in the order light travels, 29 films and 7 papers, film edge and date, local adjustments, repair, HDR, a library with stars, light table, recipe library, batch export, Chinese and English. Each is described under [Features](#features).
+- The film engine is upstream SpektraLab **2.5.1** (the release, commit `a65c0ad`). On 2.4.3 the same RAW developed to the same colour in the Mac app and in Spektra Cam (compared photo by photo); 2.5.1 has not been compared with the Mac app again, only with the engine before it, on a Mac: the same photos on the 41 films, the papers and the effects show no visible difference.
+- Done: camera, a film camera with its own darkroom, an editor in the order light travels, 41 films and 7 papers, film edge and date, local adjustments, repair, HDR, a library with stars, light table, recipe library, batch export, Chinese and English. Each is described under [Features](#features).
 - Tested on iPhone 17 Pro Max (iOS 27) and iPhone 14 Pro (iOS 26.5); other models install fine, but focal lengths, capture sizes, export sizes and HDR brightness are unverified there.
 
 ## Screenshots
@@ -42,13 +42,19 @@ Screenshots of 2.2.5 on an iPhone 17 Pro Max (2026-12-28, Chinese interface; the
 - **Formats**: ProRAW, single-frame RAW (no multi-frame merging or noise reduction), HEIF.
 - **Viewfinder**: the roll's colour and exposure live, or the plain view.
 - **Focal lengths**: listed for the lenses your phone has — 0.5× / 1× / 2× / 4× / 8× (13–200 mm) on an iPhone 17 Pro Max; drag or pinch to zoom each one up to 5× itself.
-- **Manual control**: shutter, ISO, exposure compensation, colour temperature; tap to focus, drag for exposure, long-press to lock; level, grid, histogram; the volume buttons and Camera Control as shutter.
+- **Manual control**: shutter, ISO, exposure compensation, colour temperature; tap to focus, drag for exposure, long-press to lock; level, grid, histogram; a 3 or 10 second self-timer; the place written into your photos if you want it (off by default); the volume buttons and Camera Control as shutter.
 - **Rolls**: load a film, a recipe or “No film” (the original straight to Photos); the paper follows the roll and the recommended paper you pick is remembered; shots develop in the background without blocking you.
 - **Front camera**: the iPhone 17's square front sensor — portrait or landscape without turning the phone, 0.6× and 1×, ProRAW.
 
+### Film Camera and darkroom
+
+- **Film Camera**: a film camera in 3D. Load the roll, wind on, focus and rewind with your fingers; set aperture and shutter by its meter, with no auto exposure. Rolls of 12 / 24 / 36; a shot can't be deleted on the spot.
+- **Develop and print**: load the film into the tank in the dark, pour the baths and turn it over, then enlarge it onto paper and develop the print; the times change how dense the negative is. Or send it to the lab to have it all done.
+- **Film shelf**: leave a finished roll there until you want to develop it. Prints join your other photos in the library and can be edited further.
+
 ### Films and papers
 
-- **29 films, 7 papers and 2 cine print films** (Kodak 2383 / 2393): colour negative, slide, cine negative and B&W negative films, by type or by brand; B&W films on Multigrade paper grades 00–5, slides scanned directly.
+- **41 films, 7 papers and 2 cine print films** (Kodak 2383 / 2393): colour negative, slide, cine negative and B&W negative films, by type or by brand, each with a line on how it looks; B&W films on Multigrade paper grades 00–5, slides scanned directly.
 - **Film comparison**: the same photo developed on every film, on one page.
 - **Film edge**: each film's real edge print and sprockets, or your own words; from 135 and 120 to cine gauges (Super 8 / 16, 35 mm, 65 mm, IMAX).
 - **Date back**: the day the photo was taken, with its order, size and brightness adjustable, or written by hand.
@@ -63,11 +69,11 @@ Screenshots of 2.2.5 on an iPhone 17 Pro Max (2026-12-28, Chinese interface; the
 - **Finish**: light, colour, HSL, curves, colour balance with four wheels, channel mixer; LUTs (.cube import) and finish presets; watermarks dragged, pinched and turned right on the photo.
 - **Local adjustments**: linear, radial, brush and luminance range, plus automatic subject, people and sky masks; combined by add, subtract and intersect; they can also act on the negative, before the exposure.
 - **HDR**: brighter than white on HDR screens; exports carry a gain map.
-- **Nothing is final**: global undo / redo, an edit history for every photo, hold to see the original; originals are never changed.
+- **Nothing is final**: global undo / redo, an edit history for every photo, everything back to the start in one step, tap or hold to see the original; originals are never changed.
 
 ### Negatives (library)
 
-- **Sources**: develop straight from the system library (no copy), import from Files or a card's whole DCIM folder, or share from Photos; RAW from every major maker.
+- **Sources**: develop straight from the system library (no copy), import from Files or a card's whole DCIM folder, or share from Photos; RAW from every major maker, Sony files straightened with the lens data the camera recorded.
 - **Browsing**: pinch to zoom as in Photos (1 / 3 / 5 / 15 a row); 1–5 stars, favourites, filters and sorting; side-by-side compare; a photo info page.
 - **Recipes**: a library of your own; paste only the parts you choose, onto one photo or many; a default film for new photos; virtual copies, each with its own look.
 - **Half-frame pairs and double exposures**: two photos on one 135 strip, or added as light into one; both can be edited again.
@@ -86,7 +92,7 @@ Screenshots of 2.2.5 on an iPhone 17 Pro Max (2026-12-28, Chinese interface; the
 
 ### Experimental features (off by default)
 
-- Turned on in Settings › General: video in the film's colours (4K / 1080p, no grain) and the 92 films the engine has added. Unfinished, and may be unstable.
+- Turned on in Settings › General: video in the film's colours (4K / 1080p, no grain) and 80 more films. Unfinished, and may be unstable.
 
 ## Supported devices
 
@@ -126,7 +132,7 @@ Film and paper data come from the measured profiles of [spektrafilm](https://git
 | | Spektra Cam | SpektraLab (Mac) |
 |---|---|---|
 | Device | iPhone | Mac |
-| Developing engine | The same engine (upstream 2.5.0) | The original |
+| Developing engine | The same engine (upstream 2.5.1) | The original |
 | Shooting | Built-in film camera with a live film viewfinder | Develops existing photos |
 | Light table | Yes, with EDR backlight and loupe | Yes |
 | Full-size film-edge export | Full size (scaled down on phones with little memory) | Full size |
@@ -242,13 +248,13 @@ With the source added, SideStore shows an Update in **My Apps** whenever a new v
 3. Wait for SideStore to sign and install it; keep SideStore open and stay on Wi-Fi and LocalDevVPN.
 4. Check that the Spektra Cam icon is on the Home Screen.
 
-**Without the source**: download `SpektraCam-2.2.5-unsigned.ipa` from [Releases](../../releases/latest), save it to the Files app first, then in SideStore's **My Apps** tap **＋** and pick it from Files. Don't install by pasting the IPA's download link; some SideStore versions then fail with a Bundle ID mismatch.
+**Without the source**: download `SpektraCam-2.2.6-unsigned.ipa` from [Releases](../../releases/latest), save it to the Files app first, then in SideStore's **My Apps** tap **＋** and pick it from Files. Don't install by pasting the IPA's download link; some SideStore versions then fail with a Bundle ID mismatch.
 
 ## First launch
 
-- Allow the camera and Photos: the camera to shoot; Photos to save prints and to develop photos from your library. With “Limited” access you can change it any time under Settings › Photo Access in the app. The microphone is asked for only when you record video with Experimental features on.
+- Allow the camera and Photos: the camera to shoot; Photos to save prints and to develop photos from your library. With “Limited” access you can change it any time under Settings › Photo Access in the app. The microphone is asked for only when you record video with Experimental features on; location only when you turn on Settings › Camera › Record Location.
 - The first launch prepares the engine's resources for a few seconds; no internet needed.
-- The shutter button at the bottom opens the camera and the button at the top right the light table; tap a photo to view it and “Edit” to open the darkroom.
+- The shutter button at the bottom opens the camera; the ⋯ menu at the top right has the darkroom, the light table and settings; tap a photo to view it and “Edit” to open the darkroom.
 - The app follows your iPhone's language (Chinese or English); to change it for this app only, go to Settings › Spektra Cam › Language.
 
 ## Updating Spektra Cam
@@ -288,9 +294,9 @@ Needs an Apple silicon Mac, Xcode 27.2+, the iOS 27 SDK and Python 3.10+.
 git clone https://github.com/HLyu3/SpektraCam.git
 cd SpektraCam
 
-# Engine: upstream SpektraLab 2.5.0 (commit 364c505)
+# Engine: upstream SpektraLab 2.5.1 (commit a65c0ad)
 git clone https://github.com/JamesQiu2005/SpektraLab.git /tmp/SpektraLab
-git -C /tmp/SpektraLab checkout 364c50520f19b800b1fb63c32e0355e41223d058
+git -C /tmp/SpektraLab checkout a65c0ad03e0f280d0e7fdf813c13107545ee3afc
 cp -R /tmp/SpektraLab/engine .
 python3 tools/apply-ios-patch.py engine      # once, on a freshly fetched engine
 
@@ -311,7 +317,7 @@ A free account can use `com.apple.developer.kernel.increased-memory-limit` (alre
 
 ## Privacy and license
 
-Photos, recipes, thumbnails and the develop cache stay on the iPhone. Spektra Cam collects no usage data and uploads nothing; only when an original lives in iCloud does the system Photos app download it. See and clear the develop cache under Settings › Develop.
+Photos, recipes, thumbnails and the develop cache stay on the iPhone. Spektra Cam collects no usage data and uploads nothing. Recording the location is off by default; turned on, the phone is located only while the camera is open, and the place is written into the photo’s file and its exports, nowhere else. Only when an original lives in iCloud does the system Photos app download it. See and clear the develop cache under Settings › Develop.
 
 Spektra Cam stands on these open-source projects:
 

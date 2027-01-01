@@ -3,6 +3,34 @@
 每个版本更新了什么。安装和下载见 [README](README.md) 与 [Releases](../../releases)。
 What changed in each version. See the [README](README.en.md) and [Releases](../../releases) to install.
 
+## 2.2.6（Build 26）· 2027-01-01
+
+这一版多了一台要自己动手的胶片相机，拍完可以在暗房里冲胶卷、印照片；引擎换成上游正式版 2.5.1，胶片增加到 41 款；拍照、编辑和图库也改了很多。
+- **胶片相机**（底片页的快门按钮 › 胶片相机）：装胶卷、过片、对焦，光圈快门自己调，没有自动曝光，拍下的也不能当场删掉。一卷 12 / 24 / 36 张，第一卷只有 3 张，用来熟悉步骤。
+- **暗房**（底片页右上角 ⋯）：自己冲胶卷、印照片，冲的时间不对，底片就会偏浓或偏淡；不想动手可以送冲印店，一次全做完；暂时不冲的放在胶卷架上。印好的照片和其他照片一样放在底片页。
+- **引擎和胶片**：换上上游 SpektraLab 2.5.1；12 款有名的胶片不用再打开实验性功能就能用（Velvia 50、Kodachrome 25 / 200、Delta 3200、T-Max 400 等）；每款胶片和相纸都有一句特点说明。
+- **拍照**：快速连按时，只在相机真能曝光时才拍，不会再过几秒才补拍；新增 3 秒 / 10 秒定时；可以把拍摄地点写进照片（默认关闭）；水平仪更准。
+- **编辑**：下面的面板可以往上拉高；开着片边也能直接修复，片边会先收起，离开后自己回来；「原图」点一下就能看，不用一直按着；⋯ 里可以粘贴配方、全部还原。
+- **底片页**：顶部变矮，暗房、观片台、设置收进 ⋯；查看照片时可以直接删除。
+- **各家相机的 RAW**：索尼 RAW 按相机记录的镜头数据校正畸变，在相机里打的星级会带进来；索尼、尼康、宾得、三星、柯达 RAW 能读出拍摄信息；从文件或存储卡导入索尼 RAW，出缩略图快很多。
+- **不丢照片**：在系统相册里隐藏或删除的照片，冲洗设置会先在「最近删除」里留 30 天，原图回来就自动恢复；自动清理的照片也先进「最近删除」。
+- **导出**：「发给别人 / 上网」不带拍摄地点；拍摄地点有自己的开关。
+- **实验性功能**：视频和更多胶片分成两个开关。视频可以先拍下来，再按胶片逐帧冲洗；这一项还没在手机上完整测过，可能不稳定。
+- 修复：开闪光灯连拍 HEIF 会失败；面板上的小字在亮的取景画面上看不清；从修复直接点导出，显示的尺寸不对；第一次打开相机时，顶上的读数位置不同步；还有很多小问题。
+
+This release adds a film camera you work by hand, with a darkroom to develop the roll and print the photos; moves to upstream's 2.5.1 engine, with 41 films; and improves shooting, editing and the library.
+- **Film Camera** (the shutter button in the library › Film Camera): load the roll, wind on, focus, and set aperture and shutter yourself. There is no auto exposure, and a shot can't be deleted on the spot. Rolls of 12 / 24 / 36; the first has 3, to learn the steps.
+- **Darkroom** (⋯ at the top right of the library): develop the roll and print the photos yourself; get the times wrong and the negative comes out too dense or too thin. Or send it to the lab to have it all done, or leave it on the film shelf for later. Prints join your other photos in the library.
+- **Engine and films**: upstream SpektraLab 2.5.1; 12 well-known films no longer need Experimental features (Velvia 50, Kodachrome 25 / 200, Delta 3200, T-Max 400 and others); every film and paper has a line on how it looks.
+- **Shooting**: when you press fast, a shot is taken only when the camera can expose at once, never seconds later; a 3 or 10 second self-timer; the place can be written into your photos (off by default); a more accurate level.
+- **Editor**: the panel pulls up taller; repair works with the film edge on, which is put aside and comes back by itself; tap Original to see it, no need to hold; paste a recipe or revert everything from ⋯.
+- **Library**: a slimmer header, with the darkroom, light table and settings under ⋯; delete a photo while viewing it.
+- **Camera makers' RAW**: Sony files are straightened with the lens data the camera recorded, and stars given in the camera come along; Sony, Nikon, Pentax, Samsung and Kodak files show their shooting data; thumbnails of Sony files imported from Files or a card appear much faster.
+- **Nothing lost**: for a photo hidden or deleted in Photos, its look is kept in Recently Deleted for 30 days and comes back with the original; photos removed by automatic cleaning go there first too.
+- **Export**: Share / Web leaves the place out; the place has a switch of its own.
+- **Experimental features**: video and more films are two switches now. A video can be recorded first and developed frame by frame afterwards; this has not been fully tested on a phone and may be unstable.
+- Fixes: HEIF shots in quick succession with the flash could fail; small words on the panels were hard to read over a bright viewfinder; the size shown was wrong when exporting straight from Repair; the readouts at the top were out of step the first time the camera opened; and many smaller ones.
+
 ## 2.2.5（Build 25）· 2026-12-28
 
 这一版换上了上游正式版 2.5.0 的胶片引擎，底片页的缩放重做，开着片边也能全尺寸导出，还修了很多问题。

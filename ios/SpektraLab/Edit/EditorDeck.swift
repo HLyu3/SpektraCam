@@ -27,6 +27,8 @@ enum EditStage: String, CaseIterable, Identifiable {
 /// What a panel can ask of the page around it.
 struct EditContext {
     let openCrop: () -> Void
+    /// Another tool, by its stage and id.
+    let goTo: (EditStage, String) -> Void
     let browseStocks: (_ papers: Bool) -> Void
 }
 
@@ -81,14 +83,7 @@ extension EditTool {
                  modified: { !$0.crop.isIdentity },
                  reset: { $0.setCrop(FrameCrop()) },
                  panel: { m, ctx in AnyView(ToolScroll {
-                     Button(action: ctx.openCrop) {
-                         Label(String(localized: "裁剪、拉直和旋转…"), systemImage: "crop.rotate")
-                             .font(.subheadline.weight(.semibold))
-                             .frame(maxWidth: .infinity, minHeight: 44)
-                             .background(Color.white.opacity(0.08), in: Capsule())
-                     }
-                     .buttonStyle(.plain)
-                     .foregroundStyle(Color.labCream)
+                     PanelButton(title: String(localized: "裁剪、拉直和旋转…"), symbol: "crop.rotate", action: ctx.openCrop)
                      Note(m.crop.isIdentity ? String(localized: "完整画面。")
                           : String(format: String(localized: "已裁剪 · 拉直 %.1f°"), m.crop.shownAngle) + (m.crop.isOriented ? String(localized: " · 已旋转") : ""))
                  }) }),
@@ -100,13 +95,18 @@ extension EditTool {
         EditTool(id: "format", title: String(localized: "画幅"), stage: .frame,
                  modified: { $0.filmFormatMM != 36 },
                  reset: { $0.setFilmFormat(36) },
-                 panel: { m, _ in AnyView(ToolScroll {
+                 panel: { m, ctx in AnyView(ToolScroll {
                      ChipRow(title: String(localized: "画幅"), options: [("24", String(localized: "半格")), ("36", "135"), ("56", "6×4.5"), ("57", "6×6"), ("70", "6×7"),
                                                      ("84", "6×9"), ("127", "4×5")],
                              selected: String(Int(m.filmFormatMM))) { m.setFilmFormat(Double($0) ?? 36) }
                          .disabled(m.filmBorderEnabled)
                          .opacity(m.filmBorderEnabled ? 0.4 : 1)
-                     Note(m.filmBorderEnabled ? String(localized: "开着片边时，画幅跟片边的片幅走。") : String(localized: "底片越大，颗粒和光晕相对画面越细。"))
+                     if m.filmBorderEnabled {
+                         Note(String(localized: "开着片边时，画幅跟片边的片幅走。"))
+                         PanelButton(title: String(localized: "去片边里换片幅"), symbol: "film") { ctx.goTo(.film, "edge") }
+                     } else {
+                         Note(String(localized: "底片越大，颗粒和光晕相对画面越细。"))
+                     }
                  }) }),
 
         // 镜头
@@ -164,19 +164,17 @@ extension EditTool {
                  modified: { $0.recipe.sceneBalance != nil },
                  reset: { m in m.edit { $0.sceneBalance = nil }; m.neutralNote = nil },
                  panel: { m, _ in AnyView(ToolScroll {
-                     Button { m.neutralNote = m.neutralRefusal; if m.neutralRefusal == nil { m.pickingNeutral.toggle() } } label: {
-                         Label(m.pickingNeutral ? String(localized: "点画面里应该是灰色或白色的地方…") : String(localized: "吸管：点一块灰色或白色"),
-                               systemImage: "eyedropper")
-                             .font(.subheadline.weight(.semibold))
-                             .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 12)
-                             .frame(maxWidth: .infinity, minHeight: 44)
-                             .background(m.pickingNeutral ? Color.labRed.opacity(0.35) : Color.white.opacity(0.08), in: Capsule())
+                     PanelButton(title: m.pickingNeutral ? String(localized: "点画面里应该是灰色或白色的地方…") : String(localized: "吸管：点一块灰色或白色"),
+                                 symbol: "eyedropper", on: m.pickingNeutral) {
+                         if m.filmBorderEnabled { m.setEdgeAside(true) }        // back when this tool closes
+                         let why = m.editor.edgeLeaving ? nil : m.neutralRefusal
+                         m.neutralNote = why
+                         if why == nil { m.pickingNeutral.toggle() }
                      }
-                     .buttonStyle(.plain)
-                     .foregroundStyle(Color.labCream)
+                     if m.editor.edgeAside { Note(String(localized: "片边先收起了，离开白平衡时会自动回来。")) }
                      Note(m.neutralNote ?? (m.recipe.sceneBalance.map { String(localized: "当前：") + SceneBalance.describe($0) }
                           ?? String(localized: "在胶片曝光之前校正白平衡，像冲洗前给底片加色温滤镜。点白墙、灰卡、白纸这类本该无色的地方；可以多点几次叠加。")))
-                 }) }),
+                 }.onDisappear { m.pickingNeutral = false; m.setEdgeAside(false) }) }),
         EditTool(id: "decode", title: String(localized: "解码曲线"), stage: .develop,
                  modified: { !$0.sceneCurve.isIdentity },
                  reset: { $0.setSceneCurve(CurveSet()) },
@@ -257,10 +255,10 @@ extension EditTool {
                  reset: { resetParams([.densityCurveGamma], $0) },
                  panel: { m, _ in AnyView(ToolScroll {
                      sliders([.densityCurveGamma], m)
-                     Note(String(localized: "胶片的密度曲线：低于 1 更平、宽容度更大，高于 1 更硬。"))
+                     Note(String(localized: "低于 1 画面更亮、更柔，高于 1 更暗、更沉。想加反差，用后期 › 光线里的对比度。"))
                  }) }),
         EditTool(id: "edge", title: String(localized: "片边"), stage: .film,
-                 modified: { $0.filmBorderEnabled || !$0.edgeText.isEmpty },
+                 modified: { $0.recipe.filmBorderEnabled || !$0.edgeText.isEmpty },
                  reset: { m in m.edit { $0.filmBorderEnabled = false; $0.edgeText = nil
                      $0.overscanFormat = FilmGateCatalog.automaticID; $0.stripOrientation = FilmStripOrientation.automatic.rawValue } },
                  panel: { m, _ in AnyView(FilmEffectsSheet(model: m, part: .border)) }),
@@ -299,7 +297,7 @@ extension EditTool {
                      }
                  }) }),
 
-        // 后期
+        // 后期: what is used most first; the row shows six or so at a time.
         EditTool(id: "light", title: String(localized: "光线"), stage: .finish,
                  modified: { !$0.adjustments.isNeutral(.light) },
                  reset: { m in var a = m.adjustments; a.reset(.light); m.setAdjustments(a) },
@@ -308,38 +306,30 @@ extension EditTool {
                  modified: { let a = $0.adjustments; return a.temperature != 0 || a.tint != 0 || a.saturation != 0 || a.vibrance != 0 },
                  reset: { m in var a = m.adjustments; a.temperature = 0; a.tint = 0; a.saturation = 0; a.vibrance = 0; m.setAdjustments(a) },
                  panel: { m, _ in AnyView(FinishPanel(model: m, fixedTool: .colour)) }),
-        EditTool(id: "hsl", title: "HSL", stage: .finish,
-                 modified: { !$0.adjustments.hsl.isNeutral },
-                 reset: { m in var a = m.adjustments; a.hsl = HSLSet(); m.setAdjustments(a) },
-                 panel: { m, _ in AnyView(FinishPanel(model: m, fixedTool: .hsl)) }),
-        EditTool(id: "curve", title: String(localized: "曲线"), stage: .finish,
-                 modified: { !$0.adjustments.curves.isIdentity },
-                 reset: { m in var a = m.adjustments; a.curves = CurveSet(); m.setAdjustments(a) },
-                 panel: { m, _ in AnyView(FinishPanel(model: m, fixedTool: .curve)) }),
-        EditTool(id: "balance", title: String(localized: "色彩平衡"), stage: .finish,
-                 modified: { !$0.adjustments.colorBalance.isNeutral },
-                 reset: { m in var a = m.adjustments; a.colorBalance = ColorBalance(); m.setAdjustments(a) },
-                 panel: { m, _ in AnyView(FinishPanel(model: m, fixedTool: .balance)) }),
-        EditTool(id: "local", title: String(localized: "局部"), stage: .finish,
-                 modified: { $0.recipe.localAdjustments?.isEmpty == false },
-                 reset: { m in m.edit { $0.localAdjustments = nil }; m.selectedLocal = nil },
-                 panel: { m, _ in AnyView(LocalPanel(model: m)) }),
-        EditTool(id: "mixer", title: String(localized: "通道混合"), stage: .finish,
-                 modified: { !$0.adjustments.channelMixer.isNeutral },
-                 reset: { m in var a = m.adjustments; a.channelMixer = ChannelMixer(); m.setAdjustments(a) },
-                 panel: { m, _ in AnyView(FinishPanel(model: m, fixedTool: .mixer)) }),
         EditTool(id: "presets", title: String(localized: "预设"), stage: .finish,
                  modified: { _ in false },
                  reset: { _ in },
                  panel: { m, _ in AnyView(EditPresetPanel(model: m, shelf: m.editPresets)) }),
-        EditTool(id: "lut", title: "LUT", stage: .finish,
-                 modified: { $0.adjustments.lut != nil },
-                 reset: { m in var a = m.adjustments; a.lut = nil; m.setAdjustments(a) },
-                 panel: { m, _ in AnyView(LUTPanel(model: m, shelf: m.lutShelf)) }),
+        EditTool(id: "curve", title: String(localized: "曲线"), stage: .finish,
+                 modified: { !$0.adjustments.curves.isIdentity },
+                 reset: { m in var a = m.adjustments; a.curves = CurveSet(); m.setAdjustments(a) },
+                 panel: { m, _ in AnyView(FinishPanel(model: m, fixedTool: .curve)) }),
+        EditTool(id: "hsl", title: "HSL", stage: .finish,
+                 modified: { !$0.adjustments.hsl.isNeutral },
+                 reset: { m in var a = m.adjustments; a.hsl = HSLSet(); m.setAdjustments(a) },
+                 panel: { m, _ in AnyView(FinishPanel(model: m, fixedTool: .hsl)) }),
+        EditTool(id: "local", title: String(localized: "局部"), stage: .finish,
+                 modified: { $0.recipe.localAdjustments?.isEmpty == false },
+                 reset: { m in m.edit { $0.localAdjustments = nil }; m.selectedLocal = nil },
+                 panel: { m, _ in AnyView(LocalPanel(model: m)) }),
         EditTool(id: "watermark", title: String(localized: "水印"), stage: .finish,
                  modified: { $0.recipe.watermarks != nil },
                  reset: { m in m.edit { $0.watermarks = nil } },
                  panel: { m, _ in AnyView(WatermarkPanel(model: m, shelf: m.watermarkShelf)) }),
+        EditTool(id: "lut", title: "LUT", stage: .finish,
+                 modified: { $0.adjustments.lut != nil },
+                 reset: { m in var a = m.adjustments; a.lut = nil; m.setAdjustments(a) },
+                 panel: { m, _ in AnyView(LUTPanel(model: m, shelf: m.lutShelf)) }),
         EditTool(id: "hdr", title: "HDR", stage: .finish,
                  modified: { $0.recipe.hdr == true },
                  reset: { $0.setHDREnabled(false) },
@@ -357,6 +347,14 @@ extension EditTool {
                          }
                      }
                  }) }),
+        EditTool(id: "balance", title: String(localized: "色彩平衡"), stage: .finish,
+                 modified: { !$0.adjustments.colorBalance.isNeutral },
+                 reset: { m in var a = m.adjustments; a.colorBalance = ColorBalance(); m.setAdjustments(a) },
+                 panel: { m, _ in AnyView(FinishPanel(model: m, fixedTool: .balance)) }),
+        EditTool(id: "mixer", title: String(localized: "通道混合"), stage: .finish,
+                 modified: { !$0.adjustments.channelMixer.isNeutral },
+                 reset: { m in var a = m.adjustments; a.channelMixer = ChannelMixer(); m.setAdjustments(a) },
+                 panel: { m, _ in AnyView(FinishPanel(model: m, fixedTool: .mixer)) }),
     ]
 }
 
@@ -403,6 +401,14 @@ struct EditorDeck: View {
     /// A wide window on its side: the deck is a full-height column beside the picture — stages on top, every tool
     /// of the stage in view (wrapped, not scrolled), the panel taking the rest of the height.
     var sidebar = false
+    /// Under the picture the panel has a height that fits most tools; pulled up by its grip, the long ones show whole.
+    @AppStorage("SpektraLab.deckTall") private var tall = false
+    /// How far the finger on the grip has it from there.
+    @State private var pulled: CGFloat = 0
+    @Environment(\.labWindowSize) private var windowSize
+    private static let low: CGFloat = 196
+    private var high: CGFloat { max(Self.low, min(windowSize.height * 0.42, 420)) }
+    private var panelHeight: CGFloat { min(max((tall ? high : Self.low) + pulled, Self.low), high) }
 
     private var noFilm: Bool { model.editor.noFilm }
     private var tools: [EditTool] { EditTool.tools(in: current, noFilm: noFilm) }
@@ -410,7 +416,11 @@ struct EditorDeck: View {
     private var stages: [EditStage] { EditStage.allCases.filter { !EditTool.tools(in: $0, noFilm: noFilm).isEmpty } }
     /// The stage shown: a hidden one (left there by another photo) reads as the film.
     private var current: EditStage { stages.contains(stage) ? stage : .film }
-    private var tool: EditTool? { tools.first { $0.id == chosen[current] } ?? tools.first }
+    private var tool: EditTool? { tool(in: current) }
+    private func tool(in s: EditStage) -> EditTool? {
+        let tools = EditTool.tools(in: s, noFilm: noFilm)
+        return tools.first { $0.id == chosen[s] } ?? tools.first
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -418,15 +428,16 @@ struct EditorDeck: View {
                 stageRow
                 toolChips
             } else {
+                grip
                 toolRow
             }
             Group {
                 if let tool { tool.panel(model, context) }
             }
-            .frame(height: sidebar ? nil : 196)
+            .frame(height: sidebar ? nil : panelHeight)
             .frame(maxWidth: .infinity, maxHeight: sidebar ? .infinity : nil, alignment: .top)
             .padding(.top, sidebar ? 8 : 0)
-            .environment(\.labDeckSidebar, sidebar)
+            .environment(\.labDeckSidebar, sidebar || tall)
             .id(tool?.id)
             if !sidebar { stageRow }
         }
@@ -440,9 +451,34 @@ struct EditorDeck: View {
         .padding(.top, sidebar ? 4 : 0)
     }
 
+    /// 裁剪 is a page of its own: choosing it goes straight in. 取景 alone does not, or 修复 and 画幅 stood behind that page.
+    private func open(_ t: EditTool) {
+        chosen[t.stage] = t.id
+        if t.id == "crop" { context.openCrop() }
+    }
+
+    private var grip: some View {
+        Capsule().fill(Color.labCream.opacity(0.3))
+            .frame(width: 36, height: 5)
+            .frame(maxWidth: .infinity, minHeight: 16)
+            .contentShape(Rectangle().inset(by: -10))       // up into the picture; below, the chips lie over it
+            .onTapGesture { settle(tall: !tall) }
+            .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                .onChanged { pulled = -$0.translation.height }
+                .onEnded { settle(tall: (tall ? high : Self.low) - $0.predictedEndTranslation.height > (Self.low + high) / 2) })
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(tall ? String(localized: "收低面板") : String(localized: "拉高面板"))
+            .accessibilityAction { settle(tall: !tall) }
+    }
+
+    private func settle(tall up: Bool) {
+        withAnimation(.snappy(duration: 0.28)) { tall = up; pulled = 0 }
+    }
+
     private func chip(_ t: EditTool) -> some View {
         let on = t.id == tool?.id
-        return Button { chosen[current] = t.id } label: {
+        return Button { open(t) } label: {
             HStack(spacing: 3) {
                 Text(t.title)
                 ModifiedDot(model: model, tools: [t], size: 4)
@@ -490,14 +526,15 @@ struct EditorDeck: View {
                 .padding(.trailing, 6)
             }
         }
-        .padding(.top, 8)
     }
 
     private var stageRow: some View {
         HStack(spacing: 0) {
             ForEach(stages) { s in
                 let on = s == current
-                Button { withAnimation(.easeOut(duration: 0.15)) { stage = s } } label: {
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { stage = s }
+                } label: {
                     VStack(spacing: 3) {
                         Image(systemName: s.symbol)
                             .font(.system(.subheadline, weight: on ? .semibold : .regular))

@@ -47,7 +47,7 @@ struct FilmEffectsSheet: View {
                     .font(.caption2)
                     .foregroundStyle(Color.labDim)
             } else {
-                Text(String(localized: "这款胶片的片边字样没有实物可以参照，所以只有片基和齿孔，不印字。"))
+                Text(String(localized: "这款胶片在这种片幅上印什么没有资料可以参照，所以只有片基和齿孔，不印字。"))
                     .font(.caption2)
                     .foregroundStyle(Color.labDim)
             }

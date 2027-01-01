@@ -18,7 +18,7 @@ extension ViewModel {
     /// Why the eyedropper cannot be used on this photo now, or nil.
     var neutralRefusal: String? {
         if recipe.noFilm == true { return String(localized: "无胶片时不能用：先选一款胶片。") }
-        if filmBorderEnabled { return String(localized: "开着片边时不能用：先关掉片边，校正后再打开。") }
+        if edgeInTheWay { return String(localized: "正在收起片边，稍等再点。") }
         if frame == nil { return String(localized: "照片还在载入。") }
         return nil
     }
@@ -55,6 +55,24 @@ extension ViewModel {
         await applyRecipe(recipe, to: ids, groups: clipboardGroups)
     }
 
+    /// The copied look onto the photo open in the editor: an edit like any other, undone the same way.
+    func pasteRecipeHere() {
+        guard let recipe = clipboardRecipe, let photo = editingPhoto else { return }
+        edit { $0 = look(recipe, on: $0, captured: photo.captured, groups: clipboardGroups) }
+    }
+
+    /// What `recipe` makes of a photo that has the look `own`.
+    private func look(_ recipe: PhotoRecipe, on own: PhotoRecipe, captured: Bool, groups: Set<RecipeGroup>?) -> PhotoRecipe {
+        var look = groups.map { normalized(RecipeGroup.merge(recipe, onto: own, groups: $0)) } ?? recipe
+        look = look.keepingOwn(of: own)
+        // A camera shot keeps its own exposure compensation (the viewfinder drag): it belongs to the shot, not the look.
+        if captured {
+            let key = FilmParam.exposureCompensation.key
+            look.params[key] = own.params[key]
+        }
+        return look
+    }
+
     /// Give these photos a look (a pasted or saved recipe) and refresh their thumbnails. `groups`: only those parts
     /// of it (a paste, 选择性复制); nil = the whole look (a saved recipe).
     func applyRecipe(_ recipe: PhotoRecipe, to ids: Set<UUID>, groups: Set<RecipeGroup>? = nil) async {
@@ -63,14 +81,7 @@ extension ViewModel {
         // All of them have the look at once, whatever becomes of the app while they are developed.
         for target in targets {
             guard let index = library.firstIndex(where: { $0.id == target.id }) else { continue }
-            var look = groups.map { normalized(RecipeGroup.merge(recipe, onto: target.recipe, groups: $0)) } ?? recipe
-            look = look.keepingOwn(of: target.recipe)
-            // A camera shot keeps its own exposure compensation (the viewfinder drag): it belongs to the shot, not the look.
-            if target.captured {
-                let key = FilmParam.exposureCompensation.key
-                look.params[key] = target.recipe.params[key]
-            }
-            library[index].recipe = look
+            library[index].recipe = look(recipe, on: target.recipe, captured: target.captured, groups: groups)
             library[index].isEdited = true
         }
         note(undeveloped: targets.map(\.id))

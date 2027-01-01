@@ -1,6 +1,6 @@
 //  StockArtwork.swift — a film as its 135 cassette with the leader out, a paper as a sheet in its envelope. Drawn in code so it is sharp at
 //  every size (20 pt in the camera's handle, 50 pt in the pickers) and needs no image per stock. Colours: a family's
-//  own where it is known (`Look.of`), otherwise a hue from the stock's id.
+//  own where it is known (`StockLook.of`), otherwise a hue from the stock's id.
 
 import SwiftUI
 
@@ -20,40 +20,58 @@ struct StockArtwork: View {
 }
 
 /// A stock's colours: the shell, its band and the band's lettering.
-private struct Look {
+struct StockLook {
     let shell: Color
     let band: Color
     let ink: Color
 
-    static func of(_ stock: Stock) -> Look {
+    static func of(_ stock: Stock) -> StockLook {
         let id = stock.id.lowercased()
-        if stock.monochrome { return Look(shell: Color(white: 0.16), band: Color(white: 0.93), ink: Color(white: 0.1)) }
+        if stock.monochrome { return StockLook(shell: Color(white: 0.16), band: Color(white: 0.93), ink: Color(white: 0.1)) }
         for (keys, look) in families where keys.contains(where: id.contains) { return look }
         // Anything else: a steady hue from the id, so the same stock always wears the same colour.
         let hue = Double(id.unicodeScalars.reduce(UInt32(7)) { ($0 &* 33) ^ $1.value } % 360) / 360
-        return Look(shell: Color(hue: hue, saturation: 0.55, brightness: 0.55),
+        return StockLook(shell: Color(hue: hue, saturation: 0.55, brightness: 0.55),
                     band: Color(hue: hue, saturation: 0.12, brightness: 0.96),
                     ink: Color(hue: hue, saturation: 0.7, brightness: 0.28))
     }
 
-    private static let families: [([String], Look)] = [
-        (["portra"], Look(shell: Color(red: 0.80, green: 0.47, blue: 0.24), band: Color(red: 0.99, green: 0.94, blue: 0.84),
+    /// The film's base: orange mask on a colour negative, grey on black and white, clear on a slide.
+    static func base(_ stock: Stock) -> Color {
+        if stock.monochrome { return Color(white: 0.22) }
+        if stock.type == .positive { return Color(red: 0.42, green: 0.44, blue: 0.47) }
+        return Color(red: 0.72, green: 0.38, blue: 0.16)
+    }
+
+    /// The maker, short: the first word of the name.
+    static func maker(_ stock: Stock) -> String { stock.name.split(separator: " ").first.map { $0.uppercased() } ?? "FILM" }
+
+    /// The film's speed: the first word of its name that starts with a number ("Vision3 500T" → 500T), else the first
+    /// with one in it ("Ektachrome E100" → E100), else the process it takes.
+    static func speed(_ stock: Stock) -> String {
+        let words = stock.name.split(separator: " ")
+        return (words.first { $0.first?.isNumber == true } ?? words.first { $0.contains(where: \.isNumber) }).map(String.init)
+            ?? (stock.type == .positive ? "E-6" : "C-41")
+    }
+
+    private static let families: [([String], StockLook)] = [
+        (["portra"], StockLook(shell: Color(red: 0.80, green: 0.47, blue: 0.24), band: Color(red: 0.99, green: 0.94, blue: 0.84),
                           ink: Color(red: 0.42, green: 0.16, blue: 0.08))),
-        (["cinestill"], Look(shell: Color(red: 0.70, green: 0.10, blue: 0.12), band: Color(red: 0.12, green: 0.12, blue: 0.13),
+        (["cinestill"], StockLook(shell: Color(red: 0.70, green: 0.10, blue: 0.12), band: Color(red: 0.12, green: 0.12, blue: 0.13),
                              ink: Color(red: 0.98, green: 0.86, blue: 0.70))),
-        (["vision3", "eastman", "2383", "2393"], Look(shell: Color(red: 0.14, green: 0.15, blue: 0.17),
+        (["vision", "eastman", "2383", "2393"], StockLook(shell: Color(red: 0.14, green: 0.15, blue: 0.17),
                                                        band: Color(red: 0.95, green: 0.71, blue: 0.22), ink: Color(white: 0.1))),
-        (["ektachrome", "kodachrome", "e100"], Look(shell: Color(red: 0.13, green: 0.22, blue: 0.46),
+        (["ektachrome", "kodachrome", "e100"], StockLook(shell: Color(red: 0.13, green: 0.22, blue: 0.46),
                                                      band: Color(red: 0.97, green: 0.80, blue: 0.27),
                                                      ink: Color(red: 0.10, green: 0.14, blue: 0.30))),
-        (["kodak", "ektar", "gold", "ultramax", "colorplus"], Look(shell: Color(red: 0.95, green: 0.68, blue: 0.13),
+        (["kodak", "ektar", "gold", "ultramax", "colorplus"], StockLook(shell: Color(red: 0.95, green: 0.68, blue: 0.13),
                                                                     band: Color(red: 0.84, green: 0.18, blue: 0.12),
                                                                     ink: Color(red: 1, green: 0.93, blue: 0.70))),
-        (["velvia"], Look(shell: Color(red: 0.18, green: 0.48, blue: 0.27), band: Color(red: 0.95, green: 0.95, blue: 0.88),
+        (["velvia"], StockLook(shell: Color(red: 0.18, green: 0.48, blue: 0.27), band: Color(red: 0.95, green: 0.95, blue: 0.88),
                           ink: Color(red: 0.62, green: 0.10, blue: 0.10))),
-        (["provia", "astia"], Look(shell: Color(red: 0.15, green: 0.30, blue: 0.62), band: Color(red: 0.93, green: 0.94, blue: 0.90),
+        (["provia", "astia"], StockLook(shell: Color(red: 0.15, green: 0.30, blue: 0.62), band: Color(red: 0.93, green: 0.94, blue: 0.90),
                                    ink: Color(red: 0.10, green: 0.20, blue: 0.42))),
-        (["fuji", "superia", "pro400h", "c200"], Look(shell: Color(red: 0.13, green: 0.52, blue: 0.30),
+        (["fuji", "superia", "pro400h", "c200"], StockLook(shell: Color(red: 0.13, green: 0.52, blue: 0.30),
                                                       band: Color(red: 0.97, green: 0.95, blue: 0.86),
                                                       ink: Color(red: 0.08, green: 0.30, blue: 0.16))),
     ]
@@ -67,7 +85,7 @@ private struct Cassette: View {
     let size: CGSize
 
     var body: some View {
-        let look = Look.of(stock)
+        let look = StockLook.of(stock)
         Canvas { context, box in
             let w = box.width, h = box.height
             let bodyX = w * 0.05, bodyW = w * 0.5
@@ -91,7 +109,7 @@ private struct Cassette: View {
             film.addLine(to: CGPoint(x: end, y: filmBottom))
             film.addLine(to: CGPoint(x: lipX - 2, y: filmBottom))
             film.closeSubpath()
-            context.fill(film, with: .linearGradient(Gradient(colors: [base.opacity(0.95), base.opacity(0.8)]),
+            context.fill(film, with: .linearGradient(Gradient(colors: [StockLook.base(stock).opacity(0.95), StockLook.base(stock).opacity(0.8)]),
                                                      startPoint: CGPoint(x: lipX, y: filmTop), endPoint: CGPoint(x: end, y: filmBottom)))
             // Perforations: a row near each edge, the upper one stopping where the tongue begins.
             // 135's own proportions: holes 2.8 × 2 mm at a 4.75 mm pitch, 2 mm in from each edge of the 35 mm strip.
@@ -126,9 +144,9 @@ private struct Cassette: View {
             }
             // The band's lettering, upright on the cylinder's face.
             let mid = CGPoint(x: bodyX + bodyW * 0.47, y: bodyTop + (bodyBottom - bodyTop) * 0.42)
-            context.draw(Text(maker).font(.system(size: bodyW * min(0.15, 0.95 / CGFloat(max(maker.count, 1))), weight: .bold)).foregroundStyle(look.ink.opacity(0.85)),
+            context.draw(Text(StockLook.maker(stock)).font(.system(size: bodyW * min(0.15, 0.95 / CGFloat(max(StockLook.maker(stock).count, 1))), weight: .bold)).foregroundStyle(look.ink.opacity(0.85)),
                          at: CGPoint(x: mid.x, y: mid.y - bodyW * 0.17))
-            context.draw(Text(speed).font(.system(size: bodyW * (speed.count > 3 ? 0.26 : 0.34), weight: .black, design: .rounded))
+            context.draw(Text(StockLook.speed(stock)).font(.system(size: bodyW * (StockLook.speed(stock).count > 3 ? 0.26 : 0.34), weight: .black, design: .rounded))
                             .foregroundStyle(look.ink),
                          at: CGPoint(x: mid.x, y: mid.y + bodyW * 0.1))
             // The light trap: black felt where the film leaves the shell.
@@ -151,24 +169,6 @@ private struct Cassette: View {
         .frame(width: max(size.width, 1), height: max(size.height, 1))
         .shadow(color: .black.opacity(0.35), radius: size.width * 0.025, y: size.width * 0.015)
     }
-
-    /// The film's base: orange mask on a colour negative, grey on black and white, clear on a slide.
-    private var base: Color {
-        if stock.monochrome { return Color(white: 0.22) }
-        if stock.type == .positive { return Color(red: 0.42, green: 0.44, blue: 0.47) }
-        return Color(red: 0.72, green: 0.38, blue: 0.16)
-    }
-
-    /// The maker, short: the first word of the name.
-    private var maker: String { stock.name.split(separator: " ").first.map { $0.uppercased() } ?? "FILM" }
-
-    /// The film's speed: the first word of its name that starts with a number ("Vision3 500T" → 500T), else the first
-    /// with one in it ("Ektachrome E100" → E100), else the process it takes.
-    private var speed: String {
-        let words = stock.name.split(separator: " ")
-        return (words.first { $0.first?.isNumber == true } ?? words.first { $0.contains(where: \.isNumber) }).map(String.init)
-            ?? (stock.type == .positive ? "E-6" : "C-41")
-    }
 }
 
 /// A paper: one sheet half out of its envelope, the maker on the flap.
@@ -178,7 +178,7 @@ private struct PaperEnvelope: View {
 
     var body: some View {
         let w = max(size.width, 1), h = max(size.height, 1)
-        let tone = Look.of(stock).shell
+        let tone = StockLook.of(stock).shell
         ZStack(alignment: .bottom) {
             // The sheet, a little warm, standing out of the envelope's top.
             RoundedRectangle(cornerRadius: w * 0.03)

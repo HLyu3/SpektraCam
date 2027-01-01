@@ -7,7 +7,7 @@ import Accelerate
 import Foundation
 
 enum FrameCache {
-    private static let magic: UInt32 = 0x32465053      // "SPF2" ("SPF1": the last row could be dark, `CIImage.noLonger`)
+    private static let magic: UInt32 = 0x33465053      // "SPF3" ("SPF2": Sony RAWs without 镜头校正)
 
     static func read(_ url: URL, edge: Int) -> DecodedFrame? {
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), data.count > 16 else { return nil }

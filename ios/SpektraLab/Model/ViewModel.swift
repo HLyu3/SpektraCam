@@ -86,6 +86,7 @@ final class ViewModel {
     var developRunning: Bool { get { capture.developRunning } _modify { yield &capture.developRunning } }
     var developingIDs: Set<UUID> { get { capture.developingIDs } _modify { yield &capture.developingIDs } }
     var viewfinderLUTs: [String: Data] { get { capture.viewfinderLUTs } _modify { yield &capture.viewfinderLUTs } }
+    var shootRequested: CameraMode? { get { capture.shootRequested } _modify { yield &capture.shootRequested } }
     var cameraRequested: Bool { get { capture.cameraRequested } _modify { yield &capture.cameraRequested } }
 
     // MARK: - what the app shows
@@ -280,23 +281,25 @@ final class ViewModel {
     func sceneBecameActive() {
         let away = backgroundedAt.map { Date().timeIntervalSince($0) } ?? 0
         backgroundedAt = nil
+        ShotPlace.away = false
         renderer?.drawAgain()
         if unsaved != nil { saveLibraryManifest(); saveTrash(); storeSavedRecipes() }      // room may have been made meanwhile
         pruneExpiredNegatives()
         takeCameraRequestFromIntent()
         Task { await collectHandedOver() }
-        if !launched { resumeDevelops() }
+        if !launched { resumeDevelops(); resumeRoll() }
         guard !launched || away >= 120 else { return }
         launched = true
         let target = UserDefaults.standard.string(forKey: Self.reopenKey)
             ?? (UserDefaults.standard.bool(forKey: "SpektraLab.openToCamera") ? "camera" : "last")
         guard target != "last", !exporting, !batchExporting else { return }
         if editingPhotoID != nil { closeEditor() }   // the look is saved as it closes
-        if target == "camera" { cameraRequested = true }
+        if target == "camera" { shootRequested = .ask }
     }
 
     func sceneWentToBackground() {
         backgroundedAt = Date()
+        ShotPlace.away = true
         engine?.trimPool()          // what the renders left; the engine's own timer (60 s) stands still from here on
         note(undeveloped: Array(developingIDs))
         // The open photo's look is otherwise written only when the editor closes: iOS may end the app in the
@@ -339,12 +342,13 @@ enum ExportWriter {
     /// Encodes the print to a temp file (named `name`, else by the time) with the source's metadata as the options
     /// keep it, and an HDR gain map when given.
     nonisolated static func write(_ cgImage: CGImage, options: ExportOptions,
-                                  sourceData: Data?, gainMap: HDRGainMap.Attachment? = nil, name: String? = nil) throws -> URL {
+                                  sourceData: Data?, sourceType: UTType? = nil, gainMap: HDRGainMap.Attachment? = nil, name: String? = nil) throws -> URL {
         let format = options.format
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(name ?? "SpektraCam_\(fileStamp())").\(format.fileExtension)")
         try? FileManager.default.removeItem(at: url)
-        var metadata = sourceData.flatMap(metadata(from:)) ?? [:]
+        var metadata = sourceData.flatMap { self.metadata(from: $0, type: sourceType) } ?? [:]
+        if options.keepLocation == false { metadata[kCGImagePropertyGPSDictionary] = nil }
         if let dpi = options.printDPI { metadata[kCGImagePropertyDPIWidth] = dpi; metadata[kCGImagePropertyDPIHeight] = dpi }
 
         // A 10-bit HEIF goes through Core Image, unless it carries a gain map: only ImageIO writes one beside the picture.
@@ -550,11 +554,8 @@ enum ExportWriter {
     /// EXIF, GPS and the camera's make and model from the original file.
     /// The pixels are already upright, so the orientation is reset, and the
     /// source's dimensions are dropped so they cannot contradict the print's.
-    nonisolated static func metadata(from data: Data) -> [CFString: Any]? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let all = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
-            return nil
-        }
+    nonisolated static func metadata(from data: Data, type: UTType? = nil) -> [CFString: Any]? {
+        guard let all = ImageDecoder.properties(of: data, type: type) else { return nil }
         var out: [CFString: Any] = [:]
         if var exif = all[kCGImagePropertyExifDictionary] as? [CFString: Any] {
             exif.removeValue(forKey: kCGImagePropertyExifPixelXDimension)

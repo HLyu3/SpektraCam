@@ -39,39 +39,33 @@ struct StockCatalog: Sendable {
         byID = Dictionary((films + papers + slides).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// The profiles engine 2.5.0 added: in the pickers only with 实验性功能 on (the owner, 2026-12-20: too many that
-    /// look alike). Still known by id either way, so a photo developed with one keeps its name and look.
-    /// shortcut: a fixed list, drop it (or show a chosen few) when the picker has a way to tell films apart.
-    /// What the pickers list: every stock with 实验性功能 on, else all but `heldBack`.
+    /// What the pickers list: every stock with 更多胶片 on, else all but `heldBack`.
     static func shown(_ stocks: [Stock]) -> [Stock] {
-        Experimental.on ? stocks : stocks.filter { !heldBack.contains($0.id) }
+        Experimental.films ? stocks : stocks.filter { !heldBack.contains($0.id) }
     }
 
+    /// Of the 92 profiles engine 2.5.0 added, all but a dozen well-known ones (the owner: too many that look alike; "挑一些有名的",
+    /// 2026-12-31). Known by id either way, so a photo developed with one keeps its name and look.
     static let heldBack: Set<String> = [
-        "fujifilm_200", "fujifilm_400", "fujifilm_64t_type_ii", "fujifilm_astia_100f", "fujifilm_eterna_250",
-        "fujifilm_eterna_250d", "fujifilm_eterna_400", "fujifilm_eterna_500", "fujifilm_eterna_vivid_160",
-        "fujifilm_f_64d", "fujifilm_neopan_1600", "fujifilm_neopan_400", "fujifilm_nexia_400",
-        "fujifilm_nexia_800", "fujifilm_nexia_a200", "fujifilm_npl_160", "fujifilm_pro_160c",
-        "fujifilm_pro_160s", "fujifilm_pro_800z", "fujifilm_provia_400f", "fujifilm_reala_500d",
-        "fujifilm_sensia_100", "fujifilm_sensia_200", "fujifilm_sensia_400", "fujifilm_superia_100",
-        "fujifilm_superia_1600", "fujifilm_superia_200", "fujifilm_superia_reala", "fujifilm_superia_xtra_800",
-        "fujifilm_true_definition_400", "fujifilm_velvia_100f", "fujifilm_velvia_50", "ilford_delta_100",
-        "ilford_delta_3200", "ilford_delta_400", "ilford_fp4_plus_125", "ilford_ortho_plus_80",
-        "ilford_pan_f_plus_50", "ilford_sfx_200", "ilford_xp2_super_400", "kodak_double_x_5222",
-        "kodak_ektachrome_100_plus", "kodak_ektachrome_100d_7294", "kodak_ektachrome_160t",
-        "kodak_ektachrome_320t", "kodak_ektachrome_400x", "kodak_ektachrome_64", "kodak_ektachrome_64t",
-        "kodak_ektachrome_e100_2", "kodak_ektachrome_e100g", "kodak_ektachrome_e100vs", "kodak_ektachrome_e200",
-        "kodak_ektachrome_p1600", "kodak_ektapress_pj100", "kodak_ektapress_pj800", "kodak_elite_chrome_200",
-        "kodak_elite_chrome_400", "kodak_elite_chrome_extra_color_100", "kodak_high_definition_200",
-        "kodak_high_definition_400", "kodak_kodachrome_200", "kodak_kodachrome_25", "kodak_plus_x_125",
-        "kodak_portra_100t", "kodak_pro_100", "kodak_pro_400mc", "kodak_pro_image_100", "kodak_profoto_100",
-        "kodak_royal_gold_100", "kodak_royal_gold_200", "kodak_royal_gold_400", "kodak_royal_supra_200",
-        "kodak_royal_supra_400", "kodak_supra_200", "kodak_supra_400", "kodak_tmax_400", "kodak_tmax_p3200",
-        "kodak_ultra_color_100uc", "kodak_ultra_color_400uc", "kodak_vericolor_iii", "kodak_vision2_100t",
-        "kodak_vision2_200t", "kodak_vision2_250d", "kodak_vision2_500t", "kodak_vision2_50d",
-        "kodak_vision2_expression_500t", "kodak_vision_200t", "kodak_vision_250d", "kodak_vision_320t",
-        "kodak_vision_500t", "kodak_vision_500t_5263", "kodak_vision_800t"
-
+        "fujifilm_200", "fujifilm_400", "fujifilm_64t_type_ii", "fujifilm_eterna_250", "fujifilm_eterna_250d",
+        "fujifilm_eterna_400", "fujifilm_eterna_500", "fujifilm_eterna_vivid_160", "fujifilm_f_64d",
+        "fujifilm_neopan_1600", "fujifilm_nexia_400", "fujifilm_nexia_800", "fujifilm_nexia_a200", "fujifilm_npl_160",
+        "fujifilm_provia_400f", "fujifilm_reala_500d", "fujifilm_sensia_100", "fujifilm_sensia_200",
+        "fujifilm_sensia_400", "fujifilm_superia_100", "fujifilm_superia_1600", "fujifilm_superia_200",
+        "fujifilm_superia_xtra_800", "fujifilm_true_definition_400", "fujifilm_velvia_100f", "ilford_delta_100",
+        "ilford_delta_400", "ilford_fp4_plus_125", "ilford_ortho_plus_80", "ilford_pan_f_plus_50", "ilford_sfx_200",
+        "ilford_xp2_super_400", "kodak_double_x_5222", "kodak_ektachrome_100_plus", "kodak_ektachrome_100d_7294",
+        "kodak_ektachrome_160t", "kodak_ektachrome_320t", "kodak_ektachrome_400x", "kodak_ektachrome_64",
+        "kodak_ektachrome_64t", "kodak_ektachrome_e100_2", "kodak_ektachrome_e100g", "kodak_ektachrome_e100vs",
+        "kodak_ektachrome_e200", "kodak_ektachrome_p1600", "kodak_ektapress_pj100", "kodak_ektapress_pj800",
+        "kodak_elite_chrome_200", "kodak_elite_chrome_400", "kodak_elite_chrome_extra_color_100",
+        "kodak_high_definition_200", "kodak_high_definition_400", "kodak_plus_x_125", "kodak_portra_100t",
+        "kodak_pro_100", "kodak_pro_400mc", "kodak_pro_image_100", "kodak_profoto_100", "kodak_royal_gold_100",
+        "kodak_royal_gold_200", "kodak_royal_gold_400", "kodak_royal_supra_200", "kodak_royal_supra_400",
+        "kodak_supra_200", "kodak_supra_400", "kodak_tmax_p3200", "kodak_ultra_color_100uc",
+        "kodak_ultra_color_400uc", "kodak_vericolor_iii", "kodak_vision2_100t", "kodak_vision2_200t",
+        "kodak_vision2_250d", "kodak_vision2_50d", "kodak_vision2_expression_500t", "kodak_vision_200t",
+        "kodak_vision_250d", "kodak_vision_320t", "kodak_vision_500t", "kodak_vision_500t_5263", "kodak_vision_800t"
     ]
 
     /// Reads every profile; one unreadable file costs that stock, not the catalogue.
@@ -181,7 +175,7 @@ struct StockCatalog: Sendable {
     /// its profile names (Portra on Portra Endura, cinema negatives — Fuji's Eterna too — on 2383). The rest are
     /// alternatives.
     static func recommendedPapers(for film: String) -> [String] {
-        if film.hasPrefix("kodak_vision3") || film == "cinestill_800t" { return ["kodak_2383", "kodak_2393"] }
+        if film.hasPrefix("kodak_vision") || film == "cinestill_800t" { return ["kodak_2383", "kodak_2393"] }
         if film == "kodak_portra_400" { return ["kodak_portra_endura", "kodak_supra_endura", "kodak_ultra_endura"] }
         if film.hasPrefix("kodak_portra") {
             return film.hasSuffix("vc") ? ["kodak_portra_endura", "kodak_ultra_endura", "kodak_supra_endura"]
@@ -222,8 +216,8 @@ struct PaperGrade: Sendable, Hashable, Identifiable {
 extension Stock {
     /// The maker, as the pickers' headers name it: the name's first word ("Kodak", "Fujifilm", "CineStill", "Ilford").
     var brand: String { name.split(separator: " ").first.map(String.init) ?? name }
-    /// A motion-picture negative (Vision3, CineStill): its tile says 电影负片.
-    var isCine: Bool { id.hasPrefix("kodak_vision3") || id.hasPrefix("cinestill") }
+    /// A motion-picture negative (Vision, Eterna, CineStill …), measured for a print film: its tile says 电影负片.
+    var isCine: Bool { support == .film && (targetPrint?.hasPrefix("kodak_23") == true || id.hasPrefix("cinestill")) }
 
     /// By maker, then by name — case-blind, numbers by value (Portra 160 < 400 < 800 < 800 Push 1), as a reader
     /// files them.
