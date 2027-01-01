@@ -33,9 +33,9 @@
       "versions": [
         {
           "version": "2.2.6",
-          "buildVersion": "26",
+          "buildVersion": "27",
           "date": "2027-01-01",
-          "size": 29660368,
+          "size": 29660981,
           "minOSVersion": "18.0",
           "downloadURL": "https://github.com/HLyu3/SpektraCam/releases/download/v2.2.6/SpektraCam-2.2.6-unsigned.ipa",
           "localizedDescription": "新增一台要自己动手的胶片相机，拍完可以在暗房里冲胶卷、印照片，也可以送冲印店；引擎换成上游正式版 2.5.1，胶片增加到 41 款；新增定时拍摄和拍摄地点（默认关闭）；快速连按不会再过几秒才补拍；索尼 RAW 校正镜头畸变；编辑面板可以拉高，「原图」点一下就能看；还修了很多问题。\nA film camera you work by hand, with a darkroom to develop the roll and print the photos, or a lab to do it for you; upstream's 2.5.1 engine and 41 films; a self-timer and the place of the shot (off by default); fast presses no longer fire seconds later; Sony RAW straightened; a taller editor panel and Original at a tap; and many fixes."

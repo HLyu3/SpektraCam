@@ -6,7 +6,7 @@
 
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
 
-<p align="center"><b>当前版本：</b>2.2.6（Build 26） · <b>系统要求：</b>iOS 18+</p>
+<p align="center"><b>当前版本：</b>2.2.6（Build 27） · <b>系统要求：</b>iOS 18+</p>
 
 <p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/%E5%BC%95%E6%93%8E-SpektraLab%202.5.1-8e44ad?style=flat-square" alt="引擎 SpektraLab 2.5.1"> <img src="https://img.shields.io/badge/Version-2.2.6-555555?style=flat-square" alt="Version 2.2.6"> <img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0-2e7d32?style=flat-square" alt="许可 GPL-3.0"></p>
 
@@ -17,7 +17,7 @@
 
 ## 当前进展
 
-- 当前版本 **2.2.6（Build 26）**，以 GitHub Release 中的未签名 IPA 分发，用 SideStore 等自签方式安装；也可以添加[软件源](#5-添加-spektra-cam-软件源)，以后在 SideStore 里直接更新。
+- 当前版本 **2.2.6（Build 27）**，以 GitHub Release 中的未签名 IPA 分发，用 SideStore 等自签方式安装；也可以添加[软件源](#5-添加-spektra-cam-软件源)，以后在 SideStore 里直接更新。
 - 每个版本更新了什么，见 [更新记录](CHANGELOG.md)。
 - 胶片引擎是上游 SpektraLab **2.5.1**（正式版，提交 `a65c0ad`）。2.4.3 时逐张对比过，同一张 RAW 在 Mac 版和 Spektra Cam 里冲出来的颜色一致；2.5.1 还没有重新和 Mac 版逐张对比，只在 Mac 上和上一版引擎对比过：同样的照片用 41 款胶片、各种相纸和效果冲出来，看不出差别。
 - 已完成：相机、胶片相机与暗房、按光路排的暗房编辑、41 款胶片与 7 种相纸、片边与日期、局部调整、修复、HDR、图库与星级、观片台、配方库、批量导出，中英双语界面。每一项见[主要功能](#主要功能)。
@@ -258,6 +258,8 @@ https://raw.githubusercontent.com/HLyu3/SpektraCam/main/source.json
 - 语言跟着手机系统显示中文或英文；只想换这个 App 的语言，到「设置 › Spektra Cam › 首选语言」里选。
 
 ## 更新 Spektra Cam
+
+有新版本时，底片页顶部会出现提示，点「去更新」打开 SideStore 或 GitHub；也可以在 设置 › 通用 › 检查更新 里自己查。安装要在 SideStore 里完成：
 
 - **用软件源**：SideStore 的 **My Apps** 里出现「更新」时，连接 Wi-Fi 和 LocalDevVPN 后轻点它。
 - **用 IPA**：下载新版 IPA，用 SideStore 覆盖安装。

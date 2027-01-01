@@ -5,6 +5,15 @@ import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 
+/// Where a newer version is to be had: in the wall's banner and under Settings › 检查更新.
+struct UpdateButtons: View {
+    let updates: UpdateCheck
+    var body: some View {
+        Button { updates.openSideStore() } label: { Label(String(localized: "在 SideStore 里更新"), systemImage: "arrow.triangle.2.circlepath") }
+        Button { updates.openPage() } label: { Label(String(localized: "在 GitHub 下载"), systemImage: "safari") }
+    }
+}
+
 extension PhotoLibraryView {
     /// A newer Spektra Cam is out: update in SideStore or download it.
     func updateBanner(_ u: UpdateCheck.Release) -> some View {
@@ -27,10 +36,7 @@ extension PhotoLibraryView {
             Button(String(localized: "跳过")) { updates.skip() }
                 .font(.system(.caption2, weight: .medium))
                 .foregroundStyle(Color.labCream.opacity(0.5))
-            Menu {
-                Button { updates.openSideStore() } label: { Label(String(localized: "在 SideStore 里更新"), systemImage: "arrow.triangle.2.circlepath") }
-                Button { updates.openPage() } label: { Label(String(localized: "在 GitHub 下载"), systemImage: "safari") }
-            } label: {
+            Menu { UpdateButtons(updates: updates) } label: {
                 Text(String(localized: "去更新"))
                     .font(.system(.caption, weight: .semibold))
                     .foregroundStyle(.black)

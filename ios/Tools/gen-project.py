@@ -28,7 +28,7 @@ LIBRAW = Path(os.environ.get("SPEKTRALAB_LIBRAW_SOURCE", REPO / "build/deps/LibR
 
 APP = "SpektraLab"
 IOS_MIN = "18.0"
-VERSION, BUILD = "2.2.6", "26"
+VERSION, BUILD = "2.2.6", "27"
 
 BUNDLE_ID = os.environ.get("SPEKTRAFILM_BUNDLE_ID") or "io.github.hlyu3.spektracam"
 TEAM_ID = os.environ.get("SPEKTRAFILM_TEAM_ID", "")

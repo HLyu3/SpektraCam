@@ -357,6 +357,7 @@ struct SettingsView: View {
                     }
                 }
             }
+            if updates.available != nil { UpdateButtons(updates: updates) }
             Text(String(localized: "基于 SpektraLab 引擎（JamesQiu2005/SpektraLab），GPL-3。胶片和相纸特性文件来自 Andrea Volpato 的 spektrafilm（CC BY-SA 4.0）。"))
                 .font(.footnote)
                 .foregroundStyle(Color.labDim)

@@ -6,7 +6,7 @@
 
 <p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
 
-<p align="center"><b>Current version:</b> 2.2.6 (Build 26) · <b>Requires:</b> iOS 18+</p>
+<p align="center"><b>Current version:</b> 2.2.6 (Build 27) · <b>Requires:</b> iOS 18+</p>
 
 <p align="center"><img src="https://img.shields.io/badge/iOS-18%2B-1f6feb?style=flat-square" alt="iOS 18+"> <img src="https://img.shields.io/badge/UI-SwiftUI-f05138?style=flat-square" alt="UI SwiftUI"> <img src="https://img.shields.io/badge/Engine-SpektraLab%202.5.1-8e44ad?style=flat-square" alt="Engine SpektraLab 2.5.1"> <img src="https://img.shields.io/badge/Version-2.2.6-555555?style=flat-square" alt="Version 2.2.6"> <img src="https://img.shields.io/badge/License-GPL--3.0-2e7d32?style=flat-square" alt="License GPL-3.0"></p>
 
@@ -17,7 +17,7 @@ If the project helps you, a **Star** is welcome; found a problem or have an idea
 
 ## Status
 
-- Current version **2.2.6 (Build 26)**, distributed as an unsigned IPA in GitHub Releases and installed by self-signing with SideStore; or add the [source](#5-add-the-spektra-cam-source) and update from inside SideStore.
+- Current version **2.2.6 (Build 27)**, distributed as an unsigned IPA in GitHub Releases and installed by self-signing with SideStore; or add the [source](#5-add-the-spektra-cam-source) and update from inside SideStore.
 - What changed in each version: see the [changelog](CHANGELOG.md).
 - The film engine is upstream SpektraLab **2.5.1** (the release, commit `a65c0ad`). On 2.4.3 the same RAW developed to the same colour in the Mac app and in Spektra Cam (compared photo by photo); 2.5.1 has not been compared with the Mac app again, only with the engine before it, on a Mac: the same photos on the 41 films, the papers and the effects show no visible difference.
 - Done: camera, a film camera with its own darkroom, an editor in the order light travels, 41 films and 7 papers, film edge and date, local adjustments, repair, HDR, a library with stars, light table, recipe library, batch export, Chinese and English. Each is described under [Features](#features).
@@ -258,6 +258,8 @@ With the source added, SideStore shows an Update in **My Apps** whenever a new v
 - The app follows your iPhone's language (Chinese or English); to change it for this app only, go to Settings › Spektra Cam › Language.
 
 ## Updating Spektra Cam
+
+When a new version is out, a banner at the top of the library takes you to SideStore or GitHub; or look for yourself in Settings › General › Check for Updates. The installing is done in SideStore:
 
 - **With the source**: when **My Apps** in SideStore shows an Update, connect Wi-Fi and LocalDevVPN and tap it.
 - **With an IPA**: download the new IPA and install it over the old one with SideStore.
